@@ -63,17 +63,16 @@ model ContextObjectBase {
   history?: ContextHistoryMode;
 
   @doc("""
-    Steps the AI can move to when it switches to this context. It applies only until the context's first
-    step loads; from then on, the current step's own `valid_steps` apply. Include `next` to allow the
+    The default `valid_steps` for every step in this context. A step without its own `valid_steps` uses
+    this list, and a step's own list, even an empty one, replaces it. Include `next` to allow the
     following step.
     """)
   @example(#["collect_details", "next"])
   valid_steps?: string[];
 
   @doc("""
-    Contexts the AI can switch to when it switches to this context. It applies only until the context's
-    first step loads; from then on, the current step's own `valid_contexts` apply, so set `valid_contexts`
-    on each step the AI may leave the context from.
+    The default `valid_contexts` for every step in this context. A step without its own `valid_contexts`
+    uses this list, and a step's own list, even an empty one, replaces it.
     """)
   @example(#["support"])
   valid_contexts?: string[];

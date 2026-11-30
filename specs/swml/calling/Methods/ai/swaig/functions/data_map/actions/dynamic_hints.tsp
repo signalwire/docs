@@ -19,10 +19,11 @@ model AddDynamicHintsAction {
 @summary("clear_dynamic_hints Action")
 model ClearDynamicHintsAction {
   @doc("""
-    Removes every hint added with `add_dynamic_hints`. Set it to an empty object. The new list is
-    applied the same way as for `add_dynamic_hints`. Not on realtime models.
+    Removes every hint added with `add_dynamic_hints`. Set it to `true`; any other value, including an
+    empty object, is ignored. The new list is applied the same way as for `add_dynamic_hints`. Not on
+    realtime models.
     """)
   @summary("clear_dynamic_hints")
-  @example(#{})
-  clear_dynamic_hints: {};
+  @example(true)
+  clear_dynamic_hints: boolean;
 }

@@ -112,7 +112,7 @@ model GatherQuestion {
 
   @doc("""
     If `true`, the platform speaks `question` word for word as the agent's turn; if `false`, the AI asks it.
-    **Default:** the `say_questions` value of `gather_info`.
+    Not on realtime models, where the AI asks every question. **Default:** the `say_questions` value of `gather_info`.
     """)
   @example(false)
   say?: boolean;
@@ -128,7 +128,7 @@ model GatherQuestion {
 @doc("""
   Asks the caller a list of questions, one at a time, and stores the answers in `global_data`.
   The AI submits each answer with the `gather_submit` function, which is refused until the caller has
-  said something since the question was asked.
+  said something since the question was asked. On realtime models, it isn't refused.
   """)
 model GatherInfo {
   @doc("The questions to ask, in order. At least one is required.")
@@ -170,7 +170,8 @@ model GatherInfo {
   @doc("""
     If `true`, the platform speaks each question's `question` text word for word as the agent's turn, instead of
     having the AI ask it. The AI can't skip, reword, or merge a question said this way, and it still collects
-    and submits the answer. A question's own `say` overrides this. **Default:** `false`.
+    and submits the answer. A question's own `say` overrides this. Not on realtime models, where the AI asks
+    every question. **Default:** `false`.
     """)
   @example(true)
   say_questions?: boolean = false;
@@ -201,8 +202,9 @@ model ContextStepsBase {
 
   @doc("""
     An array of context names the AI can switch to from this step with `change_context`, matched
-    case-insensitively. Each must be a context in your `contexts` object. When the key is omitted or the
-    array is empty, the AI isn't offered `change_context` during this step. A request for a context that
+    case-insensitively. Each must be a context in your `contexts` object. When the key is omitted, the
+    context's `valid_contexts` apply. When the array is empty, or neither the step nor the context sets
+    one, the AI isn't offered `change_context` during this step. A request for a context that
     isn't listed is refused. A `change_context` action returned by a SWAIG function can still switch to any context.
     """)
   @example(#["Place Order", "Confirm Order"])
@@ -232,8 +234,8 @@ model ContextStepsBase {
 
   @doc("""
     An array of step names the AI can move to from this step with `next_step`, matched case-insensitively.
-    Include `next` to allow the following step. When the key is omitted, the AI can move to the next step in
-    the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
+    Include `next` to allow the following step. When the key is omitted, the context's `valid_steps` apply.
+    When neither the step nor the context sets a list, the AI can move to the next step in the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
     `next_step` on a context's last step when `next` is the only choice, or while a gather question is asked.
     A request for a step that isn't listed is refused. A `change_step` action returned by a SWAIG function, and
     a gather's `completion_action`, can still move to any step.

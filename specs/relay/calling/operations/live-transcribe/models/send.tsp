@@ -73,6 +73,14 @@ model LiveTranscribeStart {
   @example("Summarize the key points and any action items discussed on this call.")
   ai_summary_prompt?: string;
 
+  @doc("""
+    The model that writes the AI summaries. A name containing `gpt-6-luna`, `gpt-4o-mini`,
+    `gpt-4.1-mini`, `gpt-oss-120b`, or `gpt-oss-20b`, in any case, selects that model; any other
+    value uses the default.
+    """)
+  @example("gpt-6-luna")
+  ai_model?: string = "gpt-6-luna";
+
   @doc("Deliver transcription results live as the conversation happens, rather than only at the end.")
   @example(true)
   live_events?: boolean;
@@ -87,9 +95,8 @@ model LiveTranscribeStart {
   speech_timeout?: int32 | string = 60000;
 
   @doc("""
-    Voice-activity-detection silence time in milliseconds. The default is
-    engine-dependent (Deepgram vs Google) and is not fixed by this method.
-    Also accepts a duration string with units, such as `700ms`; any other string
+    Voice-activity-detection silence time in milliseconds. Default `700` with
+    Deepgram and `500` with Google. Also accepts a duration string with units, such as `700ms`; any other string
     is read by its leading integer.
     """)
   @minValue(0)
@@ -193,9 +200,8 @@ model LiveTranslateStart {
   speech_timeout?: int32 | string = 60000;
 
   @doc("""
-    Voice-activity-detection silence time in milliseconds. The default is
-    engine-dependent (Deepgram vs Google) and is not fixed by this method.
-    Also accepts a duration string with units, such as `700ms`; any other string
+    Voice-activity-detection silence time in milliseconds. Default `700` with
+    Deepgram and `500` with Google. Also accepts a duration string with units, such as `700ms`; any other string
     is read by its leading integer.
     """)
   @minValue(0)

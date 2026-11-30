@@ -15062,6 +15062,15 @@ components:
           description: Instructions telling the AI how to summarize, used when `ai_summary` is enabled.
           examples:
             - Summarize the key points and any action items discussed on this call.
+        ai_model:
+          type: string
+          description: |-
+            The model that writes the AI summaries. A name containing `gpt-6-luna`, `gpt-4o-mini`,
+            `gpt-4.1-mini`, `gpt-oss-120b`, or `gpt-oss-20b`, in any case, selects that model; any other
+            value uses the default.
+          default: gpt-6-luna
+          examples:
+            - gpt-6-luna
         live_events:
           type: boolean
           description: Deliver transcription results live as the conversation happens, rather than only at the end.
@@ -15086,9 +15095,8 @@ components:
               format: int32
             - type: string
           description: |-
-            Voice-activity-detection silence time in milliseconds. The default is
-            engine-dependent (Deepgram vs Google) and is not fixed by this method.
-            Also accepts a duration string with units, such as `700ms`; any other string
+            Voice-activity-detection silence time in milliseconds. Default `700` with
+            Deepgram and `500` with Google. Also accepts a duration string with units, such as `700ms`; any other string
             is read by its leading integer.
           minimum: 0
           examples:
@@ -16085,9 +16093,8 @@ components:
               format: int32
             - type: string
           description: |-
-            Voice-activity-detection silence time in milliseconds. The default is
-            engine-dependent (Deepgram vs Google) and is not fixed by this method.
-            Also accepts a duration string with units, such as `700ms`; any other string
+            Voice-activity-detection silence time in milliseconds. Default `700` with
+            Deepgram and `500` with Google. Also accepts a duration string with units, such as `700ms`; any other string
             is read by its leading integer.
           minimum: 0
           examples:
@@ -17494,8 +17501,8 @@ components:
               type: boolean
               description: |-
                 Whether the model can end the call itself. Set it to `false` and the call ends only when the caller
-                hangs up, through a SWAIG action such as `hangup`, `transfer`, or `stop`, or through `hard_stop_time`
-                or `inactivity_timeout`. With it off, the model isn't taught how to hang up, an end-call marker it
+                hangs up, through a SWAIG action such as `hangup`, `transfer`, or `stop`, or through `hard_stop_time`,
+                `inactivity_timeout`, or `outbound_attention_timeout`. With it off, the model isn't taught how to hang up, an end-call marker it
                 writes anyway is removed from the spoken words, and a hangup tool call is refused.
                 `false`, `0`, and the strings `"false"`, `"no"`, `"off"`, `"f"`, `"disabled"`, `"inactive"`,
                 `"disallow"`, and `"0"` turn it off. Any other value, `1` included, leaves it on.
@@ -17548,7 +17555,7 @@ components:
               description: |-
                 A plain-language description of sensitive content to redact from everything the platform records or transmits about the call — logs, events, webhook payloads, the call timeline, and the post-conversation `call_log` and `raw_call_log`. For example: `"credit card numbers, social security numbers, and full names"`. Redacted content is replaced with `----`. Set this parameter to enable redaction; omit it to leave redaction off.
                 The caller still hears the content in full, and the AI still receives the real text — redaction protects what is recorded and transmitted, not what the AI processes. Redaction can occasionally miss content, so treat it as a safeguard for your logs and integrations rather than an absolute guarantee.
-                With redaction on, a caller turn with no redacted form is exported as `----`, never as said: a turn whose redaction failed, a turn that doesn't wake the agent, and `user` entries given in `convo`. Recognizer details on caller entries show `----`, other speakers under `asr_speaker_affinity` are exported as `Speaker N said: ----`, `calling.ai.partial_result` is sent without its text, and `calling.ai.speech_detect` isn't sent.
+                With redaction on, a caller turn with no redacted form is exported as `----`, never as said: a turn whose redaction failed, a turn that doesn't wake the agent, and `user` entries given in `convo`. Recognizer details on caller entries show `----`, other speakers under `asr_speaker_affinity` are exported as `Speaker N said: ----`, `calling.ai.partial_result` is sent without its text, and `calling.ai.speech_detect` isn't sent. With `debug` on, both are sent with their text.
               examples:
                 - credit card numbers, social security numbers, and full names
             rescue_model:
@@ -17589,8 +17596,8 @@ components:
                 the agent's model gives unusable replies (degenerate output twice in one request, a tool call written
                 as text twice in one request, or provider refusals), the turn goes once to the rescue model, with the
                 same conversation, tools, and step. The next turn goes back to the agent's model. There is no rescue
-                when the agent's model is the rescue model, when the name isn't a configured model, or for HTTP
-                errors and timeouts. To turn rescue off, set this to the agent's own model.
+                when the agent's model is the rescue model, when the name isn't a configured model, when the call
+                isn't allowed to use the named model, or for HTTP errors and timeouts. To turn rescue off, set this to the agent's own model.
                 **Default:** `gpt-6-luna`.
               default: gpt-6-luna
               examples:
@@ -17883,8 +17890,10 @@ components:
               type: integer
               description: |-
                 How many tokens to keep free for the reply when the platform summarizes a long conversation to fit
-                the model's context window. Summarizing starts early enough to leave this much room. Setting it does
-                not limit the length of the AI's responses.
+                the model's context window. Summarizing starts early enough to leave this much room.
+                When the `prompt` sets neither `max_tokens` nor `max_completion_tokens`, this value also caps the
+                length of the AI's replies, held to the range the model accepts. It doesn't apply to the
+                `post_prompt`. Accepts `1` to `16384`; other values are ignored.
             noisy_line_ms:
               oneOf:
                 - type: integer
@@ -17915,8 +17924,10 @@ components:
                 - type: string
                   pattern: ^[\s\d.:hHmMsS]+$
               description: |-
-                How long, in ms, the agent waits for the caller's first words. When it runs out and the caller has
-                never spoken, the call ends. Allowed values from `10000` to `600000`. Also accepts a duration string,
+                How long, in ms, the agent waits for the caller's first words when it's set to wait for them: with
+                `direction` set to `outbound`, or with `wait_for_user`. When it runs out and the caller has never
+                spoken, the call ends. With `speak_when_spoken_to`, the agent waits for the caller's first words
+                without a time limit. Allowed values from `10000` to `600000`. Also accepts a duration string,
                 such as `"2m"`. **Default:** `120000` ms (2 minutes).
               minimum: 10000
               maximum: 600000
@@ -17949,7 +17960,8 @@ components:
                 This eliminates the need for a `post_prompt` in the ai parameters.
                 The platform stores nothing: the summary goes to `ai.post_prompt_url` as `conversation_summary`, and
                 keeping it is up to you. The next call that starts with the same `conversation_id` asks
-                `ai.post_prompt_url` for the summary you stored, and resumes the conversation with the
+                `ai.post_prompt_url` for the summary you stored, in a request with `"action": "fetch_conversation"`,
+                and resumes the conversation with the
                 `conversation_summary` in your reply.
               examples:
                 - true
@@ -20495,7 +20507,8 @@ components:
             `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna`, and is ignored on other models.
             `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna` accept `none`, `low`, `medium`, `high`,
             and `xhigh`, and default to `none`. `gpt-5-mini` and `gpt-5-nano` accept `minimal`, `low`, `medium`,
-            and `high`, and default to `minimal`. A value the model doesn't accept is refused by the model provider.
+            and `high`, and default to `minimal`. A value the model doesn't accept is replaced with the model's
+            default before the request is sent.
           examples:
             - low
         verbosity:
@@ -20523,11 +20536,11 @@ components:
         temperature:
           type: number
           description: |-
-            Randomness setting. Float value between 0.0 and 1.5. Closer to 0 will make the output less random.
-            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`, and
-            `gpt-5.6-luna` and `gpt-6-luna` default to `0.3`. **Default:** `1.0`.
+            Randomness setting. Float value between 0.0 and 2.0. Closer to 0 will make the output less random.
+            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`. OpenAI
+            models default to `0.3`. **Default:** `1.0`.
           minimum: 0
-          maximum: 1.5
+          maximum: 2
           default: 1
           examples:
             - 0.7
@@ -20536,7 +20549,7 @@ components:
           description: |-
             Randomness setting. Alternative to `temperature`. Float value between 0.0 and 1.0. Closer to 0 will make
             the output less random. On a model that takes `reasoning_effort`, it applies only when `reasoning_effort`
-            is `none`, and `gpt-5.6-luna` and `gpt-6-luna` default to `0.9`. **Default:** `1.0`.
+            is `none`. OpenAI models default to `0.9`. **Default:** `1.0`.
           minimum: 0
           maximum: 1
           default: 1
@@ -20550,7 +20563,7 @@ components:
           deprecated: true
         presence_penalty:
           type: number
-          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -20558,7 +20571,7 @@ components:
             - 0
         frequency_penalty:
           type: number
-          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -20630,7 +20643,8 @@ components:
             `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna`, and is ignored on other models.
             `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna` accept `none`, `low`, `medium`, `high`,
             and `xhigh`, and default to `none`. `gpt-5-mini` and `gpt-5-nano` accept `minimal`, `low`, `medium`,
-            and `high`, and default to `minimal`. A value the model doesn't accept is refused by the model provider.
+            and `high`, and default to `minimal`. A value the model doesn't accept is replaced with the model's
+            default before the request is sent.
           examples:
             - low
         verbosity:
@@ -20658,11 +20672,11 @@ components:
         temperature:
           type: number
           description: |-
-            Randomness setting. Float value between 0.0 and 1.5. Closer to 0 will make the output less random.
-            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`, and
-            `gpt-5.6-luna` and `gpt-6-luna` default to `0.3`. **Default:** `1.0`.
+            Randomness setting. Float value between 0.0 and 2.0. Closer to 0 will make the output less random.
+            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`. OpenAI
+            models default to `0.3`. **Default:** `1.0`.
           minimum: 0
-          maximum: 1.5
+          maximum: 2
           default: 1
           examples:
             - 0.7
@@ -20671,7 +20685,7 @@ components:
           description: |-
             Randomness setting. Alternative to `temperature`. Float value between 0.0 and 1.0. Closer to 0 will make
             the output less random. On a model that takes `reasoning_effort`, it applies only when `reasoning_effort`
-            is `none`, and `gpt-5.6-luna` and `gpt-6-luna` default to `0.9`. **Default:** `1.0`.
+            is `none`. OpenAI models default to `0.9`. **Default:** `1.0`.
           minimum: 0
           maximum: 1
           default: 1
@@ -20685,7 +20699,7 @@ components:
           deprecated: true
         presence_penalty:
           type: number
-          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -20693,7 +20707,7 @@ components:
             - 0
         frequency_penalty:
           type: number
-          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -22670,8 +22684,8 @@ components:
               type: boolean
               description: |-
                 Whether the model can end the call itself. Set it to `false` and the call ends only when the caller
-                hangs up, through a SWAIG action such as `hangup`, `transfer`, or `stop`, or through `hard_stop_time`
-                or `inactivity_timeout`. With it off, the model isn't taught how to hang up, an end-call marker it
+                hangs up, through a SWAIG action such as `hangup`, `transfer`, or `stop`, or through `hard_stop_time`,
+                `inactivity_timeout`, or `outbound_attention_timeout`. With it off, the model isn't taught how to hang up, an end-call marker it
                 writes anyway is removed from the spoken words, and a hangup tool call is refused.
                 `false`, `0`, and the strings `"false"`, `"no"`, `"off"`, `"f"`, `"disabled"`, `"inactive"`,
                 `"disallow"`, and `"0"` turn it off. Any other value, `1` included, leaves it on.
@@ -22724,7 +22738,7 @@ components:
               description: |-
                 A plain-language description of sensitive content to redact from everything the platform records or transmits about the call — logs, events, webhook payloads, the call timeline, and the post-conversation `call_log` and `raw_call_log`. For example: `"credit card numbers, social security numbers, and full names"`. Redacted content is replaced with `----`. Set this parameter to enable redaction; omit it to leave redaction off.
                 The caller still hears the content in full, and the AI still receives the real text — redaction protects what is recorded and transmitted, not what the AI processes. Redaction can occasionally miss content, so treat it as a safeguard for your logs and integrations rather than an absolute guarantee.
-                With redaction on, a caller turn with no redacted form is exported as `----`, never as said: a turn whose redaction failed, a turn that doesn't wake the agent, and `user` entries given in `convo`. Recognizer details on caller entries show `----`, other speakers under `asr_speaker_affinity` are exported as `Speaker N said: ----`, `calling.ai.partial_result` is sent without its text, and `calling.ai.speech_detect` isn't sent.
+                With redaction on, a caller turn with no redacted form is exported as `----`, never as said: a turn whose redaction failed, a turn that doesn't wake the agent, and `user` entries given in `convo`. Recognizer details on caller entries show `----`, other speakers under `asr_speaker_affinity` are exported as `Speaker N said: ----`, `calling.ai.partial_result` is sent without its text, and `calling.ai.speech_detect` isn't sent. With `debug` on, both are sent with their text.
               examples:
                 - credit card numbers, social security numbers, and full names
             rescue_model:
@@ -22765,8 +22779,8 @@ components:
                 the agent's model gives unusable replies (degenerate output twice in one request, a tool call written
                 as text twice in one request, or provider refusals), the turn goes once to the rescue model, with the
                 same conversation, tools, and step. The next turn goes back to the agent's model. There is no rescue
-                when the agent's model is the rescue model, when the name isn't a configured model, or for HTTP
-                errors and timeouts. To turn rescue off, set this to the agent's own model.
+                when the agent's model is the rescue model, when the name isn't a configured model, when the call
+                isn't allowed to use the named model, or for HTTP errors and timeouts. To turn rescue off, set this to the agent's own model.
                 **Default:** `gpt-6-luna`.
               default: gpt-6-luna
               examples:
@@ -23059,8 +23073,10 @@ components:
               type: integer
               description: |-
                 How many tokens to keep free for the reply when the platform summarizes a long conversation to fit
-                the model's context window. Summarizing starts early enough to leave this much room. Setting it does
-                not limit the length of the AI's responses.
+                the model's context window. Summarizing starts early enough to leave this much room.
+                When the `prompt` sets neither `max_tokens` nor `max_completion_tokens`, this value also caps the
+                length of the AI's replies, held to the range the model accepts. It doesn't apply to the
+                `post_prompt`. Accepts `1` to `16384`; other values are ignored.
             noisy_line_ms:
               oneOf:
                 - type: integer
@@ -23091,8 +23107,10 @@ components:
                 - type: string
                   pattern: ^[\s\d.:hHmMsS]+$
               description: |-
-                How long, in ms, the agent waits for the caller's first words. When it runs out and the caller has
-                never spoken, the call ends. Allowed values from `10000` to `600000`. Also accepts a duration string,
+                How long, in ms, the agent waits for the caller's first words when it's set to wait for them: with
+                `direction` set to `outbound`, or with `wait_for_user`. When it runs out and the caller has never
+                spoken, the call ends. With `speak_when_spoken_to`, the agent waits for the caller's first words
+                without a time limit. Allowed values from `10000` to `600000`. Also accepts a duration string,
                 such as `"2m"`. **Default:** `120000` ms (2 minutes).
               minimum: 10000
               maximum: 600000
@@ -23125,7 +23143,8 @@ components:
                 This eliminates the need for a `post_prompt` in the ai parameters.
                 The platform stores nothing: the summary goes to `ai.post_prompt_url` as `conversation_summary`, and
                 keeping it is up to you. The next call that starts with the same `conversation_id` asks
-                `ai.post_prompt_url` for the summary you stored, and resumes the conversation with the
+                `ai.post_prompt_url` for the summary you stored, in a request with `"action": "fetch_conversation"`,
+                and resumes the conversation with the
                 `conversation_summary` in your reply.
               examples:
                 - true
@@ -23824,7 +23843,8 @@ components:
             `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna`, and is ignored on other models.
             `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna` accept `none`, `low`, `medium`, `high`,
             and `xhigh`, and default to `none`. `gpt-5-mini` and `gpt-5-nano` accept `minimal`, `low`, `medium`,
-            and `high`, and default to `minimal`. A value the model doesn't accept is refused by the model provider.
+            and `high`, and default to `minimal`. A value the model doesn't accept is replaced with the model's
+            default before the request is sent.
           examples:
             - low
         verbosity:
@@ -23852,11 +23872,11 @@ components:
         temperature:
           type: number
           description: |-
-            Randomness setting. Float value between 0.0 and 1.5. Closer to 0 will make the output less random.
-            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`, and
-            `gpt-5.6-luna` and `gpt-6-luna` default to `0.3`. **Default:** `1.0`.
+            Randomness setting. Float value between 0.0 and 2.0. Closer to 0 will make the output less random.
+            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`. OpenAI
+            models default to `0.3`. **Default:** `1.0`.
           minimum: 0
-          maximum: 1.5
+          maximum: 2
           default: 1
           examples:
             - 0.7
@@ -23865,7 +23885,7 @@ components:
           description: |-
             Randomness setting. Alternative to `temperature`. Float value between 0.0 and 1.0. Closer to 0 will make
             the output less random. On a model that takes `reasoning_effort`, it applies only when `reasoning_effort`
-            is `none`, and `gpt-5.6-luna` and `gpt-6-luna` default to `0.9`. **Default:** `1.0`.
+            is `none`. OpenAI models default to `0.9`. **Default:** `1.0`.
           minimum: 0
           maximum: 1
           default: 1
@@ -23879,7 +23899,7 @@ components:
           deprecated: true
         presence_penalty:
           type: number
-          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -23887,7 +23907,7 @@ components:
             - 0
         frequency_penalty:
           type: number
-          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -23949,8 +23969,8 @@ components:
           items:
             type: string
           description: |-
-            Steps the AI can move to when it switches to this context. It applies only until the context's first
-            step loads; from then on, the current step's own `valid_steps` apply. Include `next` to allow the
+            The default `valid_steps` for every step in this context. A step without its own `valid_steps` uses
+            this list, and a step's own list, even an empty one, replaces it. Include `next` to allow the
             following step.
           examples:
             - - collect_details
@@ -23960,9 +23980,8 @@ components:
           items:
             type: string
           description: |-
-            Contexts the AI can switch to when it switches to this context. It applies only until the context's
-            first step loads; from then on, the current step's own `valid_contexts` apply, so set `valid_contexts`
-            on each step the AI may leave the context from.
+            The default `valid_contexts` for every step in this context. A step without its own `valid_contexts`
+            uses this list, and a step's own list, even an empty one, replaces it.
           examples:
             - - support
         post_prompt:
@@ -24929,8 +24948,9 @@ components:
             type: string
           description: |-
             An array of context names the AI can switch to from this step with `change_context`, matched
-            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted or the
-            array is empty, the AI isn't offered `change_context` during this step. A request for a context that
+            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted, the
+            context's `valid_contexts` apply. When the array is empty, or neither the step nor the context sets
+            one, the AI isn't offered `change_context` during this step. A request for a context that
             isn't listed is refused. A `change_context` action returned by a SWAIG function can still switch to any context.
           examples:
             - - Place Order
@@ -24966,8 +24986,8 @@ components:
             type: string
           description: |-
             An array of step names the AI can move to from this step with `next_step`, matched case-insensitively.
-            Include `next` to allow the following step. When the key is omitted, the AI can move to the next step in
-            the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
+            Include `next` to allow the following step. When the key is omitted, the context's `valid_steps` apply.
+            When neither the step nor the context sets a list, the AI can move to the next step in the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
             `next_step` on a context's last step when `next` is the only choice, or while a gather question is asked.
             A request for a step that isn't listed is refused. A `change_step` action returned by a SWAIG function, and
             a gather's `completion_action`, can still move to any step.
@@ -25144,7 +25164,8 @@ components:
           description: |-
             If `true`, the platform speaks each question's `question` text word for word as the agent's turn, instead of
             having the AI ask it. The AI can't skip, reword, or merge a question said this way, and it still collects
-            and submits the answer. A question's own `say` overrides this. **Default:** `false`.
+            and submits the answer. A question's own `say` overrides this. Not on realtime models, where the AI asks
+            every question. **Default:** `false`.
           default: false
           examples:
             - true
@@ -25153,7 +25174,7 @@ components:
       description: |-
         Asks the caller a list of questions, one at a time, and stores the answers in `global_data`.
         The AI submits each answer with the `gather_submit` function, which is refused until the caller has
-        said something since the question was asked.
+        said something since the question was asked. On realtime models, it isn't refused.
     SWML.Calling.GatherQuestion:
       type: object
       properties:
@@ -25205,7 +25226,7 @@ components:
           type: boolean
           description: |-
             If `true`, the platform speaks `question` word for word as the agent's turn; if `false`, the AI asks it.
-            **Default:** the `say_questions` value of `gather_info`.
+            Not on realtime models, where the AI asks every question. **Default:** the `say_questions` value of `gather_info`.
           examples:
             - false
         expected_answer:
@@ -25255,8 +25276,9 @@ components:
             type: string
           description: |-
             An array of context names the AI can switch to from this step with `change_context`, matched
-            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted or the
-            array is empty, the AI isn't offered `change_context` during this step. A request for a context that
+            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted, the
+            context's `valid_contexts` apply. When the array is empty, or neither the step nor the context sets
+            one, the AI isn't offered `change_context` during this step. A request for a context that
             isn't listed is refused. A `change_context` action returned by a SWAIG function can still switch to any context.
           examples:
             - - Place Order
@@ -25292,8 +25314,8 @@ components:
             type: string
           description: |-
             An array of step names the AI can move to from this step with `next_step`, matched case-insensitively.
-            Include `next` to allow the following step. When the key is omitted, the AI can move to the next step in
-            the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
+            Include `next` to allow the following step. When the key is omitted, the context's `valid_steps` apply.
+            When neither the step nor the context sets a list, the AI can move to the next step in the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
             `next_step` on a context's last step when `next` is the only choice, or while a gather question is asked.
             A request for a step that isn't listed is refused. A `change_step` action returned by a SWAIG function, and
             a gather's `completion_action`, can still move to any step.
@@ -25377,8 +25399,9 @@ components:
             type: string
           description: |-
             An array of context names the AI can switch to from this step with `change_context`, matched
-            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted or the
-            array is empty, the AI isn't offered `change_context` during this step. A request for a context that
+            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted, the
+            context's `valid_contexts` apply. When the array is empty, or neither the step nor the context sets
+            one, the AI isn't offered `change_context` during this step. A request for a context that
             isn't listed is refused. A `change_context` action returned by a SWAIG function can still switch to any context.
           examples:
             - - Place Order
@@ -25414,8 +25437,8 @@ components:
             type: string
           description: |-
             An array of step names the AI can move to from this step with `next_step`, matched case-insensitively.
-            Include `next` to allow the following step. When the key is omitted, the AI can move to the next step in
-            the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
+            Include `next` to allow the following step. When the key is omitted, the context's `valid_steps` apply.
+            When neither the step nor the context sets a list, the AI can move to the next step in the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
             `next_step` on a context's last step when `next` is the only choice, or while a gather question is asked.
             A request for a step that isn't listed is refused. A `change_step` action returned by a SWAIG function, and
             a gather's `completion_action`, can still move to any step.
@@ -25491,8 +25514,9 @@ components:
             type: string
           description: |-
             An array of context names the AI can switch to from this step with `change_context`, matched
-            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted or the
-            array is empty, the AI isn't offered `change_context` during this step. A request for a context that
+            case-insensitively. Each must be a context in your `contexts` object. When the key is omitted, the
+            context's `valid_contexts` apply. When the array is empty, or neither the step nor the context sets
+            one, the AI isn't offered `change_context` during this step. A request for a context that
             isn't listed is refused. A `change_context` action returned by a SWAIG function can still switch to any context.
           examples:
             - - Place Order
@@ -25528,8 +25552,8 @@ components:
             type: string
           description: |-
             An array of step names the AI can move to from this step with `next_step`, matched case-insensitively.
-            Include `next` to allow the following step. When the key is omitted, the AI can move to the next step in
-            the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
+            Include `next` to allow the following step. When the key is omitted, the context's `valid_steps` apply.
+            When neither the step nor the context sets a list, the AI can move to the next step in the context. An empty array removes `next_step` while this step is current. The AI also isn't offered
             `next_step` on a context's last step when `next` is the only choice, or while a gather question is asked.
             A request for a step that isn't listed is refused. A `change_step` action returned by a SWAIG function, and
             a gather's `completion_action`, can still move to any step.
@@ -25593,7 +25617,8 @@ components:
             `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna`, and is ignored on other models.
             `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna` accept `none`, `low`, `medium`, `high`,
             and `xhigh`, and default to `none`. `gpt-5-mini` and `gpt-5-nano` accept `minimal`, `low`, `medium`,
-            and `high`, and default to `minimal`. A value the model doesn't accept is refused by the model provider.
+            and `high`, and default to `minimal`. A value the model doesn't accept is replaced with the model's
+            default before the request is sent.
           examples:
             - low
         verbosity:
@@ -25621,11 +25646,11 @@ components:
         temperature:
           type: number
           description: |-
-            Randomness setting. Float value between 0.0 and 1.5. Closer to 0 will make the output less random.
-            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`, and
-            `gpt-5.6-luna` and `gpt-6-luna` default to `0.3`. **Default:** `1.0`.
+            Randomness setting. Float value between 0.0 and 2.0. Closer to 0 will make the output less random.
+            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`. OpenAI
+            models default to `0.3`. **Default:** `1.0`.
           minimum: 0
-          maximum: 1.5
+          maximum: 2
           default: 1
           examples:
             - 0.7
@@ -25634,7 +25659,7 @@ components:
           description: |-
             Randomness setting. Alternative to `temperature`. Float value between 0.0 and 1.0. Closer to 0 will make
             the output less random. On a model that takes `reasoning_effort`, it applies only when `reasoning_effort`
-            is `none`, and `gpt-5.6-luna` and `gpt-6-luna` default to `0.9`. **Default:** `1.0`.
+            is `none`. OpenAI models default to `0.9`. **Default:** `1.0`.
           minimum: 0
           maximum: 1
           default: 1
@@ -25648,7 +25673,7 @@ components:
           deprecated: true
         presence_penalty:
           type: number
-          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -25656,7 +25681,7 @@ components:
             - 0
         frequency_penalty:
           type: number
-          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -25686,7 +25711,8 @@ components:
             `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna`, and is ignored on other models.
             `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna` accept `none`, `low`, `medium`, `high`,
             and `xhigh`, and default to `none`. `gpt-5-mini` and `gpt-5-nano` accept `minimal`, `low`, `medium`,
-            and `high`, and default to `minimal`. A value the model doesn't accept is refused by the model provider.
+            and `high`, and default to `minimal`. A value the model doesn't accept is replaced with the model's
+            default before the request is sent.
           examples:
             - low
         verbosity:
@@ -25714,11 +25740,11 @@ components:
         temperature:
           type: number
           description: |-
-            Randomness setting. Float value between 0.0 and 1.5. Closer to 0 will make the output less random.
-            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`, and
-            `gpt-5.6-luna` and `gpt-6-luna` default to `0.3`. **Default:** `1.0`.
+            Randomness setting. Float value between 0.0 and 2.0. Closer to 0 will make the output less random.
+            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`. OpenAI
+            models default to `0.3`. **Default:** `1.0`.
           minimum: 0
-          maximum: 1.5
+          maximum: 2
           default: 1
           examples:
             - 0.7
@@ -25727,7 +25753,7 @@ components:
           description: |-
             Randomness setting. Alternative to `temperature`. Float value between 0.0 and 1.0. Closer to 0 will make
             the output less random. On a model that takes `reasoning_effort`, it applies only when `reasoning_effort`
-            is `none`, and `gpt-5.6-luna` and `gpt-6-luna` default to `0.9`. **Default:** `1.0`.
+            is `none`. OpenAI models default to `0.9`. **Default:** `1.0`.
           minimum: 0
           maximum: 1
           default: 1
@@ -25741,7 +25767,7 @@ components:
           deprecated: true
         presence_penalty:
           type: number
-          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -25749,7 +25775,7 @@ components:
             - 0
         frequency_penalty:
           type: number
-          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -25796,8 +25822,8 @@ components:
           items:
             type: string
           description: |-
-            Steps the AI can move to when it switches to this context. It applies only until the context's first
-            step loads; from then on, the current step's own `valid_steps` apply. Include `next` to allow the
+            The default `valid_steps` for every step in this context. A step without its own `valid_steps` uses
+            this list, and a step's own list, even an empty one, replaces it. Include `next` to allow the
             following step.
           examples:
             - - collect_details
@@ -25807,9 +25833,8 @@ components:
           items:
             type: string
           description: |-
-            Contexts the AI can switch to when it switches to this context. It applies only until the context's
-            first step loads; from then on, the current step's own `valid_contexts` apply, so set `valid_contexts`
-            on each step the AI may leave the context from.
+            The default `valid_contexts` for every step in this context. A step without its own `valid_contexts`
+            uses this list, and a step's own list, even an empty one, replaces it.
           examples:
             - - support
         post_prompt:
@@ -26803,7 +26828,8 @@ components:
             `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna`, and is ignored on other models.
             `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna` accept `none`, `low`, `medium`, `high`,
             and `xhigh`, and default to `none`. `gpt-5-mini` and `gpt-5-nano` accept `minimal`, `low`, `medium`,
-            and `high`, and default to `minimal`. A value the model doesn't accept is refused by the model provider.
+            and `high`, and default to `minimal`. A value the model doesn't accept is replaced with the model's
+            default before the request is sent.
           examples:
             - low
         verbosity:
@@ -26831,11 +26857,11 @@ components:
         temperature:
           type: number
           description: |-
-            Randomness setting. Float value between 0.0 and 1.5. Closer to 0 will make the output less random.
-            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`, and
-            `gpt-5.6-luna` and `gpt-6-luna` default to `0.3`. **Default:** `1.0`.
+            Randomness setting. Float value between 0.0 and 2.0. Closer to 0 will make the output less random.
+            On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`. OpenAI
+            models default to `0.3`. **Default:** `1.0`.
           minimum: 0
-          maximum: 1.5
+          maximum: 2
           default: 1
           examples:
             - 0.7
@@ -26844,7 +26870,7 @@ components:
           description: |-
             Randomness setting. Alternative to `temperature`. Float value between 0.0 and 1.0. Closer to 0 will make
             the output less random. On a model that takes `reasoning_effort`, it applies only when `reasoning_effort`
-            is `none`, and `gpt-5.6-luna` and `gpt-6-luna` default to `0.9`. **Default:** `1.0`.
+            is `none`. OpenAI models default to `0.9`. **Default:** `1.0`.
           minimum: 0
           maximum: 1
           default: 1
@@ -26858,7 +26884,7 @@ components:
           deprecated: true
         presence_penalty:
           type: number
-          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -26866,7 +26892,7 @@ components:
             - 0
         frequency_penalty:
           type: number
-          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on `gpt-6-luna`. **Default:** `0`.
+          description: Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on the models that take `reasoning_effort`. **Default:** `0`.
           minimum: -2
           maximum: 2
           default: 0
@@ -33062,13 +33088,13 @@ components:
       type: object
       properties:
         clear_dynamic_hints:
-          type: object
-          properties: {}
+          type: boolean
           description: |-
-            Removes every hint added with `add_dynamic_hints`. Set it to an empty object. The new list is
-            applied the same way as for `add_dynamic_hints`. Not on realtime models.
+            Removes every hint added with `add_dynamic_hints`. Set it to `true`; any other value, including an
+            empty object, is ignored. The new list is applied the same way as for `add_dynamic_hints`. Not on
+            realtime models.
           examples:
-            - {}
+            - true
       required:
         - clear_dynamic_hints
     SWML.Calling.EndOfSpeechTimeoutAction:
@@ -33109,7 +33135,12 @@ components:
       type: object
       properties:
         wait_for_user:
-          type: boolean
+          oneOf:
+            - type: boolean
+            - type: integer
+            - type: string
+              enum:
+                - answer_first
           description: |-
             Whether the agent waits for the caller to speak before it takes its turn. Set after the caller
             has spoken, the agent waits up to
@@ -33118,6 +33149,10 @@ components:
             waits up to
             [`outbound_attention_timeout`](/docs/swml/reference/calling/ai/params#paramsoutbound_attention_timeout)
             and ends the call when that runs out.
+
+            A number counts caller turns: each one lowers it by one, and the agent waits while it is `1`. So
+            `1` is the same as `true`, and `2`, or `"answer_first"`, starts the wait after the caller's next
+            turn. `0` cancels an earlier wait; `false` doesn't.
           examples:
             - true
       required:
@@ -40237,7 +40272,8 @@ components:
         text:
           type: string
           description: |-
-            What was said. Masked when the app has `redact_prompt` set; markup removed when
+            What was said. When the app has `redact_prompt` set, content the agent marked as sensitive is
+            masked; a `say` action's text and the platform's own lines are sent as written. Markup is removed when
             `speech_markup` is on.
           examples:
             - Bear with me, I need to rethink that.
@@ -40369,7 +40405,7 @@ components:
             - my-tag-1
         text:
           type: string
-          description: The caller's final recognized transcript for the turn. Not sent when the app has `redact_prompt` set, except with a realtime speech-to-speech model or on `calling.amazon_bedrock`.
+          description: The caller's final recognized transcript for the turn. Not sent when the app has `redact_prompt` set and `debug` off, except on `calling.amazon_bedrock`.
           examples:
             - My code is F as in Frank 2 9.
         words:
@@ -40514,7 +40550,7 @@ components:
             - my-tag-1
         text:
           type: string
-          description: The caller's interim (partial) speech-recognition transcript. Absent when the app has `redact_prompt` set, and when you use `calling.amazon_bedrock`, where this event fires with an empty body.
+          description: The caller's interim (partial) speech-recognition transcript. Absent when the app has `redact_prompt` set and `debug` off, and when you use `calling.amazon_bedrock`, where this event fires with an empty body.
           examples:
             - I'd like to order a large
         barged:

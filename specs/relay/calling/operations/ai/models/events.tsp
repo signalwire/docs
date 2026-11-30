@@ -93,7 +93,7 @@ model AiResponseUtteranceEvent
 model AiSpeechDetectEventData {
   ...CallEventAddress;
 
-  @doc("The caller's final recognized transcript for the turn. Not sent when the app has `redact_prompt` set, except with a realtime speech-to-speech model or on `calling.amazon_bedrock`.")
+  @doc("The caller's final recognized transcript for the turn. Not sent when the app has `redact_prompt` set and `debug` off, except on `calling.amazon_bedrock`.")
   @example("My code is F as in Frank 2 9.")
   text: string;
 
@@ -139,7 +139,7 @@ model AiSpeechDetectEvent
 model AiPartialResultEventData {
   ...CallEventAddress;
 
-  @doc("The caller's interim (partial) speech-recognition transcript. Absent when the app has `redact_prompt` set, and when you use `calling.amazon_bedrock`, where this event fires with an empty body.")
+  @doc("The caller's interim (partial) speech-recognition transcript. Absent when the app has `redact_prompt` set and `debug` off, and when you use `calling.amazon_bedrock`, where this event fires with an empty body.")
   @example("I'd like to order a large")
   text?: string;
 
@@ -349,7 +349,8 @@ model AiManualSayEventData {
   ...CallEventAddress;
 
   @doc("""
-    What was said. Masked when the app has `redact_prompt` set; markup removed when
+    What was said. When the app has `redact_prompt` set, content the agent marked as sensitive is
+    masked; a `say` action's text and the platform's own lines are sent as written. Markup is removed when
     `speech_markup` is on.
     """)
   @example("Bear with me, I need to rethink that.")

@@ -325,8 +325,8 @@ model AIParams {
 
   @doc("""
     Whether the model can end the call itself. Set it to `false` and the call ends only when the caller
-    hangs up, through a SWAIG action such as `hangup`, `transfer`, or `stop`, or through `hard_stop_time`
-    or `inactivity_timeout`. With it off, the model isn't taught how to hang up, an end-call marker it
+    hangs up, through a SWAIG action such as `hangup`, `transfer`, or `stop`, or through `hard_stop_time`,
+    `inactivity_timeout`, or `outbound_attention_timeout`. With it off, the model isn't taught how to hang up, an end-call marker it
     writes anyway is removed from the spoken words, and a hangup tool call is refused.
     `false`, `0`, and the strings `"false"`, `"no"`, `"off"`, `"f"`, `"disabled"`, `"inactive"`,
     `"disallow"`, and `"0"` turn it off. Any other value, `1` included, leaves it on.
@@ -375,7 +375,7 @@ model AIParams {
   @doc("""
     A plain-language description of sensitive content to redact from everything the platform records or transmits about the call — logs, events, webhook payloads, the call timeline, and the post-conversation `call_log` and `raw_call_log`. For example: `"credit card numbers, social security numbers, and full names"`. Redacted content is replaced with `----`. Set this parameter to enable redaction; omit it to leave redaction off.
     The caller still hears the content in full, and the AI still receives the real text — redaction protects what is recorded and transmitted, not what the AI processes. Redaction can occasionally miss content, so treat it as a safeguard for your logs and integrations rather than an absolute guarantee.
-    With redaction on, a caller turn with no redacted form is exported as `----`, never as said: a turn whose redaction failed, a turn that doesn't wake the agent, and `user` entries given in `convo`. Recognizer details on caller entries show `----`, other speakers under `asr_speaker_affinity` are exported as `Speaker N said: ----`, `calling.ai.partial_result` is sent without its text, and `calling.ai.speech_detect` isn't sent.
+    With redaction on, a caller turn with no redacted form is exported as `----`, never as said: a turn whose redaction failed, a turn that doesn't wake the agent, and `user` entries given in `convo`. Recognizer details on caller entries show `----`, other speakers under `asr_speaker_affinity` are exported as `Speaker N said: ----`, `calling.ai.partial_result` is sent without its text, and `calling.ai.speech_detect` isn't sent. With `debug` on, both are sent with their text.
     """)
   @example("credit card numbers, social security numbers, and full names")
   redact_prompt?: string;
@@ -385,8 +385,8 @@ model AIParams {
     the agent's model gives unusable replies (degenerate output twice in one request, a tool call written
     as text twice in one request, or provider refusals), the turn goes once to the rescue model, with the
     same conversation, tools, and step. The next turn goes back to the agent's model. There is no rescue
-    when the agent's model is the rescue model, when the name isn't a configured model, or for HTTP
-    errors and timeouts. To turn rescue off, set this to the agent's own model.
+    when the agent's model is the rescue model, when the name isn't a configured model, when the call
+    isn't allowed to use the named model, or for HTTP errors and timeouts. To turn rescue off, set this to the agent's own model.
     **Default:** `gpt-6-luna`.
     """)
   @example("gpt-4o-mini")
@@ -579,8 +579,10 @@ model AIParams {
 
   @doc("""
     How many tokens to keep free for the reply when the platform summarizes a long conversation to fit
-    the model's context window. Summarizing starts early enough to leave this much room. Setting it does
-    not limit the length of the AI's responses.
+    the model's context window. Summarizing starts early enough to leave this much room.
+    When the `prompt` sets neither `max_tokens` nor `max_completion_tokens`, this value also caps the
+    length of the AI's replies, held to the range the model accepts. It doesn't apply to the
+    `post_prompt`. Accepts `1` to `16384`; other values are ignored.
     """)
   max_response_tokens?: integer;
 
@@ -603,8 +605,10 @@ model AIParams {
   openai_asr_engine?: string = "deepgram:nova-3";
 
   @doc("""
-    How long, in ms, the agent waits for the caller's first words. When it runs out and the caller has
-    never spoken, the call ends. Allowed values from `10000` to `600000`. Also accepts a duration string,
+    How long, in ms, the agent waits for the caller's first words when it's set to wait for them: with
+    `direction` set to `outbound`, or with `wait_for_user`. When it runs out and the caller has never
+    spoken, the call ends. With `speak_when_spoken_to`, the agent waits for the caller's first words
+    without a time limit. Allowed values from `10000` to `600000`. Also accepts a duration string,
     such as `"2m"`. **Default:** `120000` ms (2 minutes).
     """)
   @minValue(10000)
@@ -630,7 +634,8 @@ model AIParams {
     This eliminates the need for a `post_prompt` in the ai parameters.
     The platform stores nothing: the summary goes to `ai.post_prompt_url` as `conversation_summary`, and
     keeping it is up to you. The next call that starts with the same `conversation_id` asks
-    `ai.post_prompt_url` for the summary you stored, and resumes the conversation with the
+    `ai.post_prompt_url` for the summary you stored, in a request with `"action": "fetch_conversation"`,
+    and resumes the conversation with the
     `conversation_summary` in your reply.
     """)
   @example(true)

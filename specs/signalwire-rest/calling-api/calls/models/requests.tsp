@@ -241,8 +241,8 @@ model LiveTranscribeStartAction {
     @example(60000)
     speech_timeout?: int32 | string = 60000;
 
-    @doc("Voice activity detection silence time in milliseconds. Default depends on speech engine: `300` for Deepgram, `500` for Google. Also accepts a duration string with units, such as `700ms`; any other string is read by its leading integer.")
-    @example(300)
+    @doc("Voice activity detection silence time in milliseconds. Default depends on speech engine: `700` for Deepgram, `500` for Google. Also accepts a duration string with units, such as `700ms`; any other string is read by its leading integer.")
+    @example(700)
     vad_silence_ms?: int32 | string;
 
     @doc("Voice activity detection threshold (0-1800).")
@@ -376,8 +376,8 @@ model LiveTranslateStartAction {
     @example(60000)
     speech_timeout?: int32 | string = 60000;
 
-    @doc("Voice activity detection silence time in milliseconds. Default depends on speech engine: `300` for Deepgram, `500` for Google. Also accepts a duration string with units, such as `700ms`; any other string is read by its leading integer.")
-    @example(300)
+    @doc("Voice activity detection silence time in milliseconds. Default depends on speech engine: `700` for Deepgram, `500` for Google. Also accepts a duration string with units, such as `700ms`; any other string is read by its leading integer.")
+    @example(700)
     vad_silence_ms?: int32 | string;
 
     @doc("Voice activity detection threshold (0-1800).")

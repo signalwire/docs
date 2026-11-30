@@ -26,7 +26,8 @@ model AIPromptBase {
     `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna`, and is ignored on other models.
     `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`, and `gpt-6-luna` accept `none`, `low`, `medium`, `high`,
     and `xhigh`, and default to `none`. `gpt-5-mini` and `gpt-5-nano` accept `minimal`, `low`, `medium`,
-    and `high`, and default to `minimal`. A value the model doesn't accept is refused by the model provider.
+    and `high`, and default to `minimal`. A value the model doesn't accept is replaced with the model's
+    default before the request is sent.
     """)
   @example("low")
   reasoning_effort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
@@ -46,19 +47,19 @@ model AIPromptBase {
   max_tokens?: int32 = 256;
 
   @doc("""
-    Randomness setting. Float value between 0.0 and 1.5. Closer to 0 will make the output less random.
-    On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`, and
-    `gpt-5.6-luna` and `gpt-6-luna` default to `0.3`. **Default:** `1.0`.
+    Randomness setting. Float value between 0.0 and 2.0. Closer to 0 will make the output less random.
+    On a model that takes `reasoning_effort`, it applies only when `reasoning_effort` is `none`. OpenAI
+    models default to `0.3`. **Default:** `1.0`.
     """)
   @minValue(0.0)
-  @maxValue(1.5)
+  @maxValue(2.0)
   @example(0.7)
   temperature?: float | SWMLVar = 1.0;
 
   @doc("""
     Randomness setting. Alternative to `temperature`. Float value between 0.0 and 1.0. Closer to 0 will make
     the output less random. On a model that takes `reasoning_effort`, it applies only when `reasoning_effort`
-    is `none`, and `gpt-5.6-luna` and `gpt-6-luna` default to `0.9`. **Default:** `1.0`.
+    is `none`. OpenAI models default to `0.9`. **Default:** `1.0`.
     """)
   @minValue(0.0)
   @maxValue(1.0)
@@ -71,13 +72,13 @@ model AIPromptBase {
   @maxValue(1.0)
   confidence?: float | SWMLVar;
 
-  @doc("Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on `gpt-6-luna`. **Default:** `0`.")
+  @doc("Aversion to staying on topic. Float value between -2.0 and 2.0. Positive values increase the model's likelihood to talk about new topics. Not used on the models that take `reasoning_effort`. **Default:** `0`.")
   @minValue(-2.0)
   @maxValue(2.0)
   @example(0.0)
   presence_penalty?: float | SWMLVar = 0;
 
-  @doc("Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on `gpt-6-luna`. **Default:** `0`.")
+  @doc("Aversion to repeating lines. Float value between -2.0 and 2.0. Positive values decrease the model's likelihood to repeat the same line verbatim. Not used on the models that take `reasoning_effort`. **Default:** `0`.")
   @minValue(-2.0)
   @maxValue(2.0)
   @example(0.0)

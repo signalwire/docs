@@ -10,8 +10,12 @@ model WaitForUserAction {
     waits up to
     [`outbound_attention_timeout`](/docs/swml/reference/calling/ai/params#paramsoutbound_attention_timeout)
     and ends the call when that runs out.
+
+    A number counts caller turns: each one lowers it by one, and the agent waits while it is `1`. So
+    `1` is the same as `true`, and `2`, or `"answer_first"`, starts the wait after the caller's next
+    turn. `0` cancels an earlier wait; `false` doesn't.
     """)
   @summary("wait_for_user")
   @example(true)
-  wait_for_user: boolean;
+  wait_for_user: boolean | integer | "answer_first";
 }
