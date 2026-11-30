@@ -3,7 +3,7 @@ title: Connect your AI assistant to the SignalWire MCP server
 sidebar-title: MCP server
 subtitle: Give Claude Code, Cursor, VS Code, Codex, and other AI tools SignalWire's docs, starters, and troubleshooting
 slug: mcp-server
-description: Add the hosted SignalWire MCP server at https://mcp.signalwire.com/mcp to Claude Code, Cursor, VS Code, Codex, or any MCP client so your AI assistant can search the docs, pick the right product, scaffold SWML and cXML, and troubleshoot errors.
+description: Add the hosted SignalWire MCP server at https://mcp.signalwire.com/mcp to Claude Code, Cursor, VS Code, Codex, or any MCP client so your AI assistant can search the docs, pick the right product, scaffold SWML and cXML, troubleshoot errors, and — where the deployment enables them — act on your SignalWire project with an API token.
 max-toc-depth: 3
 ---
 
@@ -11,11 +11,13 @@ max-toc-depth: 3
 
 An AI coding assistant that guesses at SignalWire's APIs writes code that fails at runtime. The SignalWire MCP server gives it the real answers instead: it searches these docs, reads any page as Markdown, recommends the right product for a goal, returns verified SWML and cXML starters, and maps error messages to their likely causes and fixes.
 
-The server speaks the [Model Context Protocol (MCP)](https://modelcontextprotocol.io), the open standard AI tools use to connect to outside data. SignalWire hosts it at one URL, and it needs no account, API token, or install:
+The server speaks the [Model Context Protocol (MCP)](https://modelcontextprotocol.io), the open standard AI tools use to connect to outside data. SignalWire hosts it at one URL, and the documentation tools it serves need no account, API token, or install:
 
 ```text
 https://mcp.signalwire.com/mcp
 ```
+
+Connect it like that and your assistant gets SignalWire's documentation, starters, and troubleshooting. Some deployments also serve **account tools** — reads and writes against your own project — which you turn on by connecting with an API token. See [Account tools](#account-tools).
 
 <Note>
 This page connects SignalWire knowledge to the AI tool you build with. To give your own SignalWire AI agent access to MCP tools during a call, see the [MCP Gateway][mcp-gateway] guide instead.
@@ -84,7 +86,7 @@ A client that only launches local servers can reach it through a local bridge su
 
 ## Check the connection
 
-Ask your assistant to run the SignalWire MCP server's `health` tool. A working connection returns a status of `ok`. In Claude Code, `claude mcp list` also shows the server as connected, and Codex lists it under `codex mcp list`.
+Ask your assistant to run the SignalWire MCP server's `health` tool. A working connection returns a status of `ok`. In Claude Code, `claude mcp list` also shows the server as connected, and Codex lists it under `codex mcp list`. The `health` tool also reports which toolsets the deployment is serving, so you can tell whether it offers account tools as well as documentation ones.
 
 If the client reports that it can't connect, check that the URL ends in `/mcp` and that the client is set to the HTTP transport rather than SSE or a local command. Opening the URL in a browser returns an error by design: the server only answers MCP clients.
 
@@ -104,7 +106,31 @@ Your assistant decides when to call the server's tools, based on your prompt and
 
 Answers come from the docs themselves. `search` runs over a recent snapshot of the docs, so a newly published page may not appear yet. `reference` fetches the live page, so use it when you need the latest wording. Results from `recommend`, `scaffold`, and `troubleshoot` link to the docs page each answer is based on.
 
-The tools only read public documentation. They don't see your SignalWire Space, your phone numbers, or your logs, and they can't change anything in your account. To work with your account from code, give your assistant the [Server SDKs](/docs/server-sdks) or [REST APIs](/docs/apis) docs and your own credentials.
+These tools only read public documentation. They don't see your SignalWire Space, your phone numbers, or your logs.
+
+### Account tools
+
+Some deployments also serve **account tools**: reads and writes against your own SignalWire project. They are scoped to the API token you connect with, so the assistant can do exactly what that token's scopes allow and nothing more. Writes are dry-run by default — the assistant returns a preview and acts only when the request confirms it.
+
+| Tool | What it does |
+|---|---|
+| `account_overview` | Which Space and project the credential maps to, its permissions, and which tools those permissions unlock. |
+| `list_phone_numbers` | The phone numbers the project owns. |
+| `lookup_available_number` | Numbers available to purchase, by area code, digit pattern, or region. |
+| `buy_phone_number` | Purchase a phone number for the project. |
+| `list_message_logs`, `get_message_log` | Read message logs. |
+| `send_message`, `send_test_sms` | Send an SMS. |
+| `list_voice_logs`, `get_voice_log` | Read call logs. |
+| `place_test_call` | Place a bounded test call that speaks a short message and hangs up. |
+| `list_fax_logs`, `get_fax_log`, `send_fax` | Read fax logs and send a fax. |
+| `list_video_rooms`, `get_video_room`, `create_room_token` | Read video rooms and mint a token to join one. |
+| `list_short_codes`, `update_short_code` | Read and update short codes. |
+| `request_cnam`, `assign_e911_address`, `update_phone_number` | Request caller ID, assign an E911 address, update a number's configuration. |
+| `list_brands`, `list_campaigns`, `list_registry_assignments`, `list_verified_caller_ids` | Read 10DLC registry records. |
+| `list_ai_agents`, `create_ai_agent`, `update_ai_agent`, `ai_chat` | Manage custom AI agents and chat with them. |
+| `list_datasphere_documents`, `search_datasphere` | Search the DataSphere knowledge base. |
+
+The [server's landing page](https://mcp.signalwire.com/) lists the full catalog. Account tools are enabled per deployment, so the ones you get depend on where you connect — the `health` tool reports which toolsets a deployment is serving, and a deployment without account tools serves the documentation ones only. To work with your account from code instead, use the [Server SDKs](/docs/server-sdks) or [REST APIs](/docs/apis) with your own credentials.
 
 A few prompts that put the tools to work:
 
