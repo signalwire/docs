@@ -100,7 +100,7 @@ model SWAIGFunctionBase {
     """)
   web_hook_auth_pass?: string;
 
-  @doc("A file to play while the function is running. It plays once unless `wait_file_loops` says otherwise, and stops when the function returns. If a filler is still playing at that point, the file keeps playing under it until the filler finishes or the agent starts its reply.")
+  @doc("A file to play while the function is running. It plays once unless `wait_file_loops` says otherwise, and stops when the function returns. If a filler is still playing at that point and the file hasn't already ended, the file keeps playing under it until the filler finishes or the agent starts its reply.")
   @example("https://cdn.signalwire.com/default-music/welcome.mp3")
   wait_file?: url;
 
