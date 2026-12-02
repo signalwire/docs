@@ -403,9 +403,9 @@ model LayoutChangedEvent
   is SignalwireEvent<typeof fabricLayoutChanged, LayoutChangedParams>;
 
 // ---------------------------------------------------------------------------
-// Shared address bases for Fabric call.* media/interaction events.
+// Shared address bases for the call.* media/interaction events in this namespace.
 // The engine force-adds call_id and room_session_id (= call_id for a 1:1 call)
-// to every unified Fabric event payload.
+// to every one of these event payloads.
 // ---------------------------------------------------------------------------
 
 @doc("Identifiers carried on every call media and interaction event.")
@@ -1022,7 +1022,7 @@ model CallDetectEvent
   is SignalwireEvent<typeof fabricCallDetect, CallDetectParams>;
 
 // ===========================================================================
-// Other call.* events delivered to Fabric call legs. These mirror the
+// Other call.* events delivered to a client's call legs. These mirror the
 // Calling API's calling.call.* events, renamed with a call. prefix and with
 // room_session_id added.
 // ===========================================================================
@@ -1368,8 +1368,9 @@ model FabricUserEvent
 
 // ── ai.* ─────────────────────────────────────────────────────────────────────
 // The ai.* events are the Calling API's calling.ai.* events delivered to the
-// Fabric leg: same body, with the Fabric address (room_session_id added) in
-// place of the Calling event address. Spread the Calling payload so the two
+// client's call leg: same body, with the FabricMediaEventAddress fields
+// (room_session_id added) in place of the Calling event address fields. These
+// are event addressing fields, not a Resource Address. Spread the Calling payload so the two
 // surfaces share one contract.
 alias CallingEventAddressKey = "node_id" | "call_id" | "segment_id" | "tag";
 
