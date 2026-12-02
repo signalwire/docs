@@ -16,6 +16,27 @@ model LogPathID {
   id: uuid;
 }
 
+@doc("Paging for the voice log events list.")
+model LogEventListQuery {
+  @doc("The page index, starting at `0`. Any value above `0` also requires `page_token`.")
+  @example(0)
+  @query
+  @minValue(0)
+  page_number?: int32 = 0;
+
+  @doc("The number of results per page. The default is `50` and the maximum is `1000`.")
+  @example(50)
+  @query
+  @minValue(1)
+  @maxValue(1000)
+  page_size?: int32 = 50;
+
+  @doc("The cursor for any page after the first. Take it from the `links.next` or `links.prev` URL of the previous response.")
+  @example("PAb7182dc2-00f3-40e4-a5ce-20f164b329df")
+  @query
+  page_token?: string;
+}
+
 @doc("Details on charges associated with this log.")
 model ChargeDetail {
   @doc("Description for this charge.")
@@ -100,9 +121,9 @@ model RelayVoiceLog {
   qos_metrics: SignalWireAPI.Calling.CallQosMetrics | null;
 }
 
-@doc("Audio quality statistics for a Compatibility API call. Each field is null when the call has no measurement for it, such as a call that never carried audio.")
+@doc("Audio quality statistics for a Compatibility API call. Each field is null when the call has no measurement for it, such as a call that ended before an audio stream was set up.")
 model CallQualityMetrics {
-  @doc("The estimated Mean Opinion Score (MOS) for inbound audio quality, based on the share of incoming audio packets that arrived without loss or delay. It ranges from about 1 to 4.5, the score for a call with no lost or late packets. Returned as a decimal string.")
+  @doc("The estimated Mean Opinion Score (MOS) for inbound audio quality, based on the share of incoming audio packets that arrived without loss or delay. It ranges from about 1 to 4.5, where 4.5 is the best score. A call whose audio stream received no inbound packets also reports 4.5, so check `audio_in_media_packet_count` to tell that case from a clean call. Returned as a decimal string.")
   @example("4.5")
   audio_in_mos: string | null;
 
