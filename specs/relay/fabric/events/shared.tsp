@@ -14,7 +14,7 @@ using TypeSpec.OpenAPI;
 namespace Relay.Fabric;
 
 @doc("SIP signaling details for a SIP call leg. Each field is present only when the call carried it.")
-@summary("Call Fabric SIP data")
+@summary("Fabric SIP data")
 model FabricSipData {
   @doc("User part of the SIP Request-URI.")
   sip_req_user?: string;
@@ -71,8 +71,8 @@ model FabricSipData {
   sip_p_asserted_identity?: string;
 }
 
-@doc("The device handling a Call Fabric call leg.")
-@summary("Call Fabric device")
+@doc("The device handling a call leg.")
+@summary("Fabric device")
 model FabricCallDevice {
   @doc("The device type, such as `phone`, `sip`, or `webrtc`.")
   @example("webrtc")
@@ -83,7 +83,7 @@ model FabricCallDevice {
 }
 
 @doc("The call this leg is directly connected to.")
-@summary("Call Fabric peer reference")
+@summary("Fabric peer reference")
 model FabricPeerRef {
   @doc("The peer call's `call_id`.")
   @example("e5c3f2b1-8d0a-4b4c-9f3e-2a1b0c9d8e7f")
@@ -95,7 +95,7 @@ model FabricPeerRef {
 }
 
 @doc("The call that created this one.")
-@summary("Call Fabric parent reference")
+@summary("Fabric parent reference")
 model FabricParentRef {
   @doc("The parent's device type, such as `sip`.")
   @example("sip")
@@ -110,8 +110,8 @@ model FabricParentRef {
   node_id?: string;
 }
 
-@doc("Payload of the Call Fabric `call.state` event: a call leg's address, state, timing, and connection detail.")
-@summary("Call Fabric call state event payload")
+@doc("Payload of the `call.state` event: a call leg's address, state, timing, and connection detail.")
+@summary("Fabric call state event payload")
 model CallStateParams {
   @doc("The call this event is about.")
   @example("c2a1e9f4-6b3d-4e7a-8f1c-2d3e4f5a6b7c")
@@ -192,7 +192,7 @@ model CallStateParams {
 
 const fabricCallState = "call.state";
 @doc("""
-  Fires every time a Call Fabric call leg changes state — created, ringing, answered,
+  Fires every time a call leg changes state — created, ringing, answered,
   ending, ended. Track the call through its lifecycle with `call_state`. A leg that a
   server-side application dialed with a `tag` carries it here too.
   """)
@@ -230,7 +230,7 @@ model CallJoinedParams {
 }
 
 const fabricCallJoined = "call.joined";
-@doc("Fires when you join a Call Fabric call. Delivers the room session, your call and member identifiers, and the capabilities granted to you.")
+@doc("Fires when you join a call. Delivers the room session, your call and member identifiers, and the capabilities granted to you.")
 @summary(fabricCallJoined)
 @extension("x-fern-display-name", fabricCallJoined)
 model CallJoinedEvent
@@ -262,7 +262,7 @@ model CallLeftParams {
 }
 
 const fabricCallLeft = "call.left";
-@doc("Fires when your Call Fabric call leg starts ending, delivering the (reduced) room session you left. To learn why the call ended, read `end_reason` on the `call.state` event.")
+@doc("Fires when your call leg starts ending, delivering the (reduced) room session you left. To learn why the call ended, read `end_reason` on the `call.state` event.")
 @summary(fabricCallLeft)
 @extension("x-fern-display-name", fabricCallLeft)
 model CallLeftEvent is SignalwireEvent<typeof fabricCallLeft, CallLeftParams>;
@@ -287,7 +287,7 @@ model MemberJoinedParams {
 }
 
 const fabricMemberJoined = "member.joined";
-@doc("Fires when a member joins a Call Fabric call or conference, delivering the new member's state.")
+@doc("Fires when a member joins a call or conference, delivering the new member's state.")
 @summary(fabricMemberJoined)
 @extension("x-fern-display-name", fabricMemberJoined)
 model MemberJoinedEvent
@@ -313,7 +313,7 @@ model MemberLeftParams {
 }
 
 const fabricMemberLeft = "member.left";
-@doc("Fires when a member leaves a Call Fabric call or conference, delivering the member's last-known state.")
+@doc("Fires when a member leaves a call or conference, delivering the member's last-known state.")
 @summary(fabricMemberLeft)
 @extension("x-fern-display-name", fabricMemberLeft)
 model MemberLeftEvent
@@ -408,10 +408,10 @@ model LayoutChangedEvent
 // to every unified Fabric event payload.
 // ---------------------------------------------------------------------------
 
-@doc("Identifiers carried on every Call Fabric media/interaction event.")
+@doc("Identifiers carried on every call media and interaction event.")
 @summary("Fabric media event address")
 model FabricMediaAddress {
-  @doc("Unique identifier of the call this event is about. Always present on Fabric events.")
+  @doc("Unique identifier of the call this event is about. Always present.")
   @example("c2a1e9f4-6b3d-4e7a-8f1c-2d3e4f5a6b7c")
   call_id: string;
 
@@ -450,8 +450,8 @@ union FabricCallPlayState {
   "finished",
 }
 
-@doc("Payload of the Call Fabric `call.play` event: playback state for a `call.play` action.")
-@summary("Call Fabric play event payload")
+@doc("Payload of the `call.play` event: playback state for a `call.play` action.")
+@summary("Fabric play event payload")
 model CallPlayParams {
   ...FabricMediaAddress;
 
@@ -465,7 +465,7 @@ model CallPlayParams {
 }
 
 const fabricCallPlay = "call.play";
-@doc("Fires when audio playback on a Call Fabric call starts, pauses, resumes, finishes, or errors, so you can track the playback through to completion. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires when audio playback on a call starts, pauses, resumes, finishes, or errors, so you can track the playback through to completion. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallPlay)
 @extension("x-fern-display-name", fabricCallPlay)
 model CallPlayEvent is SignalwireEvent<typeof fabricCallPlay, CallPlayParams>;
@@ -501,8 +501,8 @@ model FabricConnectPeer {
   device?: FabricCallDevice;
 }
 
-@doc("Payload of the Call Fabric `call.connect` event: how a connect request to a peer is progressing.")
-@summary("Call Fabric connect event payload")
+@doc("Payload of the `call.connect` event: how a connect request to a peer is progressing.")
+@summary("Fabric connect event payload")
 model CallConnectParams {
   ...FabricMediaEventAddress;
 
@@ -519,7 +519,7 @@ model CallConnectParams {
 }
 
 const fabricCallConnect = "call.connect";
-@doc("Fires as a connect progresses, telling you whether your Call Fabric call has been bridged to the peer. Watch `connect_state` to know when the two calls are joined, torn down, or have failed to connect. SWML or a server-side application starts the connect; there is no client request that starts it.")
+@doc("Fires as a connect progresses, telling you whether your call has been bridged to the peer. Watch `connect_state` to know when the two calls are joined, torn down, or have failed to connect. SWML or a server-side application starts the connect; there is no client request that starts it.")
 @summary(fabricCallConnect)
 @extension("x-fern-display-name", fabricCallConnect)
 model CallConnectEvent
@@ -572,8 +572,8 @@ model FabricRecordEventSpec {
   audio?: FabricRecordEventAudio;
 }
 
-@doc("Payload of the Call Fabric `call.record` event: recording state, the recording URL, and, once finished, the file metadata.")
-@summary("Call Fabric record event payload")
+@doc("Payload of the `call.record` event: recording state, the recording URL, and, once finished, the file metadata.")
+@summary("Fabric record event payload")
 model CallRecordParams {
   ...FabricMediaEventAddress;
 
@@ -622,7 +622,7 @@ model CallRecordParams {
 }
 
 const fabricCallRecord = "call.record";
-@doc("Fires when a recording on a Call Fabric call starts, pauses, resumes, or finishes. Every state carries the recording URL; the finished event adds the duration and file size. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires when a recording on a call starts, pauses, resumes, or finishes. Every state carries the recording URL; the finished event adds the duration and file size. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallRecord)
 @extension("x-fern-display-name", fabricCallRecord)
 model CallRecordEvent
@@ -727,8 +727,8 @@ model FabricCallCollectResultSpeech extends FabricCallCollectResult {
   };
 }
 
-@doc("Payload of the Call Fabric `call.collect` event: DTMF or speech input collected from the caller.")
-@summary("Call Fabric collect event payload")
+@doc("Payload of the `call.collect` event: DTMF or speech input collected from the caller.")
+@summary("Fabric collect event payload")
 model CallCollectParams {
   ...FabricMediaAddress;
 
@@ -753,7 +753,7 @@ model CallCollectParams {
 }
 
 const fabricCallCollect = "call.collect";
-@doc("Fires as input is collected from the caller on a Call Fabric call — DTMF digits or speech — reporting partial and final results so you can react to what they said or pressed. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires as input is collected from the caller on a call — DTMF digits or speech — reporting partial and final results so you can react to what they said or pressed. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallCollect)
 @extension("x-fern-display-name", fabricCallCollect)
 model CallCollectEvent
@@ -842,8 +842,8 @@ model FabricCallTapWsDevice extends FabricCallTapDevice {
   };
 }
 
-@doc("Payload of the Call Fabric `call.tap` event: media-tap lifecycle and where the tapped audio is sent.")
-@summary("Call Fabric tap event payload")
+@doc("Payload of the `call.tap` event: media-tap lifecycle and where the tapped audio is sent.")
+@summary("Fabric tap event payload")
 model CallTapParams {
   ...FabricMediaEventAddress;
 
@@ -863,7 +863,7 @@ model CallTapParams {
 }
 
 const fabricCallTap = "call.tap";
-@doc("Fires when a tap starts streaming Call Fabric call audio and again when it stops. Check `state` to tell which. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires when a tap starts streaming call audio and again when it stops. Check `state` to tell which. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallTap)
 @extension("x-fern-display-name", fabricCallTap)
 model CallTapEvent is SignalwireEvent<typeof fabricCallTap, CallTapParams>;
@@ -878,8 +878,8 @@ union FabricStreamState {
   "finished",
 }
 
-@doc("Payload of the Call Fabric `call.stream` event: media-stream lifecycle and the destination URL.")
-@summary("Call Fabric stream event payload")
+@doc("Payload of the `call.stream` event: media-stream lifecycle and the destination URL.")
+@summary("Fabric stream event payload")
 model CallStreamParams {
   ...FabricMediaEventAddress;
 
@@ -901,7 +901,7 @@ model CallStreamParams {
 }
 
 const fabricCallStream = "call.stream";
-@doc("Fires when a media stream on a Call Fabric call starts and again when it stops. Check `state` to tell which. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires when a media stream on a call starts and again when it stops. Check `state` to tell which. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallStream)
 @extension("x-fern-display-name", fabricCallStream)
 model CallStreamEvent
@@ -1001,8 +1001,8 @@ model FabricCallDetectDigit extends FabricCallDetectResult {
   };
 }
 
-@doc("Payload of the Call Fabric `call.detect` event: a detector result — fax tone, human vs. machine, or a DTMF digit.")
-@summary("Call Fabric detect event payload")
+@doc("Payload of the `call.detect` event: a detector result — fax tone, human vs. machine, or a DTMF digit.")
+@summary("Fabric detect event payload")
 model CallDetectParams {
   ...FabricMediaEventAddress;
 
@@ -1015,21 +1015,21 @@ model CallDetectParams {
 }
 
 const fabricCallDetect = "call.detect";
-@doc("Fires when a detector on a Call Fabric call reports a result — a fax tone, an answering machine versus a human, or a DTMF digit. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires when a detector on a call reports a result — a fax tone, an answering machine versus a human, or a DTMF digit. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallDetect)
 @extension("x-fern-display-name", fabricCallDetect)
 model CallDetectEvent
   is SignalwireEvent<typeof fabricCallDetect, CallDetectParams>;
 
 // ===========================================================================
-// Other call.* events delivered to Call Fabric call legs. These mirror the
+// Other call.* events delivered to Fabric call legs. These mirror the
 // Calling API's calling.call.* events, renamed with a call. prefix and with
 // room_session_id added.
 // ===========================================================================
 
 // ── call.dial ────────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.dial` event: the outcome of a dial that reached the call leg.")
-@summary("Call Fabric dial event payload")
+@doc("Payload of the `call.dial` event: the outcome of a dial that reached the call leg.")
+@summary("Fabric dial event payload")
 model CallDialParams {
   @doc("The dial's `tag`. This event has no call ID of its own, so `call_id` carries the same value.")
   @example("my-tag-1")
@@ -1064,14 +1064,14 @@ model CallDialParams {
 }
 
 const fabricCallDial = "call.dial";
-@doc("Fires when a dial reaches a Call Fabric call leg, reporting whether it was answered or failed. A server-side application starts the dial; there is no client request that starts it.")
+@doc("Fires when a dial reaches a call leg, reporting whether it was answered or failed. A server-side application starts the dial; there is no client request that starts it.")
 @summary(fabricCallDial)
 @extension("x-fern-display-name", fabricCallDial)
 model CallDialEvent is SignalwireEvent<typeof fabricCallDial, CallDialParams>;
 
 // ── call.send_digits ─────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.send_digits` event.")
-@summary("Call Fabric send-digits event payload")
+@doc("Payload of the `call.send_digits` event.")
+@summary("Fabric send-digits event payload")
 model CallSendDigitsParams {
   ...FabricMediaAddress;
 
@@ -1085,15 +1085,15 @@ model CallSendDigitsParams {
 }
 
 const fabricCallSendDigits = "call.send_digits";
-@doc("Fires when sending DTMF digits on a Call Fabric call leg finishes or fails. SWML or a server-side application sends the digits on the leg; digits you send with `call.digit.send` do not fire this event.")
+@doc("Fires when sending DTMF digits on a call leg finishes or fails. SWML or a server-side application sends the digits on the leg; digits you send with `call.digit.send` do not fire this event.")
 @summary(fabricCallSendDigits)
 @extension("x-fern-display-name", fabricCallSendDigits)
 model CallSendDigitsEvent
   is SignalwireEvent<typeof fabricCallSendDigits, CallSendDigitsParams>;
 
 // ── call.refer ───────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.refer` event: the progress of a SIP REFER transfer.")
-@summary("Call Fabric refer event payload")
+@doc("Payload of the `call.refer` event: the progress of a SIP REFER transfer.")
+@summary("Fabric refer event payload")
 model CallReferParams {
   ...FabricMediaEventAddress;
 
@@ -1115,14 +1115,14 @@ model CallReferParams {
 }
 
 const fabricCallRefer = "call.refer";
-@doc("Fires each time a SIP REFER transfer of a Call Fabric call leg changes state. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires each time a SIP REFER transfer of a call leg changes state. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallRefer)
 @extension("x-fern-display-name", fabricCallRefer)
 model CallReferEvent is SignalwireEvent<typeof fabricCallRefer, CallReferParams>;
 
 // ── call.denoise ─────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.denoise` event.")
-@summary("Call Fabric denoise event payload")
+@doc("Payload of the `call.denoise` event.")
+@summary("Fabric denoise event payload")
 model CallDenoiseParams {
   ...FabricMediaEventAddress;
 
@@ -1132,15 +1132,15 @@ model CallDenoiseParams {
 }
 
 const fabricCallDenoise = "call.denoise";
-@doc("Fires when noise reduction is turned on or off on a Call Fabric call leg.")
+@doc("Fires when noise reduction is turned on or off on a call leg.")
 @summary(fabricCallDenoise)
 @extension("x-fern-display-name", fabricCallDenoise)
 model CallDenoiseEvent
   is SignalwireEvent<typeof fabricCallDenoise, CallDenoiseParams>;
 
 // ── call.echo ────────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.echo` event.")
-@summary("Call Fabric echo event payload")
+@doc("Payload of the `call.echo` event.")
+@summary("Fabric echo event payload")
 model CallEchoParams {
   ...FabricMediaEventAddress;
 
@@ -1150,14 +1150,14 @@ model CallEchoParams {
 }
 
 const fabricCallEcho = "call.echo";
-@doc("Fires when audio echo starts on a Call Fabric call leg and again when it stops.")
+@doc("Fires when audio echo starts on a call leg and again when it stops.")
 @summary(fabricCallEcho)
 @extension("x-fern-display-name", fabricCallEcho)
 model CallEchoEvent is SignalwireEvent<typeof fabricCallEcho, CallEchoParams>;
 
 // ── call.room ────────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.room` event.")
-@summary("Call Fabric room event payload")
+@doc("Payload of the `call.room` event.")
+@summary("Fabric room event payload")
 model CallRoomParams {
   ...FabricMediaEventAddress;
 
@@ -1171,14 +1171,14 @@ model CallRoomParams {
 }
 
 const fabricCallRoom = "call.room";
-@doc("Fires when a Call Fabric call leg joins, leaves, or is prevented from joining a room.")
+@doc("Fires when a call leg joins, leaves, or is prevented from joining a room.")
 @summary(fabricCallRoom)
 @extension("x-fern-display-name", fabricCallRoom)
 model CallRoomEvent is SignalwireEvent<typeof fabricCallRoom, CallRoomParams>;
 
 // ── call.transcribe ──────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.transcribe` event.")
-@summary("Call Fabric transcribe event payload")
+@doc("Payload of the `call.transcribe` event.")
+@summary("Fabric transcribe event payload")
 model CallTranscribeParams {
   ...FabricMediaEventAddress;
 
@@ -1215,15 +1215,15 @@ model CallTranscribeParams {
 }
 
 const fabricCallTranscribe = "call.transcribe";
-@doc("Fires when transcription on a Call Fabric call leg starts and again when it finishes. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires when transcription on a call leg starts and again when it finishes. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallTranscribe)
 @extension("x-fern-display-name", fabricCallTranscribe)
 model CallTranscribeEvent
   is SignalwireEvent<typeof fabricCallTranscribe, CallTranscribeParams>;
 
 // ── call.queue ───────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.queue` event.")
-@summary("Call Fabric queue event payload")
+@doc("Payload of the `call.queue` event.")
+@summary("Fabric queue event payload")
 model CallQueueParams {
   ...FabricMediaAddress;
 
@@ -1265,7 +1265,7 @@ model CallQueueParams {
 }
 
 const fabricCallQueue = "call.queue";
-@doc("Fires as a Call Fabric call leg moves through a queue: when it joins, is pulled to be connected, or leaves, plus periodic position updates. SWML or a server-side application places the leg in the queue; there is no client request that does.")
+@doc("Fires as a call leg moves through a queue: when it joins, is pulled to be connected, or leaves, plus periodic position updates. SWML or a server-side application places the leg in the queue; there is no client request that does.")
 @summary(fabricCallQueue)
 @extension("x-fern-display-name", fabricCallQueue)
 model CallQueueEvent is SignalwireEvent<typeof fabricCallQueue, CallQueueParams>;
@@ -1276,7 +1276,7 @@ model CallQueueEvent is SignalwireEvent<typeof fabricCallQueue, CallQueueParams>
   `params.number`; or `finished` at the end, with `params.direction`, `identity`,
   `remote_identity`, `document`, `format`, `pages`, `success`, `result`, and `result_text`.
   """)
-@summary("Call Fabric fax details")
+@summary("Fabric fax details")
 model FabricFaxDetails {
   @doc("Which stage this event reports.")
   @example("finished")
@@ -1286,8 +1286,8 @@ model FabricFaxDetails {
   params: Record<unknown>;
 }
 
-@doc("Payload of the Call Fabric `call.fax` event.")
-@summary("Call Fabric fax event payload")
+@doc("Payload of the `call.fax` event.")
+@summary("Fabric fax event payload")
 model CallFaxParams {
   ...FabricMediaEventAddress;
 
@@ -1300,20 +1300,20 @@ model CallFaxParams {
 }
 
 const fabricCallFax = "call.fax";
-@doc("Fires as a fax on a Call Fabric call leg progresses: once per page, then once when it finishes. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires as a fax on a call leg progresses: once per page, then once when it finishes. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallFax)
 @extension("x-fern-display-name", fabricCallFax)
 model CallFaxEvent is SignalwireEvent<typeof fabricCallFax, CallFaxParams>;
 
 // ── call.pay ─────────────────────────────────────────────────────────────────
 @doc("""
-  Payload of the Call Fabric `call.pay` event. Progress events carry `for`, `error_type`
+  Payload of the `call.pay` event. Progress events carry `for`, `error_type`
   (which may be empty), `attempt`, and the masked data collected so far; the final event
   carries `result` and the masked payment details (`payment_card_number`,
   `payment_card_type`, `payment_token`, `payment_confirmation_code`, `payment_error`, and
   so on). Card data is always masked.
   """)
-@summary("Call Fabric pay event payload")
+@summary("Fabric pay event payload")
 model CallPayParams {
   ...FabricMediaAddress;
 
@@ -1325,14 +1325,14 @@ model CallPayParams {
 }
 
 const fabricCallPay = "call.pay";
-@doc("Fires as a pay session on a Call Fabric call leg progresses and once more when it completes. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
+@doc("Fires as a pay session on a call leg progresses and once more when it completes. SWML or a server-side application starts it on the leg; there is no client request that starts it.")
 @summary(fabricCallPay)
 @extension("x-fern-display-name", fabricCallPay)
 model CallPayEvent is SignalwireEvent<typeof fabricCallPay, CallPayParams>;
 
 // ── call.ai ──────────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `call.ai` event: how an AI agent session ended.")
-@summary("Call Fabric AI event payload")
+@doc("Payload of the `call.ai` event: how an AI agent session ended.")
+@summary("Fabric AI event payload")
 model CallAiParams {
   ...FabricMediaEventAddress;
 
@@ -1346,21 +1346,21 @@ model CallAiParams {
 }
 
 const fabricCallAi = "call.ai";
-@doc("Fires when an AI agent session on a Call Fabric call leg ends. SWML or a server-side application starts the agent on the leg; there is no client request that starts it.")
+@doc("Fires when an AI agent session on a call leg ends. SWML or a server-side application starts the agent on the leg; there is no client request that starts it.")
 @summary(fabricCallAi)
 @extension("x-fern-display-name", fabricCallAi)
 model CallAiEvent is SignalwireEvent<typeof fabricCallAi, CallAiParams>;
 
 // ── user_event ───────────────────────────────────────────────────────────────
-@doc("Payload of the Call Fabric `user_event` event: the custom object the sender provided, plus the call address.")
-@summary("Call Fabric user event payload")
+@doc("Payload of the `user_event` event: the custom object the sender provided, plus the call address.")
+@summary("Fabric user event payload")
 model FabricUserEventParams {
   ...FabricMediaEventAddress;
   ...Record<unknown>;
 }
 
 const fabricUserEvent = "user_event";
-@doc("Fires when a custom user event is emitted on a Call Fabric call leg, for example by a SWML `user_event` method or an AI agent action. The payload is whatever object the sender provided.")
+@doc("Fires when a custom user event is emitted on a call leg, for example by a SWML `user_event` method or an AI agent action. The payload is whatever object the sender provided.")
 @summary(fabricUserEvent)
 @extension("x-fern-display-name", fabricUserEvent)
 model FabricUserEvent
@@ -1368,266 +1368,266 @@ model FabricUserEvent
 
 // ── ai.* ─────────────────────────────────────────────────────────────────────
 // The ai.* events are the Calling API's calling.ai.* events delivered to the
-// Call Fabric leg: same body, with the Fabric address (room_session_id added) in
+// Fabric leg: same body, with the Fabric address (room_session_id added) in
 // place of the Calling event address. Spread the Calling payload so the two
 // surfaces share one contract.
 alias CallingEventAddressKey = "node_id" | "call_id" | "segment_id" | "tag";
 
-@summary("Call Fabric AI completion event payload")
+@summary("Fabric AI completion event payload")
 model FabricAiCompletionParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiCompletionEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI response event payload")
+@summary("Fabric AI response event payload")
 model FabricAiResponseParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiResponseEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI response utterance event payload")
+@summary("Fabric AI response utterance event payload")
 model FabricAiResponseUtteranceParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiResponseUtteranceEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI speech detect event payload")
+@summary("Fabric AI speech detect event payload")
 model FabricAiSpeechDetectParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiSpeechDetectEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI partial result event payload")
+@summary("Fabric AI partial result event payload")
 model FabricAiPartialResultParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiPartialResultEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI begin speaking event payload")
+@summary("Fabric AI begin speaking event payload")
 model FabricAiBeginSpeakingParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiBeginSpeakingEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI warning event payload")
+@summary("Fabric AI warning event payload")
 model FabricAiWarningParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiWarningEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI transparent barge event payload")
+@summary("Fabric AI transparent barge event payload")
 model FabricAiTransparentBargeParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiTransparentBargeEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI stop event payload")
+@summary("Fabric AI stop event payload")
 model FabricAiStopParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiStopEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI response heard event payload")
+@summary("Fabric AI response heard event payload")
 model FabricAiResponseHeardParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiResponseHeardEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI manual say event payload")
+@summary("Fabric AI manual say event payload")
 model FabricAiManualSayParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiManualSayEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI SWAIG event payload")
+@summary("Fabric AI SWAIG event payload")
 model FabricAiSwaigParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiSwaigEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI SWAIG action event payload")
+@summary("Fabric AI SWAIG action event payload")
 model FabricAiSwaigActionParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiSwaigActionEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric AI sidecar event payload")
+@summary("Fabric AI sidecar event payload")
 model FabricAiSidecarParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.AiSidecarEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric Live transcription utterance event payload")
+@summary("Fabric Live transcription utterance event payload")
 model FabricAiTranscribeUtteranceParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.TranscribeUtteranceEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric Live transcription summary event payload")
+@summary("Fabric Live transcription summary event payload")
 model FabricAiTranscribeLiveSummarizeParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.TranscribeLiveSummarizeEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric Live transcription conversation log event payload")
+@summary("Fabric Live transcription conversation log event payload")
 model FabricAiTranscribeConversationLogParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.TranscribeConversationLogEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric Live translation transcript delta event payload")
+@summary("Fabric Live translation transcript delta event payload")
 model FabricAiTranslateTranscriptDeltaParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.TranslateTranscriptDeltaEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric Live translation summary event payload")
+@summary("Fabric Live translation summary event payload")
 model FabricAiTranslateLiveSummaryParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.TranslateLiveSummaryEventData, CallingEventAddressKey>;
 }
 
-@summary("Call Fabric Live translation conversation log event payload")
+@summary("Fabric Live translation conversation log event payload")
 model FabricAiTranslateConversationLogParams {
   ...FabricMediaEventAddress;
   ...OmitProperties<Relay.Calling.TranslateConversationLogEventData, CallingEventAddressKey>;
 }
 
 const fabricAiCompletion = "ai.completion";
-@doc("Fires on a Call Fabric call leg when the agent completes a response turn, with the response `text` and whether it was `barged`. Same fields as the Calling API's `calling.ai.completion` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when the agent completes a response turn, with the response `text` and whether it was `barged`. Same fields as the Calling API's `calling.ai.completion` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiCompletion)
 @extension("x-fern-display-name", fabricAiCompletion)
 model FabricAiCompletionEvent
   is SignalwireEvent<typeof fabricAiCompletion, FabricAiCompletionParams>;
 
 const fabricAiResponse = "ai.response";
-@doc("Fires on a Call Fabric call leg when the agent produces its full response text for a turn. Same fields as the Calling API's `calling.ai.response` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when the agent produces its full response text for a turn. Same fields as the Calling API's `calling.ai.response` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiResponse)
 @extension("x-fern-display-name", fabricAiResponse)
 model FabricAiResponseEvent
   is SignalwireEvent<typeof fabricAiResponse, FabricAiResponseParams>;
 
 const fabricAiResponseUtterance = "ai.response_utterance";
-@doc("Fires on a Call Fabric call leg when the agent speaks one segment of its response. Same fields as the Calling API's `calling.ai.response_utterance` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when the agent speaks one segment of its response. Same fields as the Calling API's `calling.ai.response_utterance` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiResponseUtterance)
 @extension("x-fern-display-name", fabricAiResponseUtterance)
 model FabricAiResponseUtteranceEvent
   is SignalwireEvent<typeof fabricAiResponseUtterance, FabricAiResponseUtteranceParams>;
 
 const fabricAiSpeechDetect = "ai.speech_detect";
-@doc("Fires on a Call Fabric call leg when the caller's final transcript for a turn is recognized. Same fields as the Calling API's `calling.ai.speech_detect` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when the caller's final transcript for a turn is recognized. Same fields as the Calling API's `calling.ai.speech_detect` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiSpeechDetect)
 @extension("x-fern-display-name", fabricAiSpeechDetect)
 model FabricAiSpeechDetectEvent
   is SignalwireEvent<typeof fabricAiSpeechDetect, FabricAiSpeechDetectParams>;
 
 const fabricAiPartialResult = "ai.partial_result";
-@doc("Fires on a Call Fabric call leg when an interim transcript of the caller's speech is available. Same fields as the Calling API's `calling.ai.partial_result` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when an interim transcript of the caller's speech is available. Same fields as the Calling API's `calling.ai.partial_result` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiPartialResult)
 @extension("x-fern-display-name", fabricAiPartialResult)
 model FabricAiPartialResultEvent
   is SignalwireEvent<typeof fabricAiPartialResult, FabricAiPartialResultParams>;
 
 const fabricAiBeginSpeaking = "ai.begin_speaking";
-@doc("Fires on a Call Fabric call leg when speaking starts in the AI session. Same fields as the Calling API's `calling.ai.begin_speaking` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when speaking starts in the AI session. Same fields as the Calling API's `calling.ai.begin_speaking` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiBeginSpeaking)
 @extension("x-fern-display-name", fabricAiBeginSpeaking)
 model FabricAiBeginSpeakingEvent
   is SignalwireEvent<typeof fabricAiBeginSpeaking, FabricAiBeginSpeakingParams>;
 
 const fabricAiWarning = "ai.warning";
-@doc("Fires on a Call Fabric call leg when the AI session reports a non-fatal warning. Same fields as the Calling API's `calling.ai.warning` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when the AI session reports a non-fatal warning. Same fields as the Calling API's `calling.ai.warning` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiWarning)
 @extension("x-fern-display-name", fabricAiWarning)
 model FabricAiWarningEvent
   is SignalwireEvent<typeof fabricAiWarning, FabricAiWarningParams>;
 
 const fabricAiTransparentBarge = "ai.transparent_barge";
-@doc("Fires on a Call Fabric call leg when the caller interrupts the agent and the turn is handled as a transparent barge. Same fields as the Calling API's `calling.ai.transparent_barge` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when the caller interrupts the agent and the turn is handled as a transparent barge. Same fields as the Calling API's `calling.ai.transparent_barge` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiTransparentBarge)
 @extension("x-fern-display-name", fabricAiTransparentBarge)
 model FabricAiTransparentBargeEvent
   is SignalwireEvent<typeof fabricAiTransparentBarge, FabricAiTransparentBargeParams>;
 
 const fabricAiStop = "ai.stop";
-@doc("Fires on a Call Fabric call leg when the AI session stops, with session timing and billing detail. Same fields as the Calling API's `calling.ai.stop` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when the AI session stops, with session timing and billing detail. Same fields as the Calling API's `calling.ai.stop` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiStop)
 @extension("x-fern-display-name", fabricAiStop)
 model FabricAiStopEvent
   is SignalwireEvent<typeof fabricAiStop, FabricAiStopParams>;
 
 const fabricAiResponseHeard = "ai.response_heard";
-@doc("Fires on a Call Fabric call leg as one of the agent's replies stops playing, reporting whether the caller heard all of it and, if they cut it off, an estimate of what they heard. Same fields as the Calling API's `calling.ai.response_heard` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg as one of the agent's replies stops playing, reporting whether the caller heard all of it and, if they cut it off, an estimate of what they heard. Same fields as the Calling API's `calling.ai.response_heard` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiResponseHeard)
 @extension("x-fern-display-name", fabricAiResponseHeard)
 model FabricAiResponseHeardEvent
   is SignalwireEvent<typeof fabricAiResponseHeard, FabricAiResponseHeardParams>;
 
 const fabricAiManualSay = "ai.manual_say";
-@doc("Fires on a Call Fabric call leg when text the platform speaks itself, outside the model's replies, starts to play. Same fields as the Calling API's `calling.ai.manual_say` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when text the platform speaks itself, outside the model's replies, starts to play. Same fields as the Calling API's `calling.ai.manual_say` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiManualSay)
 @extension("x-fern-display-name", fabricAiManualSay)
 model FabricAiManualSayEvent
   is SignalwireEvent<typeof fabricAiManualSay, FabricAiManualSayParams>;
 
 const fabricAiSwaig = "ai.swaig";
-@doc("Fires on a Call Fabric call leg when a SWAIG function is called. Same fields as the Calling API's `calling.ai.swaig` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when a SWAIG function is called. Same fields as the Calling API's `calling.ai.swaig` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiSwaig)
 @extension("x-fern-display-name", fabricAiSwaig)
 model FabricAiSwaigEvent
   is SignalwireEvent<typeof fabricAiSwaig, FabricAiSwaigParams>;
 
 const fabricAiSwaigAction = "ai.swaig_action";
-@doc("Fires on a Call Fabric call leg when a SWAIG function returns an action. Same fields as the Calling API's `calling.ai.swaig_action` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when a SWAIG function returns an action. Same fields as the Calling API's `calling.ai.swaig_action` event. SWML or a server-side application starts the AI agent on the leg; there is no client request that starts it.")
 @summary(fabricAiSwaigAction)
 @extension("x-fern-display-name", fabricAiSwaigAction)
 model FabricAiSwaigActionEvent
   is SignalwireEvent<typeof fabricAiSwaigAction, FabricAiSwaigActionParams>;
 
 const fabricAiSidecar = "ai.sidecar";
-@doc("Fires on a Call Fabric call leg when the AI sidecar reports activity. Same fields as the Calling API's `calling.ai.sidecar` event. SWML or a server-side application attaches the sidecar to the leg; there is no client request that attaches it.")
+@doc("Fires on a call leg when the AI sidecar reports activity. Same fields as the Calling API's `calling.ai.sidecar` event. SWML or a server-side application attaches the sidecar to the leg; there is no client request that attaches it.")
 @summary(fabricAiSidecar)
 @extension("x-fern-display-name", fabricAiSidecar)
 model FabricAiSidecarEvent
   is SignalwireEvent<typeof fabricAiSidecar, FabricAiSidecarParams>;
 
 const fabricAiTranscribeUtterance = "ai.transcribe.utterance";
-@doc("Fires on a Call Fabric call leg when live transcription produces an utterance. Same fields as the Calling API's `calling.ai.transcribe.utterance` event. SWML or a server-side application starts live transcription on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when live transcription produces an utterance. Same fields as the Calling API's `calling.ai.transcribe.utterance` event. SWML or a server-side application starts live transcription on the leg; there is no client request that starts it.")
 @summary(fabricAiTranscribeUtterance)
 @extension("x-fern-display-name", fabricAiTranscribeUtterance)
 model FabricAiTranscribeUtteranceEvent
   is SignalwireEvent<typeof fabricAiTranscribeUtterance, FabricAiTranscribeUtteranceParams>;
 
 const fabricAiTranscribeLiveSummarize = "ai.transcribe.live_summarize";
-@doc("Fires on a Call Fabric call leg when live transcription produces a running summary. Same fields as the Calling API's `calling.ai.transcribe.live_summarize` event. SWML or a server-side application starts live transcription on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when live transcription produces a running summary. Same fields as the Calling API's `calling.ai.transcribe.live_summarize` event. SWML or a server-side application starts live transcription on the leg; there is no client request that starts it.")
 @summary(fabricAiTranscribeLiveSummarize)
 @extension("x-fern-display-name", fabricAiTranscribeLiveSummarize)
 model FabricAiTranscribeLiveSummarizeEvent
   is SignalwireEvent<typeof fabricAiTranscribeLiveSummarize, FabricAiTranscribeLiveSummarizeParams>;
 
 const fabricAiTranscribeConversationLog = "ai.transcribe.conversation_log";
-@doc("Fires on a Call Fabric call leg when live transcription delivers its conversation log. Same fields as the Calling API's `calling.ai.transcribe.conversation_log` event. SWML or a server-side application starts live transcription on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when live transcription delivers its conversation log. Same fields as the Calling API's `calling.ai.transcribe.conversation_log` event. SWML or a server-side application starts live transcription on the leg; there is no client request that starts it.")
 @summary(fabricAiTranscribeConversationLog)
 @extension("x-fern-display-name", fabricAiTranscribeConversationLog)
 model FabricAiTranscribeConversationLogEvent
   is SignalwireEvent<typeof fabricAiTranscribeConversationLog, FabricAiTranscribeConversationLogParams>;
 
 const fabricAiTranslateTranscriptDelta = "ai.translate.transcript_delta";
-@doc("Fires on a Call Fabric call leg when live translation produces translated text. Same fields as the Calling API's `calling.ai.translate.transcript_delta` event. SWML or a server-side application starts live translation on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when live translation produces translated text. Same fields as the Calling API's `calling.ai.translate.transcript_delta` event. SWML or a server-side application starts live translation on the leg; there is no client request that starts it.")
 @summary(fabricAiTranslateTranscriptDelta)
 @extension("x-fern-display-name", fabricAiTranslateTranscriptDelta)
 model FabricAiTranslateTranscriptDeltaEvent
   is SignalwireEvent<typeof fabricAiTranslateTranscriptDelta, FabricAiTranslateTranscriptDeltaParams>;
 
 const fabricAiTranslateLiveSummary = "ai.translate.live_summary";
-@doc("Fires on a Call Fabric call leg when live translation produces a running summary. Same fields as the Calling API's `calling.ai.translate.live_summary` event. SWML or a server-side application starts live translation on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when live translation produces a running summary. Same fields as the Calling API's `calling.ai.translate.live_summary` event. SWML or a server-side application starts live translation on the leg; there is no client request that starts it.")
 @summary(fabricAiTranslateLiveSummary)
 @extension("x-fern-display-name", fabricAiTranslateLiveSummary)
 model FabricAiTranslateLiveSummaryEvent
   is SignalwireEvent<typeof fabricAiTranslateLiveSummary, FabricAiTranslateLiveSummaryParams>;
 
 const fabricAiTranslateConversationLog = "ai.translate.conversation_log";
-@doc("Fires on a Call Fabric call leg when live translation delivers its conversation log. Same fields as the Calling API's `calling.ai.translate.conversation_log` event. SWML or a server-side application starts live translation on the leg; there is no client request that starts it.")
+@doc("Fires on a call leg when live translation delivers its conversation log. Same fields as the Calling API's `calling.ai.translate.conversation_log` event. SWML or a server-side application starts live translation on the leg; there is no client request that starts it.")
 @summary(fabricAiTranslateConversationLog)
 @extension("x-fern-display-name", fabricAiTranslateConversationLog)
 model FabricAiTranslateConversationLogEvent
@@ -1656,7 +1656,7 @@ model RoomStartedParams {
 }
 
 const fabricRoomStarted = "room.started";
-@doc("Fires when a Call Fabric room session starts. Delivers the room session's initial state.")
+@doc("Fires when a room session starts. Delivers the room session's initial state.")
 @summary(fabricRoomStarted)
 @extension("x-fern-display-name", fabricRoomStarted)
 model RoomStartedEvent
@@ -1680,7 +1680,7 @@ model RoomSubscribedParams {
 }
 
 const fabricRoomSubscribed = "room.subscribed";
-@doc("Fires when you subscribe to a Call Fabric room session, delivering the room's current state and your member/call identifiers.")
+@doc("Fires when you subscribe to a room session, delivering the room's current state and your member/call identifiers.")
 @summary(fabricRoomSubscribed)
 @extension("x-fern-display-name", fabricRoomSubscribed)
 model RoomSubscribedEvent
@@ -1704,7 +1704,7 @@ model RoomEndedParams {
 }
 
 const fabricRoomEnded = "room.ended";
-@doc("Fires when a Call Fabric room session ends. Delivers the room session's final state.")
+@doc("Fires when a room session ends. Delivers the room session's final state.")
 @summary(fabricRoomEnded)
 @extension("x-fern-display-name", fabricRoomEnded)
 model RoomEndedEvent
@@ -1791,7 +1791,7 @@ model RecordingEventParams {
 }
 
 const fabricRecordingStarted = "recording.started";
-@doc("Fires when a recording starts in a Call Fabric room.")
+@doc("Fires when a recording starts in a room.")
 @summary(fabricRecordingStarted)
 @extension("x-fern-display-name", fabricRecordingStarted)
 model RecordingStartedEvent
@@ -1826,7 +1826,7 @@ model PlaybackEventParams {
 }
 
 const fabricPlaybackStarted = "playback.started";
-@doc("Fires when media playback starts in a Call Fabric room.")
+@doc("Fires when media playback starts in a room.")
 @summary(fabricPlaybackStarted)
 @extension("x-fern-display-name", fabricPlaybackStarted)
 model PlaybackStartedEvent
@@ -1861,7 +1861,7 @@ model StreamEventParams {
 }
 
 const fabricStreamStarted = "stream.started";
-@doc("Fires when an RTMP stream starts in a Call Fabric room.")
+@doc("Fires when an RTMP stream starts in a room.")
 @summary(fabricStreamStarted)
 @extension("x-fern-display-name", fabricStreamStarted)
 model StreamStartedEvent
@@ -1875,7 +1875,7 @@ model StreamEndedEvent
   is SignalwireEvent<typeof fabricStreamEnded, StreamEventParams>;
 
 // ===========================================================================
-// conversation.* events (Call Fabric subscriber, delivered on sw_ics_<subscriber_id>)
+// conversation.* events (Subscriber, delivered on sw_ics_<subscriber_id>)
 // ===========================================================================
 
 @doc("""
@@ -1884,7 +1884,7 @@ model StreamEndedEvent
   caller-defined. (`conversation.message` and `conversation.message.updated` carry the
   documented `ConversationMessagePayload` instead.)
   """)
-@summary("Call Fabric conversation stream payload")
+@summary("Fabric conversation stream payload")
 model ConversationStreamParams {
   ...Record<unknown>;
 }
@@ -1906,7 +1906,7 @@ model ConversationAuthorFlag {
   The merged payload of a `conversation.message` / `conversation.message.updated` event.
   The server merges the sender's message with the conversation's stream metadata into a
   single open object, so additional keys may be present. The fields below are the stable
-  ones the Call Fabric browser SDK surfaces; all are optional because additional keys may
+  ones the Browser SDK surfaces; all are optional because additional keys may
   be merged in from the sender and stream metadata.
   """)
 @summary("Conversation message payload")
@@ -2001,7 +2001,7 @@ model ConversationBroadcastEvent
   >;
 
 @doc("Payload of the `conversation.joined` event: the subscriber and conversation joined.")
-@summary("Call Fabric conversation joined payload")
+@summary("Fabric conversation joined payload")
 model ConversationJoinedParams {
   @doc("The subscriber that joined the conversation.")
   @example("b1c2d3e4-f5a6-7b8c-9d0e-1f2a3b4c5d6e")
