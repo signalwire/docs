@@ -16,8 +16,7 @@ model InboundCallHeader {
 
 @summary("Inbound call SIP data")
 @doc("""
-  SIP-specific data for SIP calls. Only present when `call.type` is `sip`. Every key is
-  optional: each one is included only when the call's SIP signaling carries a value for it,
+  SIP-specific data, present only for SIP calls. Every key is optional: each one is included only when the call's SIP signaling carries a value for it,
   so a key missing from one call can be present on another.
   """)
 model InboundCallSipData {
