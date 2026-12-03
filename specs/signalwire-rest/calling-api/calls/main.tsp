@@ -76,7 +76,7 @@ namespace SignalWireAPI.Calling.Calls {
 
       A command other than `dial` or `update` sent to a call that has already finished returns 422 with the error code `call_already_ended`. A call has finished once its status is `ended`, `failed`, `canceled`, or `completed`.
       
-      ${tokenPermissions<"_Voice_">}
+      ${tokenPermissions<"_Calling_">}
       """)
     @opExample(
       #{ parameters: userEventCallExample },
