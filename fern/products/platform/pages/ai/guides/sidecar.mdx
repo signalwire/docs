@@ -31,8 +31,8 @@ each.
 
 | Function | SWML | REST |
 |---|---|---|
-| Attach a sidecar as a call starts | <Icon icon="regular circle-check" color="var(--status-success)" /> | <Icon icon="regular circle-xmark" color="var(--status-error)" /> |
-| Attach a sidecar to a call that's already in progress | <Icon icon="regular circle-xmark" color="var(--status-error)" /> | <Icon icon="regular circle-check" color="var(--status-success)" /> |
+| Attach a sidecar from the call's own SWML, at whatever point the document reaches it | <Icon icon="regular circle-check" color="var(--status-success)" /> | <Icon icon="regular circle-xmark" color="var(--status-error)" /> |
+| Attach a sidecar to a live call by its ID, from outside the call | <Icon icon="regular circle-xmark" color="var(--status-error)" /> | <Icon icon="regular circle-check" color="var(--status-success)" /> |
 | Give the sidecar tools that run on your server | <Icon icon="regular circle-check" color="var(--status-success)" /> | <Icon icon="regular circle-check" color="var(--status-success)" /> |
 | Receive the sidecar's tips at a webhook | <Icon icon="regular circle-check" color="var(--status-success)" /> | <Icon icon="regular circle-check" color="var(--status-success)" /> |
 | Ask the sidecar a question during the call | <Icon icon="regular circle-xmark" color="var(--status-error)" /> | <Icon icon="regular circle-check" color="var(--status-success)" /> |
@@ -68,7 +68,7 @@ Replace these values in the samples you run:
 |---|---|
 | `<YOUR_SPACE>` | Your Space's subdomain in `<YOUR_SPACE>.signalwire.com` |
 | `<YOUR_PROJECT_ID>` | Your Project ID |
-| `<YOUR_API_TOKEN>` | Your API token with the **Voice** permission, used only in server code |
+| `<YOUR_API_TOKEN>` | Your API token with the **Calling** permission, used only in server code |
 | `<YOUR_PUBLIC_HOST>` | The public hostname of your server's tunnel, such as `abc123.ngrok.app` |
 | `<YOUR_BASIC_AUTH_PASSWORD>` | A password you choose for your server, letters and digits only, because it appears inside a URL |
 | `<YOUR_CALLER_ID>` | Your SignalWire phone number, or a [verified caller ID][caller-id], in E.164 format |
@@ -103,7 +103,7 @@ The [Server SDKs][server-sdks] handle both with `SWMLService`:
 <CodeBlocks>
 <CodeBlock title="Python — SWMLService">
 ```python
-# Install: python -m pip install signalwire-sdk==3.4.1
+# Install: python -m pip install signalwire-sdk
 # Save as sidecar_server.py and run: python sidecar_server.py
 from signalwire import FunctionResult, SWMLService
 
@@ -154,7 +154,7 @@ service.serve(host="0.0.0.0", port=8080)
 </CodeBlock>
 <CodeBlock title="TypeScript — SWMLService">
 ```typescript
-// Install: npm install @signalwire/sdk@2.0.5
+// Install: npm install @signalwire/sdk
 // Save as sidecar-server.mts and run: npx tsx sidecar-server.mts
 import { FunctionResult, SWMLService } from "@signalwire/sdk";
 
@@ -175,8 +175,7 @@ const service = new SWMLService({
 // Stands in for your CRM.
 const ACCOUNTS = new Map([["4417", "Globex: 120 seats, renews in 30 days, currently comparing ACME."]]);
 
-// The sidecar calls lookup_account on /swaig. Return a plain object, which the
-// SDK sends back as the tool's reply.
+// The sidecar calls lookup_account on /swaig.
 service.defineTool({
   name: "lookup_account",
   description: "Look up an account record.",
@@ -186,7 +185,7 @@ service.defineTool({
     required: ["customer_id"],
   },
   handler: (args) =>
-    new FunctionResult(ACCOUNTS.get(String(args.customer_id)) ?? "No account matches that ID.").toDict(),
+    new FunctionResult(ACCOUNTS.get(String(args.customer_id)) ?? "No account matches that ID."),
 });
 
 // The sidecar posts its callbacks to /events. Return null to acknowledge each
@@ -207,7 +206,7 @@ service.registerRoutingCallback((body) => {
   return null;
 }, "/events");
 
-await service.run({ port: 8080 });
+await service.serve({ port: 8080 });
 ```
 </CodeBlock>
 </CodeBlocks>
@@ -231,8 +230,9 @@ For a full list of callback types, see the [callback catalog][callback-types].
 
 ## Attach a sidecar to a call
 
-A sidecar can join a call as it starts, from the call's SWML, or join a call that's already
-connected, from the REST Calling API. Either way it reports to the server you just started.
+A sidecar joins a call when the call's SWML reaches `ai_sidecar`, usually as the call starts, or
+when you send the REST Calling API a command with the call's ID, which also works on a call that's
+already connected. Either way it reports to the server you just started.
 
 ### Attach a sidecar via SWML
 
@@ -374,10 +374,15 @@ Tip: Globex renews 120 seats in 30 days and is comparing ACME, so ask what they 
 
 When you hang up, the server prints `Sidecar finished: transcribe_close`.
 
-If the call connects but the server prints nothing, the sidecar didn't attach. The call connects
-either way, without an error, so check the document in the script, that the tunnel is running, and
-the password in `url`. If `Sidecar started` appears but no `Tool call` follows, SignalWire can't
-reach your server's `/swaig` route: check the host and password in `web_hook_url`.
+If the call connects but the server prints nothing, either the sidecar's callbacks aren't reaching
+your server or the sidecar didn't attach. Check that the tunnel is running and that `url` has the
+right host and password. If those are right, check the document in the script: when the sidecar
+can't attach, the document carries on, so the call still connects without an error.
+
+`Tool call` prints as soon as the model calls the tool, before SignalWire sends the request to your
+`/swaig` route, so it appears even when that request fails. If the tip doesn't reflect the account
+record, check the host and password in `web_hook_url`. If no `Tool call` appears, the model didn't
+call the tool, so make sure the customer says their customer ID.
 
 ### Attach a sidecar via REST
 
@@ -386,8 +391,10 @@ Send `calling.ai_sidecar` with the call's ID to attach a sidecar to a call that'
 `hints`, and `SWAIG` from the document in [Attach a sidecar via SWML](#attach-a-sidecar-via-swml),
 so the sidecar reports to your server and can call your tool.
 
-A call runs one sidecar at a time, and the request fails while another sidecar is attached. A call
-from the previous section already has one, so to try this request on it,
+A call runs one sidecar at a time, so SignalWire doesn't attach a new one while another is
+attached. The request still returns the call without an error, so check your server: no new
+`Sidecar started` line appears. A call from the previous section already has a sidecar, so to try
+this request on it,
 [stop that sidecar](#stop-the-sidecar-while-the-call-continues) first, then send the request with
 the same call ID:
 

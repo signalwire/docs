@@ -154,7 +154,12 @@ In the Dashboard, open **API Credentials**, find **Signing Key**, and select **S
 
 You can rotate the key with the reset button on the same page. A new key takes about a minute to
 become active, and the page shows it to you before you confirm the reset so you can copy it into
-your application first.
+your application first. To rotate through the API instead, call
+[Rotate a project's signing key](/docs/apis/rest/projects/rotate-signing-key). It returns the new
+key only in its response, so save it from there.
+
+A call keeps the key it signed its first request with, so calls already in progress keep using the
+old key until they end. Accept both keys until the new key is active and those calls have finished.
 
 Treat the signing key like a password: keep it in an environment variable or a secret manager, not
 in the source you deploy.
@@ -201,6 +206,10 @@ await agent.run();
 
 Install the latest Server SDK to get signature checking. Without a signing key, the agent logs a
 warning at startup and accepts unsigned requests.
+
+An agent holds one signing key, so it can't accept both keys while a rotation settles.
+[Rotate the signing key](/docs/server-sdks/guides/security#rotate-the-signing-key) covers what that
+means for calls in progress and how to switch keys.
 
 The signature check works alongside the agent's other protections: the basic auth credentials the
 SDK adds to every webhook URL it generates, and the per-function token on functions marked secure.
@@ -381,7 +390,8 @@ A signature that never validates almost always comes down to one of these:
 - **The body was re-serialized.** Hash the bytes you received, not `JSON.stringify` of the parsed
   object.
 - **The wrong project's key.** Signing keys are per project.
-- **The key was just rotated.** A new key needs about a minute to become active.
+- **The key was just rotated.** A new key needs about a minute to become active, and calls already
+  in progress keep signing with the old key until they end.
 - **Basic auth in the URL.** A call, AI agent requests included, strips embedded credentials before
   signing, so hash the URL without them. A message signs the URL as configured, so hash it with
   them.
