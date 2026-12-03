@@ -58,7 +58,7 @@ namespace SignalWireAPI.Voice.Logs {
       
       ${logListBehavior}
 
-      ${tokenPermissions<"_Voice_">}
+      ${tokenPermissions<"_Calling_">}
       """)
     list(...LogListQuery):
       | LogListResponse
@@ -72,7 +72,7 @@ namespace SignalWireAPI.Voice.Logs {
     @doc("""
       Retrieves one historical voice activity record by log ID for reporting or troubleshooting a known call segment. This read-only endpoint does not retrieve or control a live call; use [Send call commands](/docs/apis/rest/calls/call-commands) for live control.
       
-      ${tokenPermissions<"_Voice_">}
+      ${tokenPermissions<"_Calling_">}
       """)
     retrieve(...LogPathID):
       | LogRetrieveResponse
@@ -86,16 +86,18 @@ namespace SignalWireAPI.Voice.Logs {
     @summary("List voice log events")
     @doc("""
       Returns the recorded event timeline for one historical voice log. Use it to troubleshoot the sequence of events for a known call segment; use [Get voice log](/docs/apis/rest/voice-logs/get-voice-log) for the log summary. This endpoint reports history and does not subscribe to or control live call events.
-      
-      ${tokenPermissions<"_Voice_">}
+
+      Events are sorted oldest first and paged, 50 per page by default. Follow `links.next` to read the rest.
+
+      ${tokenPermissions<"_Calling_">}
       """)
     @route("/{id}/events")
-    listEvents(...LogPathID):
+    listEvents(...LogPathID, ...LogEventListQuery):
       | LogEventsListResponse
       | StatusCode400
       | StatusCode401
       | StatusCode404
-      | StatusCode422
+      | VoiceLogsListStatusCode422
       | StatusCode500;
   }
 }
