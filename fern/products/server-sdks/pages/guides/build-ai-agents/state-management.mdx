@@ -481,11 +481,13 @@ package main
 
 import (
     "fmt"
-    "github.com/signalwire/signalwire-agents-go/pkg/agents"
+
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
 func main() {
-    a := agents.NewAgentBase(agents.WithName("order-agent"))
+    a := agent.NewAgentBase(agent.WithName("order-agent"))
     a.AddLanguage("English", "en-US", "rime.spore")
 
     a.SetGlobalData(map[string]any{
@@ -499,14 +501,21 @@ func main() {
 
     a.SetPostPrompt("Extract the final order as JSON: { \"items\": [], \"total\": 0.00 }")
 
-    a.DefineTool("add_item", "Add an item to the order",
-        agents.Params("item", "string", "Item name", "price", "number", "Item price"),
-        func(args map[string]any, rawData map[string]any) *agents.FunctionResult {
+    a.DefineTool(agent.ToolDefinition{
+        Name:        "add_item",
+        Description: "Add an item to the order",
+        Parameters: map[string]any{
+            "item":  map[string]any{"type": "string", "description": "Item name"},
+            "price": map[string]any{"type": "number", "description": "Item price"},
+        },
+        Required: []string{"item", "price"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
             item := args["item"].(string)
             price := args["price"].(float64)
-            return agents.NewFunctionResult(fmt.Sprintf("Added %s ($%.2f) to your order", item, price)).
+            return swaig.NewFunctionResult(fmt.Sprintf("Added %s ($%.2f) to your order", item, price)).
                 UpdateGlobalData(map[string]any{"last_item_added": item, "last_item_price": price})
-        })
+        },
+    })
 
     a.Run()
 }
@@ -579,9 +588,10 @@ public class OrderAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents;
+use SignalWire;
+use SignalWire::Agent::AgentBase;
 
-my $agent = SignalWire::Agents::AgentBase->new(name => 'order-agent');
+my $agent = SignalWire::Agent::AgentBase->new(name => 'order-agent');
 $agent->add_language('English', 'en-US', 'rime.spore');
 
 $agent->set_global_data({
@@ -601,7 +611,7 @@ $agent->define_tool(
     parameters  => { item => { type => 'string' }, price => { type => 'number' } },
     handler     => sub {
         my ($args, $raw_data) = @_;
-        return SignalWire::Agents::FunctionResult
+        return SignalWire::SWAIG::FunctionResult
             ->new("Added $args->{item} to your order")
             ->update_global_data({ last_item_added => $args->{item} });
     },
@@ -612,8 +622,9 @@ $agent->run;
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/agents/agent_base.h>
-using namespace signalwire::agents;
+#include <signalwire/agent/agent_base.hpp>
+using namespace signalwire::agent;
+using namespace signalwire::swaig;
 
 int main() {
     AgentBase agent("order-agent");

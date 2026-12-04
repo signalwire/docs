@@ -378,7 +378,10 @@ agent.run();
 ```go
 package main
 
-import "github.com/signalwire/signalwire-agents-go/pkg/agents"
+import (
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
+)
 
 var departments = map[string]string{
     "sales": "+15551111111", "support": "+15552222222",
@@ -386,21 +389,27 @@ var departments = map[string]string{
 }
 
 func main() {
-    a := agents.NewAgentBase(agents.WithName("receptionist-agent"))
+    a := agent.NewAgentBase(agent.WithName("receptionist-agent"))
     a.AddLanguage("English", "en-US", "rime.spore")
     a.PromptAddSection("Role", "You are the company receptionist.")
 
-    a.DefineTool("transfer_to_department", "Transfer caller to a department",
-        agents.Params("department", "string", "Department name"),
-        func(args map[string]any, rawData map[string]any) *agents.FunctionResult {
+    a.DefineTool(agent.ToolDefinition{
+        Name:        "transfer_to_department",
+        Description: "Transfer caller to a department",
+        Parameters: map[string]any{
+            "department": map[string]any{"type": "string", "description": "Department name"},
+        },
+        Required: []string{"department"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
             dept := args["department"].(string)
             number, ok := departments[dept]
             if !ok {
-                return agents.NewFunctionResult("Unknown department.")
+                return swaig.NewFunctionResult("Unknown department.")
             }
-            return agents.NewFunctionResult("Transferring you now.").
-                Connect(number, true)
-        })
+            return swaig.NewFunctionResult("Transferring you now.").
+                Connect(swaig.ConnectOptions{Destination: number, Final: true})
+        },
+    })
 
     a.Run()
 }
@@ -466,12 +475,13 @@ public class ReceptionistAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents;
+use SignalWire;
+use SignalWire::Agent::AgentBase;
 
 my %departments = (sales => '+15551111111', support => '+15552222222',
                     billing => '+15553333333', hr => '+15554444444');
 
-my $agent = SignalWire::Agents::AgentBase->new(name => 'receptionist-agent');
+my $agent = SignalWire::Agent::AgentBase->new(name => 'receptionist-agent');
 $agent->add_language('English', 'en-US', 'rime.spore');
 $agent->prompt_add_section('Role', 'You are the company receptionist.');
 
@@ -483,8 +493,8 @@ $agent->define_tool(
         my ($args, $raw_data) = @_;
         my $dept = lc $args->{department};
         my $number = $departments{$dept} or
-            return SignalWire::Agents::FunctionResult->new("Unknown department.");
-        return SignalWire::Agents::FunctionResult
+            return SignalWire::SWAIG::FunctionResult->new("Unknown department.");
+        return SignalWire::SWAIG::FunctionResult
             ->new("Transferring you now.")
             ->connect($number, final => 1);
     },
@@ -495,8 +505,9 @@ $agent->run;
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/agents/agent_base.h>
-using namespace signalwire::agents;
+#include <signalwire/agent/agent_base.hpp>
+using namespace signalwire::agent;
+using namespace signalwire::swaig;
 
 std::map<std::string, std::string> departments = {
     {"sales", "+15551111111"}, {"support", "+15552222222"},
