@@ -78,7 +78,7 @@ model Address {
   @example("91905")
   zip_code: string;
 
-  @doc("Whether E911 emergency calling is enabled for this address (carrier-validated when created/updated with `emergency_enabled=true` for a US address).")
+  @doc("Whether E911 emergency calling is enabled for this address (carrier-validated when created/updated with `emergency_enabled=true` for a US or Canadian address).")
   @example(false)
   emergency_enabled: boolean;
 
