@@ -97,14 +97,66 @@ func main() {
 <Tab title="Ruby">
 ```ruby
 require 'signalwire'
+require 'signalwire/prefabs/receptionist'
 
-agent = SignalWireAgents::Prefabs::ReceptionistAgent.new(
+receptionist = SignalWire::Prefabs::Receptionist.new(
   departments: [
-    { name: "sales", description: "Product inquiries, pricing, and purchasing", number: "+15551234567" },
-    { name: "support", description: "Technical help and troubleshooting", number: "+15551234568" },
-    { name: "billing", description: "Payment questions and account issues", number: "+15551234569" }
+    {
+      'name'        => 'sales',
+      'description' => 'Product inquiries, pricing, and purchasing',
+      'number'      => '+15551234567'
+    },
+    {
+      'name'        => 'support',
+      'description' => 'Technical help and troubleshooting',
+      'number'      => '+15551234568'
+    },
+    {
+      'name'        => 'billing',
+      'description' => 'Payment questions and account issues',
+      'number'      => '+15551234569'
+    }
   ]
 )
+
+# The Ruby prefab supplies the prompt, data, and transfer handler; serve them from an agent.
+agent = SignalWire::AgentBase.new(name: receptionist.name, route: receptionist.route)
+agent.add_language('English', 'en-US', 'rime.spore')
+
+receptionist.prompt_sections.each do |section|
+  agent.prompt_add_section(section['title'], section['body'], bullets: section['bullets'])
+end
+agent.set_global_data(receptionist.global_data)
+
+agent.define_tool(
+  name:        'collect_caller_info',
+  description: "Collect the caller's information for routing",
+  parameters:  {
+    'name'   => { 'type' => 'string', 'description' => "The caller's name" },
+    'reason' => { 'type' => 'string', 'description' => 'The reason for the call' }
+  }
+) do |args, _raw_data|
+  name   = args.fetch('name', '')
+  reason = args.fetch('reason', '')
+  result = SignalWire::Swaig::FunctionResult.new(
+    "Thank you, #{name}. I've noted that you're calling about #{reason}."
+  )
+  result.update_global_data({ 'caller_info' => { 'name' => name, 'reason' => reason } })
+end
+
+agent.define_tool(
+  name:        'transfer_call',
+  description: 'Transfer the caller to the appropriate department',
+  parameters:  {
+    'department' => {
+      'type'        => 'string',
+      'description' => 'The department to transfer to',
+      'enum'        => receptionist.departments.map { |dept| dept['name'] }
+    }
+  }
+) do |args, raw_data|
+  receptionist.handle_transfer(args, raw_data)
+end
 
 agent.run
 ```
@@ -224,7 +276,7 @@ agent.Run();
 {/*
 
 | Go | `"github.com/signalwire/signalwire-go/v3/pkg/prefabs"` |
-| Ruby | `require 'signalwire'` then `SignalWireAgents::Prefabs::ReceptionistAgent` |
+| Ruby | `require 'signalwire/prefabs/receptionist'` then `SignalWire::Prefabs::Receptionist` |
 | Java | `import com.signalwire.agents.prefabs.ReceptionistAgent` |
 | Perl | `use SignalWire::Prefabs::Receptionist` |
 | C++ | `#include <signalwire/prefabs/receptionist_agent.hpp>` |

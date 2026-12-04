@@ -91,14 +91,42 @@ func main() {
 <Tab title="Ruby">
 ```ruby
 require 'signalwire'
+require 'signalwire/prefabs/faq_bot'
 
-agent = SignalWireAgents::Prefabs::FAQBotAgent.new(
+faq_bot = SignalWire::Prefabs::FaqBot.new(
   faqs: [
-    { question: "What are your business hours?", answer: "We're open Monday through Friday, 9 AM to 5 PM." },
-    { question: "Where are you located?", answer: "Our main office is at 123 Main Street, Downtown." },
-    { question: "How do I contact support?", answer: "Email support@example.com or call 555-1234." }
+    {
+      'question' => 'What are your business hours?',
+      'answer'   => "We're open Monday through Friday, 9 AM to 5 PM."
+    },
+    {
+      'question' => 'Where are you located?',
+      'answer'   => 'Our main office is at 123 Main Street, Downtown.'
+    },
+    {
+      'question' => 'How do I contact support?',
+      'answer'   => 'Email support@example.com or call 555-1234.'
+    }
   ]
 )
+
+# The Ruby prefab supplies the prompt, data, and search handler; serve them from an agent.
+agent = SignalWire::AgentBase.new(name: faq_bot.name, route: faq_bot.route)
+
+faq_bot.prompt_sections.each do |section|
+  agent.prompt_add_section(section['title'], section['body'], bullets: section['bullets'])
+end
+agent.set_global_data(faq_bot.global_data)
+
+agent.define_tool(
+  name:        'search_faqs',
+  description: 'Search for FAQs matching a specific query or category',
+  parameters:  {
+    'query' => { 'type' => 'string', 'description' => 'The search query' }
+  }
+) do |args, raw_data|
+  faq_bot.handle_search(args, raw_data)
+end
 
 agent.run
 ```
@@ -215,7 +243,7 @@ agent.Run();
 {/*
 
 | Go | `"github.com/signalwire/signalwire-go/v3/pkg/prefabs"` |
-| Ruby | `require 'signalwire'` then `SignalWireAgents::Prefabs::FAQBotAgent` |
+| Ruby | `require 'signalwire/prefabs/faq_bot'` then `SignalWire::Prefabs::FaqBot` |
 | Java | `import com.signalwire.agents.prefabs.FAQBotAgent` |
 | Perl | `use SignalWire::Prefabs::FAQBot` |
 | C++ | `#include <signalwire/prefabs/faq_bot_agent.hpp>` |

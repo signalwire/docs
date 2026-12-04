@@ -99,15 +99,60 @@ func main() {
 <Tab title="Ruby">
 ```ruby
 require 'signalwire'
+require 'signalwire/prefabs/survey'
 
-agent = SignalWireAgents::Prefabs::SurveyAgent.new(
-  survey_name: "Customer Satisfaction Survey",
-  questions: [
-    { id: "satisfaction", text: "How satisfied were you with our service?", type: "rating", scale: 5 },
-    { id: "recommend", text: "Would you recommend us to others?", type: "yes_no" },
-    { id: "comments", text: "Any additional comments?", type: "open_ended", required: false }
+survey = SignalWire::Prefabs::Survey.new(
+  survey_name: 'Customer Satisfaction Survey',
+  questions:   [
+    {
+      'id'    => 'satisfaction',
+      'text'  => 'How satisfied were you with our service?',
+      'type'  => 'rating',
+      'scale' => 5
+    },
+    {
+      'id'   => 'recommend',
+      'text' => 'Would you recommend us to others?',
+      'type' => 'yes_no'
+    },
+    {
+      'id'       => 'comments',
+      'text'     => 'Any additional comments?',
+      'type'     => 'open_ended',
+      'required' => false
+    }
   ]
 )
+
+# The Ruby prefab supplies the prompt, data, and tool handlers; serve them from an agent.
+agent = SignalWire::AgentBase.new(name: survey.name, route: survey.route)
+
+survey.prompt_sections.each do |section|
+  agent.prompt_add_section(section['title'], section['body'], bullets: section['bullets'])
+end
+agent.set_global_data(survey.global_data)
+
+agent.define_tool(
+  name:        'validate_response',
+  description: 'Validate if a response meets the requirements for a specific question',
+  parameters:  {
+    'question_id' => { 'type' => 'string', 'description' => 'The ID of the question' },
+    'response'    => { 'type' => 'string', 'description' => "The user's response to validate" }
+  }
+) do |args, raw_data|
+  survey.validate_response(args, raw_data)
+end
+
+agent.define_tool(
+  name:        'log_response',
+  description: 'Log a validated response to a survey question',
+  parameters:  {
+    'question_id' => { 'type' => 'string', 'description' => 'The ID of the question' },
+    'response'    => { 'type' => 'string', 'description' => "The user's validated response" }
+  }
+) do |args, raw_data|
+  survey.log_response(args, raw_data)
+end
 
 agent.run
 ```
@@ -243,7 +288,7 @@ agent.Run();
 {/*
 
 | Go | `"github.com/signalwire/signalwire-go/v3/pkg/prefabs"` |
-| Ruby | `require 'signalwire'` then `SignalWireAgents::Prefabs::SurveyAgent` |
+| Ruby | `require 'signalwire/prefabs/survey'` then `SignalWire::Prefabs::Survey` |
 | Java | `import com.signalwire.agents.prefabs.SurveyAgent` |
 | Perl | `use SignalWire::Prefabs::Survey` |
 | C++ | `#include <signalwire/prefabs/survey_agent.hpp>` |
