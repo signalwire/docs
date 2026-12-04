@@ -464,19 +464,46 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.agent.AgentBase; import com.signalwire.agents.swaig.FunctionResult; import java.util.List; import java.util.Map;
+// HintedAgent.java - Agent with speech recognition hints
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import java.util.List;
+import java.util.Map;
+
 public class HintedAgent {
-    static final Map<String, String> PRODUCTS = Map.of("A100", "Acme Basic - $99/month", "A200", "Acme Standard - $199/month", "A300", "Acme Premium - $299/month", "PRO100", "Acme Pro - $499/month", "ENT500", "Acme Enterprise - Custom pricing");
-    public static void main(String[] args) {
+    static final Map<String, String> PRODUCTS = Map.of(
+        "A100", "Acme Basic - $99/month",
+        "A200", "Acme Standard - $199/month",
+        "A300", "Acme Premium - $299/month",
+        "PRO100", "Acme Pro - $499/month",
+        "ENT500", "Acme Enterprise - Custom pricing");
+
+    public static void main(String[] args) throws Exception {
         AgentBase agent = AgentBase.builder().name("hinted-agent").build();
         agent.addLanguage("English", "en-US", "rime.spore");
+
         agent.addHints(List.of("Acme", "Acme Pro", "Acme Enterprise", "AcmePay", "AcmeCloud"));
         agent.addHints(List.of("SKU", "A100", "A200", "A300", "PRO100", "ENT500"));
         agent.addHints(List.of("account", "billing", "invoice", "refund", "cancel", "upgrade", "downgrade", "representative", "supervisor"));
         agent.addHints(List.of("API", "webhook", "integration", "OAuth", "SSO", "MFA"));
+
         agent.promptAddSection("Role", "You are a customer service agent for Acme Corporation.");
-        agent.defineTool("lookup_product", "Look up product by SKU", Map.of("type", "object", "properties", Map.of("sku", Map.of("type", "string", "description", "Product SKU like A100 or PRO100")), "required", List.of("sku")), (toolArgs) -> { String sku = toolArgs.get("sku").toString().toUpperCase(); String product = PRODUCTS.get(sku); return new FunctionResult(product != null ? sku + ": " + product : "SKU " + sku + " not found."); });
-        agent.run("0.0.0.0", 3000);
+
+        agent.defineTool("lookup_product", "Look up product by SKU",
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "sku", Map.of("type", "string", "description", "Product SKU like A100 or PRO100")),
+                "required", List.of("sku")),
+            (toolArgs, rawData) -> {
+                String sku = ((String) toolArgs.getOrDefault("sku", "")).toUpperCase();
+                if (PRODUCTS.containsKey(sku)) {
+                    return new FunctionResult(sku + ": " + PRODUCTS.get(sku));
+                }
+                return new FunctionResult("SKU " + sku + " not found.");
+            });
+
+        agent.run();
     }
 }
 ```

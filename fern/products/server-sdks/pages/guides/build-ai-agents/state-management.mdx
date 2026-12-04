@@ -574,14 +574,18 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.AgentBase;
-import com.signalwire.agents.FunctionResult;
+// OrderAgent.java - Order management with state
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import java.util.List;
+import java.util.Map;
 
 public class OrderAgent {
-    public static void main(String[] args) {
-        var agent = new AgentBase("order-agent");
+    public static void main(String[] args) throws Exception {
+        var agent = AgentBase.builder().name("order-agent").build();
         agent.addLanguage("English", "en-US", "rime.spore");
 
+        // Initial global state
         agent.setGlobalData(Map.of(
             "store_name", "Pizza Palace",
             "order_items", List.of(),
@@ -589,17 +593,41 @@ public class OrderAgent {
         ));
 
         agent.promptAddSection("Role",
-            "You are an order assistant for ${global_data.store_name}.");
+            "You are an order assistant for ${global_data.store_name}. "
+            + "Help customers place their order.");
 
-        agent.setPostPrompt("Extract the final order as JSON.");
+        agent.promptAddSection("Current Order",
+            "Items: ${global_data.order_items}\n"
+            + "Total: $${global_data.order_total}");
+
+        // Post-prompt for order summary
+        agent.setPostPrompt("""
+            Extract the final order as JSON:
+            {
+                "items": [{"name": "", "quantity": 0, "price": 0.00}],
+                "total": 0.00,
+                "customer_name": "",
+                "special_instructions": ""
+            }
+            """);
 
         agent.defineTool("add_item", "Add an item to the order",
-            Map.of("item", Map.of("type", "string"), "price", Map.of("type", "number")),
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "item", Map.of("type", "string", "description", "Item name"),
+                    "price", Map.of("type", "number", "description", "Item price")),
+                "required", List.of("item", "price")),
             (fnArgs, rawData) -> {
                 String item = (String) fnArgs.get("item");
-                double price = (double) fnArgs.get("price");
-                return new FunctionResult("Added " + item + " to your order")
-                    .updateGlobalData(Map.of("last_item_added", item, "last_item_price", price));
+                Object price = fnArgs.getOrDefault("price", 0.0);
+
+                // Note: In real implementation, maintain state server-side
+                // This example shows the pattern
+                return new FunctionResult("Added " + item + " ($" + price + ") to your order")
+                    .updateGlobalData(Map.of(
+                        "last_item_added", item,
+                        "last_item_price", price));
             });
 
         agent.run();

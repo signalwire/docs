@@ -471,26 +471,51 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.AgentBase;
-import com.signalwire.agents.FunctionResult;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import java.util.List;
+import java.util.Map;
 
 public class ReceptionistAgent {
+    // Receptionist that routes calls to departments
     static final Map<String, String> DEPARTMENTS = Map.of(
-        "sales", "+15551111111", "support", "+15552222222",
-        "billing", "+15553333333", "hr", "+15554444444");
+        "sales", "+15551111111",
+        "support", "+15552222222",
+        "billing", "+15553333333",
+        "hr", "+15554444444");
 
-    public static void main(String[] args) {
-        var agent = new AgentBase("receptionist-agent");
+    public static void main(String[] args) throws Exception {
+        var agent = AgentBase.builder().name("receptionist-agent").build();
         agent.addLanguage("English", "en-US", "rime.spore");
-        agent.promptAddSection("Role", "You are the company receptionist.");
 
-        agent.defineTool("transfer_to_department", "Transfer caller to a department",
-            Map.of("department", Map.of("type", "string")),
+        agent.promptAddSection("Role",
+            "You are the company receptionist. Help callers reach the right department.");
+        agent.promptAddSection("Available Departments",
+            "Sales, Support, Billing, Human Resources (HR)");
+
+        agent.defineTool("transfer_to_department", "Transfer caller to a specific department",
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "department", Map.of(
+                        "type", "string",
+                        "description", "Department name",
+                        "enum", List.of("sales", "support", "billing", "hr"))),
+                "required", List.of("department")),
             (fnArgs, rawData) -> {
-                String dept = ((String) fnArgs.get("department")).toLowerCase();
+                String dept = ((String) fnArgs.getOrDefault("department", "")).toLowerCase();
+
+                if (!DEPARTMENTS.containsKey(dept)) {
+                    return new FunctionResult("I don't recognize the department '" + dept + "'. "
+                        + "Available departments are: Sales, Support, Billing, and HR.");
+                }
+
                 String number = DEPARTMENTS.get(dept);
-                if (number == null) return new FunctionResult("Unknown department.");
-                return new FunctionResult("Transferring you now.")
+                String deptName = dept.equals("hr")
+                    ? dept.toUpperCase()
+                    : Character.toUpperCase(dept.charAt(0)) + dept.substring(1);
+
+                return new FunctionResult("Transferring you to " + deptName + " now. Have a great day!")
                     .connect(number, true);
             });
 

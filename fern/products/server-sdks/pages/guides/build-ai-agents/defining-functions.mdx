@@ -224,31 +224,35 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.AgentBase;
-import com.signalwire.agents.FunctionResult;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import java.util.List;
 import java.util.Map;
 
 public class OrderAgent {
-    public static void main(String[] args) {
-        AgentBase agent = new AgentBase("order-agent");
+    public static void main(String[] args) throws Exception {
+        AgentBase agent = AgentBase.builder().name("order-agent").build();
         agent.addLanguage("English", "en-US", "rime.spore");
         agent.promptAddSection("Role",
             "You are an order status assistant. Help customers check their orders.");
 
+        // Define a function the AI can call
         agent.defineTool("check_order",
             "Look up order status by order number",
             Map.of("type", "object",
                 "properties", Map.of("order_number",
                     Map.of("type", "string", "description", "The order number to look up")),
-                "required", java.util.List.of("order_number")),
+                "required", List.of("order_number")),
             (fnArgs, raw) -> {
+                String orderNumber = (String) fnArgs.get("order_number");
+
+                // Your business logic here - database lookup, API call, etc.
                 Map<String, String> orders = Map.of(
                     "12345", "Shipped Monday, arriving Thursday",
                     "67890", "Processing, ships tomorrow");
-                String status = orders.getOrDefault(
-                    (String) fnArgs.get("order_number"), "Order not found");
-                return new FunctionResult(
-                    "Order " + fnArgs.get("order_number") + ": " + status);
+
+                String status = orders.getOrDefault(orderNumber, "Order not found");
+                return new FunctionResult("Order " + orderNumber + ": " + status);
             });
 
         agent.run();

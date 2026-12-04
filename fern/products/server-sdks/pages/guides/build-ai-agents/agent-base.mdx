@@ -269,23 +269,62 @@ agent.run(host: '0.0.0.0', port: 3000)
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.agent.AgentBase;
-import com.signalwire.agents.swaig.FunctionResult;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
 import java.util.List;
 import java.util.Map;
 
 public class CustomerSupportAgent {
-    public static void main(String[] args) {
-        AgentBase agent = AgentBase.builder().name("customer-support").route("/support").build();
+    public static void main(String[] args) throws Exception {
+        AgentBase agent = AgentBase.builder()
+            .name("customer-support")
+            .route("/support")
+            .host("0.0.0.0")
+            .port(3000)
+            .build();
+
+        // Voice configuration
         agent.addLanguage("English", "en-US", "rime.spore");
-        agent.setParams(Map.of("end_of_speech_timeout", 500, "attention_timeout", 15000, "inactivity_timeout", 30000));
-        agent.promptAddSection("Role", "You are Alex, a friendly customer support agent for Acme Inc.");
-        agent.promptAddSection("Guidelines", "Follow these guidelines:", List.of("Be helpful and professional", "Ask clarifying questions when needed", "Keep responses concise for voice", "Offer to transfer if you cannot help"));
-        agent.addHints(List.of("Acme", "account number", "order status", "refund", "billing", "representative"));
-        agent.defineTool("check_order", "Look up an order by order number", Map.of("type", "object", "properties", Map.of("order_number", Map.of("type", "string", "description", "The order number to look up")), "required", List.of("order_number")), (toolArgs) -> new FunctionResult("Order " + toolArgs.get("order_number") + ": Shipped on Monday, arriving Thursday"));
-        agent.addSkill("datetime");
+
+        // AI behavior
+        agent.setParams(Map.of(
+            "end_of_speech_timeout", 500,
+            "attention_timeout", 15000,
+            "inactivity_timeout", 30000));
+
+        // Prompts
+        agent.promptAddSection("Role",
+            "You are Alex, a friendly customer support agent for Acme Inc.");
+        agent.promptAddSection("Guidelines", "Follow these guidelines:", List.of(
+            "Be helpful and professional",
+            "Ask clarifying questions when needed",
+            "Keep responses concise for voice",
+            "Offer to transfer if you cannot help"));
+
+        // Speech recognition hints
+        agent.addHints(List.of(
+            "Acme", "account number", "order status",
+            "refund", "billing", "representative"));
+
+        // Functions
+        agent.defineTool("check_order", "Look up an order by order number",
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "order_number", Map.of(
+                        "type", "string",
+                        "description", "The order number to look up")),
+                "required", List.of("order_number")),
+            (toolArgs, rawData) -> new FunctionResult(
+                "Order " + toolArgs.get("order_number") + ": Shipped on Monday, arriving Thursday"));
+
+        // Skills
+        agent.addSkill("datetime", Map.of());
+
+        // Post-call summary
         agent.setPostPrompt("Summarize: issue type, resolution, customer satisfaction");
-        agent.run("0.0.0.0", 3000);
+
+        agent.run();
     }
 }
 ```
