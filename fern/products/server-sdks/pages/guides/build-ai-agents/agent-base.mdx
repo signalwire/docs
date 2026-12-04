@@ -292,18 +292,74 @@ public class CustomerSupportAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
+use strict;
+use warnings;
 use SignalWire::Agent::AgentBase;
 use SignalWire::SWAIG::FunctionResult;
-my $agent = AgentBase->new(name => "customer-support", route => "/support");
+
+# Production customer support agent
+my $agent = SignalWire::Agent::AgentBase->new(
+    name  => 'customer-support',
+    route => '/support',
+);
+
+# Voice configuration
 $agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
-$agent->set_params({ end_of_speech_timeout => 500, attention_timeout => 15000, inactivity_timeout => 30000 });
-$agent->prompt_add_section('Role', 'You are Alex, a friendly customer support agent for Acme Inc.');
-$agent->prompt_add_section('Guidelines', 'Follow these guidelines:', bullets => ['Be helpful and professional', 'Ask clarifying questions when needed', 'Keep responses concise for voice', 'Offer to transfer if you cannot help']);
-$agent->add_hints(['Acme', 'account number', 'order status', 'refund', 'billing', 'representative']);
-$agent->define_tool(name => 'check_order', description => 'Look up an order by order number', parameters => { type => 'object', properties => { order_number => { type => 'string', description => 'The order number to look up' } }, required => ['order_number'] }, handler => sub { my ($args) = @_; return FunctionResult->new("Order $args->{order_number}: Shipped on Monday, arriving Thursday"); });
+
+# AI behavior
+$agent->set_params({
+    end_of_speech_timeout => 500,
+    attention_timeout     => 15000,
+    inactivity_timeout    => 30000,
+});
+
+# Prompts
+$agent->prompt_add_section('Role',
+    'You are Alex, a friendly customer support agent for Acme Inc.');
+
+$agent->prompt_add_section('Guidelines', 'Follow these guidelines:',
+    bullets => [
+        'Be helpful and professional',
+        'Ask clarifying questions when needed',
+        'Keep responses concise for voice',
+        'Offer to transfer if you cannot help',
+    ]);
+
+# Speech recognition hints
+$agent->add_hints([
+    'Acme', 'account number', 'order status',
+    'refund', 'billing', 'representative',
+]);
+
+# Functions
+$agent->define_tool(
+    name        => 'check_order',
+    description => 'Look up an order by order number',
+    parameters  => {
+        type       => 'object',
+        properties => {
+            order_number => {
+                type        => 'string',
+                description => 'The order number to look up',
+            },
+        },
+        required => ['order_number'],
+    },
+    handler => sub {
+        my ($args, $raw_data) = @_;
+        my $order_number = $args->{order_number};
+        return SignalWire::SWAIG::FunctionResult->new(
+            "Order $order_number: Shipped on Monday, arriving Thursday");
+    },
+);
+
+# Skills
 $agent->add_skill('datetime');
+
+# Post-call summary
 $agent->set_post_prompt('Summarize: issue type, resolution, customer satisfaction');
-$agent->run('0.0.0.0', 3000);
+
+$agent->run(host => '0.0.0.0', port => 3000);
 ```
 </Tab>
 <Tab title="C++">

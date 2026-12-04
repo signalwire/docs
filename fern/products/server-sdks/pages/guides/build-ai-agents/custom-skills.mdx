@@ -276,32 +276,68 @@ public class GreetingSkill extends SkillBase {
 </Tab>
 <Tab title="Perl">
 ```perl
-package GreetingSkill;
-use parent 'SignalWire::Skills::SkillBase';
+# GreetingSkill.pm
 
+package GreetingSkill;
+use strict;
+use warnings;
+use Moo;
+use SignalWire::SWAIG::FunctionResult;
+extends 'SignalWire::Skills::SkillBase';
+
+# A skill that provides personalized greetings
+
+# Required skill metadata
+has '+skill_name'        => (default => sub { 'greeting' });
+has '+skill_description' => (default => sub { 'Provides personalized greetings' });
+has '+skill_version'     => (default => sub { '1.0.0' });
+
+# Optional requirements
+has '+required_packages' => (default => sub { [] });
+has '+required_env_vars' => (default => sub { [] });
+
+has greeting_style => (is => 'rw');
+
+# Initialize the skill. Return true if successful.
 sub setup {
-    my ($self, $agent) = @_;
-    $self->{greeting_style} = $self->param('style') // 'friendly';
+    my ($self) = @_;
+    # Get configuration parameter with default
+    $self->greeting_style($self->params->{style} // 'friendly');
     return 1;
 }
 
+# Register SWAIG tools with the agent.
 sub register_tools {
     my ($self) = @_;
     $self->define_tool(
-        name => 'greet_user', description => 'Generate a personalized greeting',
-        parameters => { name => { type => 'string', description => 'Name of the person to greet' } },
+        name        => 'greet_user',
+        description => 'Generate a personalized greeting',
+        parameters  => {
+            name => {
+                type        => 'string',
+                description => 'Name of the person to greet',
+            },
+        },
         handler => sub { $self->greet_handler(@_) },
     );
 }
 
+# Handle greeting requests.
 sub greet_handler {
     my ($self, $args, $raw_data) = @_;
     my $name = $args->{name} // 'friend';
-    my $greeting = $self->{greeting_style} eq 'formal'
-        ? "Good day, $name. How may I assist you?"
-        : "Hey $name! Great to hear from you!";
+
+    my $greeting;
+    if ($self->greeting_style eq 'formal') {
+        $greeting = "Good day, $name. How may I assist you?";
+    }
+    else {
+        $greeting = "Hey $name! Great to hear from you!";
+    }
+
     return SignalWire::SWAIG::FunctionResult->new($greeting);
 }
+
 1;
 ```
 </Tab>
@@ -613,7 +649,7 @@ Register the skill directory and use the custom skill in your agent:
 | Go | `skills.AddSkillDirectory("/path/to/skills")` then `a.AddSkill("product_search", map[string]any{...})` |
 | Ruby | `SkillRegistry.add_skill_directory('/path/to/skills')` then `agent.add_skill('product_search', ...)` |
 | Java | `SkillRegistry.addSkillDirectory("/path/to/skills")` then `agent.addSkill("product_search", Map.of(...))` |
-| Perl | `$registry->add_skill_directory('/path/to/skills')` then `$agent->add_skill('product_search', {...})` |
+| Perl | `SignalWire::Skills::SkillRegistry->register_skill('product_search', 'ProductSearchSkill')` then `$agent->add_skill('product_search', {...})` |
 | C++ | `skills::SkillRegistry::instance().add_skill_directory("/path/to/skills")` then `agent.add_skill("product_search", {...})` |
 | PHP | `SkillRegistry::addSkillDirectory('/path/to/skills')` then `$agent->addSkill('product_search', [...])` |
 | C# | `SkillRegistry.AddSkillDirectory("/path/to/skills")` then `agent.AddSkill("product_search", ...)` |

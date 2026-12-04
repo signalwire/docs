@@ -165,13 +165,39 @@ public class StaticSupportAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agent::AgentBase; use SignalWire::SWAIG::FunctionResult;
-my $agent = AgentBase->new(name => "static-support");
+use strict;
+use warnings;
+use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
+
+# Same behavior for all callers
+my $agent = SignalWire::Agent::AgentBase->new(name => 'static-support');
+
 $agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
-$agent->prompt_add_section('Role', 'You are a customer service agent for Acme Corp. ' . 'Help callers with general inquiries about our products.');
-$agent->prompt_add_section('Guidelines', bullets => ['Be helpful and professional', 'Answer questions about products', 'Transfer complex issues to support']);
-$agent->define_tool(name => 'get_store_hours', description => 'Get store hours', parameters => {}, handler => sub { return FunctionResult->new("We're open Monday through Friday, 9 AM to 5 PM."); });
-$agent->run('0.0.0.0', 3000);
+
+$agent->prompt_add_section('Role',
+    'You are a customer service agent for Acme Corp. '
+    . 'Help callers with general inquiries about our products.');
+
+$agent->prompt_add_section('Guidelines', undef,
+    bullets => [
+        'Be helpful and professional',
+        'Answer questions about products',
+        'Transfer complex issues to support',
+    ]);
+
+$agent->define_tool(
+    name        => 'get_store_hours',
+    description => 'Get store hours',
+    parameters  => {},
+    handler     => sub {
+        my ($args, $raw_data) = @_;
+        return SignalWire::SWAIG::FunctionResult->new(
+            "We're open Monday through Friday, 9 AM to 5 PM.");
+    },
+);
+
+$agent->run;
 ```
 </Tab>
 <Tab title="C++">
@@ -229,7 +255,7 @@ Dynamic agents customize their behavior based on the incoming request using the 
 | Go | `a.SetOnSwmlRequestHook(func(requestData map[string]any, callbackPath string, r *http.Request) map[string]any { ... })` |
 | Ruby | `def on_swml_request(request_data: nil, callback_path: nil, request: nil)` |
 | Java | `void onSwmlRequest(Map<String,Object> requestData, String callbackPath)` |
-| Perl | `sub on_swml_request { my ($self, %args) = @_; ... }` |
+| Perl | `sub on_swml_request { my ($self, $request_data, $callback_path, $request) = @_; ... }` |
 | C++ | `void on_swml_request(json request_data, std::string callback_path)` |
 | PHP | `$agent->setDynamicConfigCallback(function($query) { ... })` |
 | C# | `agent.SetDynamicConfigCallback((queryParams, bodyParams, headers, agent) => { ... })` |

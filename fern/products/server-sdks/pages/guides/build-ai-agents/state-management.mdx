@@ -609,12 +609,17 @@ public class OrderAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire;
+#!/usr/bin/env perl
+# order_agent.pl - Order management with state
+use strict;
+use warnings;
 use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
 
 my $agent = SignalWire::Agent::AgentBase->new(name => 'order-agent');
-$agent->add_language('English', 'en-US', 'rime.spore');
+$agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
 
+# Initial global state
 $agent->set_global_data({
     store_name  => 'Pizza Palace',
     order_items => [],
@@ -622,19 +627,48 @@ $agent->set_global_data({
 });
 
 $agent->prompt_add_section('Role',
-    'You are an order assistant for ${global_data.store_name}.');
+    'You are an order assistant for ${global_data.store_name}. '
+    . 'Help customers place their order.');
 
-$agent->set_post_prompt('Extract the final order as JSON.');
+$agent->prompt_add_section('Current Order',
+    "Items: \${global_data.order_items}\n"
+    . 'Total: $${global_data.order_total}');
+
+# Post-prompt for order summary
+$agent->set_post_prompt(<<~'END_PROMPT');
+    Extract the final order as JSON:
+    {
+        "items": [{"name": "", "quantity": 0, "price": 0.00}],
+        "total": 0.00,
+        "customer_name": "",
+        "special_instructions": ""
+    }
+    END_PROMPT
 
 $agent->define_tool(
     name        => 'add_item',
     description => 'Add an item to the order',
-    parameters  => { item => { type => 'string' }, price => { type => 'number' } },
-    handler     => sub {
+    parameters  => {
+        type       => 'object',
+        properties => {
+            item  => { type => 'string', description => 'Item name' },
+            price => { type => 'number', description => 'Item price' },
+        },
+        required => ['item', 'price'],
+    },
+    handler => sub {
         my ($args, $raw_data) = @_;
+        my $item  = $args->{item};
+        my $price = $args->{price} // 0.0;
+
+        # Note: In real implementation, maintain state server-side
+        # This example shows the pattern
         return SignalWire::SWAIG::FunctionResult
-            ->new("Added $args->{item} to your order")
-            ->update_global_data({ last_item_added => $args->{item} });
+            ->new("Added $item (\$$price) to your order")
+            ->update_global_data({
+                last_item_added => $item,
+                last_item_price => $price,
+            });
     },
 );
 

@@ -501,27 +501,57 @@ public class ReceptionistAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire;
+use strict;
+use warnings;
 use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
 
-my %departments = (sales => '+15551111111', support => '+15552222222',
-                    billing => '+15553333333', hr => '+15554444444');
+# Receptionist that routes calls to departments
+my %departments = (
+    sales   => '+15551111111',
+    support => '+15552222222',
+    billing => '+15553333333',
+    hr      => '+15554444444',
+);
 
 my $agent = SignalWire::Agent::AgentBase->new(name => 'receptionist-agent');
-$agent->add_language('English', 'en-US', 'rime.spore');
-$agent->prompt_add_section('Role', 'You are the company receptionist.');
+$agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
+
+$agent->prompt_add_section('Role',
+    'You are the company receptionist. Help callers reach the right department.');
+
+$agent->prompt_add_section('Available Departments',
+    'Sales, Support, Billing, Human Resources (HR)');
 
 $agent->define_tool(
     name        => 'transfer_to_department',
-    description => 'Transfer caller to a department',
-    parameters  => { department => { type => 'string' } },
-    handler     => sub {
+    description => 'Transfer caller to a specific department',
+    parameters  => {
+        type       => 'object',
+        properties => {
+            department => {
+                type        => 'string',
+                description => 'Department name',
+                enum        => ['sales', 'support', 'billing', 'hr'],
+            },
+        },
+        required => ['department'],
+    },
+    handler => sub {
         my ($args, $raw_data) = @_;
-        my $dept = lc $args->{department};
-        my $number = $departments{$dept} or
-            return SignalWire::SWAIG::FunctionResult->new("Unknown department.");
+        my $dept = lc($args->{department} // '');
+
+        unless (exists $departments{$dept}) {
+            return SignalWire::SWAIG::FunctionResult->new(
+                "I don't recognize the department '$dept'. "
+                . 'Available departments are: Sales, Support, Billing, and HR.');
+        }
+
+        my $number    = $departments{$dept};
+        my $dept_name = $dept eq 'hr' ? uc $dept : ucfirst $dept;
+
         return SignalWire::SWAIG::FunctionResult
-            ->new("Transferring you now.")
+            ->new("Transferring you to $dept_name now. Have a great day!")
             ->connect($number, final => 1);
     },
 );
