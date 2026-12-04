@@ -8,7 +8,7 @@ namespace SWML.Calling;
 // `play` command's media items. The SWML schema can't reference the REST models,
 // so keep the two in step until they share a definition.
 
-@doc("Ringtone name. A two-letter country code selects that country's ringtone cadence.")
+@doc("Ringtone name. Most names are the country's two-letter code and select its ringtone cadence; Korea is `ko` and the United Kingdom is `uk`.")
 enum PayPromptRingtoneName {
   au,
   be,
