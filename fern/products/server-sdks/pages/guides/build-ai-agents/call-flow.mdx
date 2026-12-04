@@ -118,13 +118,24 @@ agent.run();
 <Tab title="Go">
 ```go
 package main
+
 import "github.com/signalwire/signalwire-go/v3/pkg/agent"
+
 func main() {
     a := agent.NewAgentBase(agent.WithName("ringback"), agent.WithPort(3000))
-    a.AddPreAnswerVerb("play", map[string]any{"urls": []string{"ring:us"}, "auto_answer": false})
+
+    // Play US ringback tone before answering
+    // IMPORTANT: "auto_answer": false prevents play from answering the call
+    a.AddPreAnswerVerb("play", map[string]any{
+        "urls":        []string{"ring:us"},
+        "auto_answer": false,
+    })
+
+    // Configure AI
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
-    a.PromptAddSection("Role", "You are a helpful assistant.")
-    a.Run("0.0.0.0", 3000)
+    a.PromptAddSection("Role", "You are a helpful assistant.", nil)
+
+    a.Run()
 }
 ```
 </Tab>
@@ -304,14 +315,28 @@ agent.run();
 <Tab title="Go">
 ```go
 package main
+
 import "github.com/signalwire/signalwire-go/v3/pkg/agent"
+
 func main() {
     a := agent.NewAgentBase(agent.WithName("welcome"), agent.WithPort(3000))
-    a.AddPostAnswerVerb("play", map[string]any{"url": "say:Thank you for calling Acme Corporation. " + "Your call may be recorded for quality assurance."})
-    a.AddPostAnswerVerb("sleep", map[string]any{"time": 500})
+
+    // Play welcome announcement
+    a.AddPostAnswerVerb("play", map[string]any{
+        "url": "say:Thank you for calling Acme Corporation. " +
+            "Your call may be recorded for quality assurance.",
+    })
+
+    // Brief pause before AI speaks
+    a.AddPostAnswerVerb("sleep", map[string]any{"duration": 500})
+
+    // Configure AI
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
-    a.PromptAddSection("Role", "You are a customer service representative. " + "The caller has just heard the welcome message.")
-    a.Run("0.0.0.0", 3000)
+    a.PromptAddSection("Role",
+        "You are a customer service representative. "+
+            "The caller has just heard the welcome message.", nil)
+
+    a.Run()
 }
 ```
 </Tab>
@@ -534,19 +559,41 @@ agent.run();
 <Tab title="Go">
 ```go
 package main
+
 import "github.com/signalwire/signalwire-go/v3/pkg/agent"
+
 func main() {
     a := agent.NewAgentBase(agent.WithName("call-flow"), agent.WithPort(3000))
-    a.AddPreAnswerVerb("play", map[string]any{"urls": []string{"ring:us"}, "auto_answer": false})
-    a.AddPostAnswerVerb("play", map[string]any{"url": "say:Welcome to Acme Corporation."})
-    a.AddPostAnswerVerb("play", map[string]any{"url": "say:This call may be recorded for quality assurance."})
-    a.AddPostAnswerVerb("sleep", map[string]any{"time": 500})
+
+    // PRE-ANSWER: Ringback tone
+    a.AddPreAnswerVerb("play", map[string]any{
+        "urls":        []string{"ring:us"},
+        "auto_answer": false,
+    })
+
+    // POST-ANSWER: Welcome and disclaimer
+    a.AddPostAnswerVerb("play", map[string]any{
+        "url": "say:Welcome to Acme Corporation.",
+    })
+    a.AddPostAnswerVerb("play", map[string]any{
+        "url": "say:This call may be recorded for quality assurance.",
+    })
+    a.AddPostAnswerVerb("sleep", map[string]any{"duration": 500})
+
+    // Configure AI
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
-    a.PromptAddSection("Role", "You are a friendly customer service representative. " + "The caller has just heard the welcome message.")
-    a.SetParam("end_of_speech_timeout", 1000)
-    a.SetParam("attention_timeout", 10000)
+    a.PromptAddSection("Role",
+        "You are a friendly customer service representative. "+
+            "The caller has just heard the welcome message.", nil)
+    a.SetParams(map[string]any{
+        "end_of_speech_timeout": 1000,
+        "attention_timeout":     10000,
+    })
+
+    // POST-AI: Clean disconnect
     a.AddPostAiVerb("hangup", map[string]any{})
-    a.Run("0.0.0.0", 3000)
+
+    a.Run()
 }
 ```
 </Tab>

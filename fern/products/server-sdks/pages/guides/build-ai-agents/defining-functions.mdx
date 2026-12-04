@@ -150,38 +150,43 @@ package main
 
 import (
     "fmt"
+
     "github.com/signalwire/signalwire-go/v3/pkg/agent"
     "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
 func main() {
-    a := agent.NewAgent("order-agent")
-    a.AddLanguage("English", "en-US", "rime.spore")
-    a.PromptAddSection("Role", "You are an order status assistant. Help customers check their orders.")
+    a := agent.NewAgentBase(agent.WithName("order-agent"))
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
 
+    a.PromptAddSection("Role",
+        "You are an order status assistant. Help customers check their orders.", nil)
+
+    // Define a function the AI can call
     a.DefineTool(agent.ToolDefinition{
         Name:        "check_order",
         Description: "Look up order status by order number",
         Parameters: map[string]any{
-            "type": "object",
-            "properties": map[string]any{
-                "order_number": map[string]any{
-                    "type": "string", "description": "The order number to look up",
-                },
+            "order_number": map[string]any{
+                "type":        "string",
+                "description": "The order number to look up",
             },
-            "required": []string{"order_number"},
         },
-        Handler: func(args map[string]any, raw map[string]any) *swaig.FunctionResult {
+        Required: []string{"order_number"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
+            orderNumber, _ := args["order_number"].(string)
+
+            // Your business logic here - database lookup, API call, etc.
             orders := map[string]string{
                 "12345": "Shipped Monday, arriving Thursday",
                 "67890": "Processing, ships tomorrow",
             }
-            orderNum := args["order_number"].(string)
-            status, ok := orders[orderNum]
+
+            status, ok := orders[orderNumber]
             if !ok {
                 status = "Order not found"
             }
-            return swaig.NewFunctionResult(fmt.Sprintf("Order %s: %s", orderNum, status))
+            return swaig.NewFunctionResult(fmt.Sprintf("Order %s: %s", orderNumber, status))
         },
     })
 

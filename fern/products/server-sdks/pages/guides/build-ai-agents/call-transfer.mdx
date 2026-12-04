@@ -27,7 +27,7 @@ Transfer methods across all languages:
 | TypeScript | `result.connect('+15551234567', true)` | `result.swmlTransfer('https://...', 'Transferring now', true)` |
 {/*
 
-| Go | `result.Connect("+15551234567", true)` | `result.SwmlTransfer("https://...", true)` |
+| Go | `result.Connect(swaig.ConnectOptions{Destination: "+15551234567", Final: true})` | `result.SwmlTransfer("https://...", "Transferring now", true)` |
 | Ruby | `result.connect('+15551234567', final: true)` | `result.swml_transfer(dest: 'https://...', final: true)` |
 | Java | `result.connect("+15551234567", true)` | `result.swmlTransfer("https://...", true)` |
 | Perl | `$result->connect('+15551234567', final => 1)` | `$result->swml_transfer(dest => 'https://...', final => 1)` |
@@ -379,34 +379,60 @@ agent.run();
 package main
 
 import (
+    "fmt"
+    "strings"
+
     "github.com/signalwire/signalwire-go/v3/pkg/agent"
     "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
+// Receptionist that routes calls to departments
 var departments = map[string]string{
-    "sales": "+15551111111", "support": "+15552222222",
-    "billing": "+15553333333", "hr": "+15554444444",
+    "sales":   "+15551111111",
+    "support": "+15552222222",
+    "billing": "+15553333333",
+    "hr":      "+15554444444",
 }
 
 func main() {
     a := agent.NewAgentBase(agent.WithName("receptionist-agent"))
-    a.AddLanguage("English", "en-US", "rime.spore")
-    a.PromptAddSection("Role", "You are the company receptionist.")
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
+
+    a.PromptAddSection("Role",
+        "You are the company receptionist. Help callers reach the right department.", nil)
+
+    a.PromptAddSection("Available Departments",
+        "Sales, Support, Billing, Human Resources (HR)", nil)
 
     a.DefineTool(agent.ToolDefinition{
         Name:        "transfer_to_department",
-        Description: "Transfer caller to a department",
+        Description: "Transfer caller to a specific department",
         Parameters: map[string]any{
-            "department": map[string]any{"type": "string", "description": "Department name"},
+            "department": map[string]any{
+                "type":        "string",
+                "description": "Department name",
+                "enum":        []string{"sales", "support", "billing", "hr"},
+            },
         },
         Required: []string{"department"},
         Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
-            dept := args["department"].(string)
+            dept, _ := args["department"].(string)
+            dept = strings.ToLower(dept)
+
             number, ok := departments[dept]
             if !ok {
-                return swaig.NewFunctionResult("Unknown department.")
+                return swaig.NewFunctionResult(fmt.Sprintf(
+                    "I don't recognize the department '%s'. "+
+                        "Available departments are: Sales, Support, Billing, and HR.", dept))
             }
-            return swaig.NewFunctionResult("Transferring you now.").
+
+            deptName := strings.ToUpper(dept[:1]) + dept[1:]
+            if dept == "hr" {
+                deptName = "HR"
+            }
+
+            return swaig.NewFunctionResult(
+                fmt.Sprintf("Transferring you to %s now. Have a great day!", deptName)).
                 Connect(swaig.ConnectOptions{Destination: number, Final: true})
         },
     })

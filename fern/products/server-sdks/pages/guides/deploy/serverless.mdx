@@ -130,30 +130,47 @@ export const handler = async (event: ServerlessEvent, context: unknown) => {
 package main
 
 import (
-    "github.com/aws/aws-lambda-go/lambda"
+    "fmt"
+
+    awslambda "github.com/aws/aws-lambda-go/lambda"
     "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/lambda"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
-var a *agent.AgentBase
+// Create agent instance outside handler for warm starts
+var a = newAgent()
 
-func init() {
-    a = agent.NewAgentBase(agent.WithName("my-agent"))
-    a.AddLanguage("English", "en-US", "rime.spore")
-    a.PromptAddSection("Role", "You are a helpful assistant.")
+func newAgent() *agent.AgentBase {
+    a := agent.NewAgentBase(agent.WithName("my-agent"))
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
+    a.PromptAddSection("Role", "You are a helpful assistant.", nil)
 
-    a.DefineTool("say_hello", "Say hello to a user", agent.ToolHandler(
-        func(args map[string]interface{}) *agent.FunctionResult {
+    a.DefineTool(agent.ToolDefinition{
+        Name:        "say_hello",
+        Description: "Say hello to a user",
+        Parameters: map[string]any{
+            "name": map[string]any{
+                "type":        "string",
+                "description": "Name of the person to greet",
+            },
+        },
+        Required: []string{"name"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
             name, _ := args["name"].(string)
             if name == "" {
                 name = "World"
             }
-            return agent.NewFunctionResult("Hello " + name + "!")
+            return swaig.NewFunctionResult(fmt.Sprintf("Hello %s!", name))
         },
-    ))
+    })
+
+    return a
 }
 
+// AWS Lambda entry point.
 func main() {
-    lambda.Start(a.LambdaHandler)
+    awslambda.Start(lambda.NewHandler(a.AsRouter()).HandleFunctionURL)
 }
 ```
 </Tab>

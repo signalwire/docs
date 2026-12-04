@@ -108,14 +108,17 @@ package main
 
 import (
     "fmt"
+
     "github.com/signalwire/signalwire-go/v3/pkg/agent"
 )
 
 func main() {
     a := agent.NewAgentBase(agent.WithName("my-first-agent"))
 
+    // Set the voice
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
 
+    // Define the AI's personality and behavior
     a.PromptAddSection("Role",
         "You are a friendly and helpful assistant. Greet the caller warmly "+
             "and help them with any questions they have. Keep responses concise "+
@@ -130,6 +133,7 @@ func main() {
 
     fmt.Println("Starting My First Agent...")
     fmt.Println("Server running at: http://localhost:3000")
+    fmt.Println("Press Ctrl+C to stop")
     a.Run()
 }
 ```
@@ -562,32 +566,39 @@ package main
 import (
     "fmt"
     "math/rand"
+
     "github.com/signalwire/signalwire-go/v3/pkg/agent"
     "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
 func main() {
     a := agent.NewAgentBase(agent.WithName("my-first-agent"))
+
+    // Set the voice
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
 
+    // Define the AI's personality
     a.PromptAddSection("Role",
         "You are a friendly assistant who can tell jokes. "+
             "When someone asks for a joke, use your tell_joke function.", nil)
 
+    // Register the custom function
     a.DefineTool(agent.ToolDefinition{
         Name:        "tell_joke",
         Description: "Tell a joke to the caller",
-        Handler: func(args map[string]any, raw map[string]any) *swaig.FunctionResult {
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
             jokes := []string{
                 "Why do programmers prefer dark mode? Because light attracts bugs!",
                 "Why did the Python programmer need glasses? Because they couldn't C!",
                 "What's a programmer's favorite hangout spot? Foo Bar!",
             }
-            return swaig.NewFunctionResult("Here's a joke: " + jokes[rand.Intn(len(jokes))])
+            joke := jokes[rand.Intn(len(jokes))]
+            return swaig.NewFunctionResult(fmt.Sprintf("Here's a joke: %s", joke))
         },
     })
 
     fmt.Println("Starting My First Agent (with jokes!)...")
+    fmt.Println("Server running at: http://localhost:3000")
     a.Run()
 }
 ```
@@ -1005,6 +1016,7 @@ import (
     "fmt"
     "math/rand"
     "time"
+
     "github.com/signalwire/signalwire-go/v3/pkg/agent"
     "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
@@ -1013,29 +1025,53 @@ func main() {
     a := agent.NewAgentBase(
         agent.WithName("complete-agent"),
         agent.WithAutoAnswer(true),
+        agent.WithRecordCall(false),
     )
 
+    // Voice and language
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
-    a.SetParam("end_of_speech_timeout", 500)
-    a.SetParam("attention_timeout", 15000)
-    a.AddHints([]string{"SignalWire", "SWML", "AI agent"})
 
-    a.PromptAddSection("Identity", "You are Alex, a helpful AI assistant created by SignalWire.", nil)
-    a.PromptAddSection("Capabilities", "You can help callers with:", []string{
-        "Answering general questions", "Telling jokes", "Providing the current time", "Basic conversation",
+    // AI behavior parameters
+    a.SetParams(map[string]any{
+        "end_of_speech_timeout": 500,   // Wait 500ms for speaker to finish
+        "attention_timeout":     15000, // 15 second attention span
     })
-    a.PromptAddSection("Style", "Keep responses brief and friendly. Use a conversational tone.", nil)
 
+    // Speech recognition hints (improves accuracy)
+    a.AddHints([]string{
+        "SignalWire",
+        "SWML",
+        "AI agent",
+    })
+
+    // Prompt sections
+    a.PromptAddSection("Identity",
+        "You are Alex, a helpful AI assistant created by SignalWire.", nil)
+
+    a.PromptAddSection("Capabilities", "You can help callers with:", []string{
+        "Answering general questions",
+        "Telling jokes",
+        "Providing the current time",
+        "Basic conversation",
+    })
+
+    a.PromptAddSection("Style",
+        "Keep responses brief and friendly. Use a conversational tone.", nil)
+
+    // Register functions
     a.DefineTool(agent.ToolDefinition{
-        Name: "get_current_time", Description: "Get the current time",
-        Handler: func(args map[string]any, raw map[string]any) *swaig.FunctionResult {
-            return swaig.NewFunctionResult("The current time is " + time.Now().Format("3:04 PM"))
+        Name:        "get_current_time",
+        Description: "Get the current time",
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
+            now := time.Now()
+            return swaig.NewFunctionResult(fmt.Sprintf("The current time is %s", now.Format("03:04 PM")))
         },
     })
 
     a.DefineTool(agent.ToolDefinition{
-        Name: "tell_joke", Description: "Tell a random joke",
-        Handler: func(args map[string]any, raw map[string]any) *swaig.FunctionResult {
+        Name:        "tell_joke",
+        Description: "Tell a random joke",
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
             jokes := []string{
                 "Why do programmers prefer dark mode? Because light attracts bugs!",
                 "Why did the developer go broke? Because they used up all their cache!",

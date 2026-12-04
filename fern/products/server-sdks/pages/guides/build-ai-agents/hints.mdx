@@ -398,18 +398,52 @@ agent.run();
 <Tab title="Go">
 ```go
 package main
-import ("fmt"; "strings"; "github.com/signalwire/signalwire-go/v3/pkg/agent"; "github.com/signalwire/signalwire-go/v3/pkg/swaig")
+
+import (
+    "fmt"
+    "strings"
+
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
+)
+
 func main() {
     a := agent.NewAgentBase(agent.WithName("hinted-agent"))
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
+
     a.AddHints([]string{"Acme", "Acme Pro", "Acme Enterprise", "AcmePay", "AcmeCloud"})
     a.AddHints([]string{"SKU", "A100", "A200", "A300", "PRO100", "ENT500"})
     a.AddHints([]string{"account", "billing", "invoice", "refund", "cancel", "upgrade", "downgrade", "representative", "supervisor"})
     a.AddHints([]string{"API", "webhook", "integration", "OAuth", "SSO", "MFA"})
-    a.PromptAddSection("Role", "You are a customer service agent for Acme Corporation.")
-    products := map[string]string{"A100": "Acme Basic - $99/month", "A200": "Acme Standard - $199/month", "A300": "Acme Premium - $299/month", "PRO100": "Acme Pro - $499/month", "ENT500": "Acme Enterprise - Custom pricing"}
-    a.DefineTool(agent.ToolDefinition{Name: "lookup_product", Description: "Look up product by SKU", Parameters: map[string]any{"type": "object", "properties": map[string]any{"sku": map[string]any{"type": "string", "description": "Product SKU like A100 or PRO100"}}, "required": []string{"sku"}}, Handler: func(args map[string]any) (*swaig.FunctionResult, error) { sku := strings.ToUpper(args["sku"].(string)); if p, ok := products[sku]; ok { return swaig.NewFunctionResult(fmt.Sprintf("%s: %s", sku, p)), nil }; return swaig.NewFunctionResult(fmt.Sprintf("SKU %s not found.", sku)), nil }})
-    a.Run("0.0.0.0", 3000)
+
+    a.PromptAddSection("Role", "You are a customer service agent for Acme Corporation.", nil)
+
+    products := map[string]string{
+        "A100":   "Acme Basic - $99/month",
+        "A200":   "Acme Standard - $199/month",
+        "A300":   "Acme Premium - $299/month",
+        "PRO100": "Acme Pro - $499/month",
+        "ENT500": "Acme Enterprise - Custom pricing",
+    }
+
+    a.DefineTool(agent.ToolDefinition{
+        Name:        "lookup_product",
+        Description: "Look up product by SKU",
+        Parameters: map[string]any{
+            "sku": map[string]any{"type": "string", "description": "Product SKU like A100 or PRO100"},
+        },
+        Required: []string{"sku"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
+            sku, _ := args["sku"].(string)
+            sku = strings.ToUpper(sku)
+            if product, ok := products[sku]; ok {
+                return swaig.NewFunctionResult(fmt.Sprintf("%s: %s", sku, product))
+            }
+            return swaig.NewFunctionResult(fmt.Sprintf("SKU %s not found.", sku))
+        },
+    })
+
+    a.Run()
 }
 ```
 </Tab>

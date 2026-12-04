@@ -141,49 +141,70 @@ class GreetingSkill extends SkillBase {
 
 <Tab title="Go">
 ```go
+// greeting/skill.go
+
 package greeting
 
 import (
     "fmt"
-    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+
     "github.com/signalwire/signalwire-go/v3/pkg/skills"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
+// GreetingSkill provides personalized greetings.
 type GreetingSkill struct {
-    skills.SkillBase
+    skills.BaseSkill
     greetingStyle string
 }
 
-func (s *GreetingSkill) Name() string        { return "greeting" }
-func (s *GreetingSkill) Description() string  { return "Provides personalized greetings" }
-func (s *GreetingSkill) Version() string      { return "1.0.0" }
+func NewGreetingSkill(params map[string]any) skills.SkillBase {
+    return &GreetingSkill{
+        BaseSkill: skills.BaseSkill{
+            SkillName: "greeting",
+            SkillDesc: "Provides personalized greetings",
+            SkillVer:  "1.0.0",
+            Params:    params,
+        },
+    }
+}
 
-func (s *GreetingSkill) Setup(a *agent.AgentBase) bool {
-    s.greetingStyle = s.ParamString("style", "friendly")
+// Setup initializes the skill. Return true if successful.
+func (s *GreetingSkill) Setup() bool {
+    // Get configuration parameter with default
+    s.greetingStyle = s.GetParamString("style", "friendly")
     return true
 }
 
-func (s *GreetingSkill) RegisterTools() {
-    s.DefineTool(skills.ToolDef{
+// RegisterTools returns the SWAIG tools the skill adds to the agent.
+func (s *GreetingSkill) RegisterTools() []skills.ToolRegistration {
+    return []skills.ToolRegistration{{
         Name:        "greet_user",
         Description: "Generate a personalized greeting",
         Parameters: map[string]any{
-            "name": map[string]any{"type": "string", "description": "Name of the person to greet"},
+            "name": map[string]any{
+                "type":        "string",
+                "description": "Name of the person to greet",
+            },
         },
         Handler: s.greetHandler,
-    })
+    }}
 }
 
-func (s *GreetingSkill) greetHandler(args map[string]any, rawData map[string]any) *agent.FunctionResult {
+func (s *GreetingSkill) greetHandler(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
     name, _ := args["name"].(string)
-    if name == "" { name = "friend" }
+    if name == "" {
+        name = "friend"
+    }
+
     var greeting string
     if s.greetingStyle == "formal" {
         greeting = fmt.Sprintf("Good day, %s. How may I assist you?", name)
     } else {
         greeting = fmt.Sprintf("Hey %s! Great to hear from you!", name)
     }
-    return agent.NewFunctionResult(greeting)
+
+    return swaig.NewFunctionResult(greeting)
 }
 ```
 </Tab>

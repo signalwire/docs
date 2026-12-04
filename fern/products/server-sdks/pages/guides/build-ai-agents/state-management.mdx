@@ -488,8 +488,9 @@ import (
 
 func main() {
     a := agent.NewAgentBase(agent.WithName("order-agent"))
-    a.AddLanguage("English", "en-US", "rime.spore")
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
 
+    // Initial global state
     a.SetGlobalData(map[string]any{
         "store_name":  "Pizza Palace",
         "order_items": []any{},
@@ -497,9 +498,23 @@ func main() {
     })
 
     a.PromptAddSection("Role",
-        "You are an order assistant for ${global_data.store_name}. Help customers place their order.")
+        "You are an order assistant for ${global_data.store_name}. "+
+            "Help customers place their order.", nil)
 
-    a.SetPostPrompt("Extract the final order as JSON: { \"items\": [], \"total\": 0.00 }")
+    a.PromptAddSection("Current Order",
+        "Items: ${global_data.order_items}\n"+
+            "Total: $${global_data.order_total}", nil)
+
+    // Post-prompt for order summary
+    a.SetPostPrompt(`
+        Extract the final order as JSON:
+        {
+            "items": [{"name": "", "quantity": 0, "price": 0.00}],
+            "total": 0.00,
+            "customer_name": "",
+            "special_instructions": ""
+        }
+    `)
 
     a.DefineTool(agent.ToolDefinition{
         Name:        "add_item",
@@ -510,10 +525,16 @@ func main() {
         },
         Required: []string{"item", "price"},
         Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
-            item := args["item"].(string)
-            price := args["price"].(float64)
-            return swaig.NewFunctionResult(fmt.Sprintf("Added %s ($%.2f) to your order", item, price)).
-                UpdateGlobalData(map[string]any{"last_item_added": item, "last_item_price": price})
+            item, _ := args["item"].(string)
+            price, _ := args["price"].(float64)
+
+            // Note: In real implementation, maintain state server-side
+            // This example shows the pattern
+            return swaig.NewFunctionResult(fmt.Sprintf("Added %s ($%v) to your order", item, price)).
+                UpdateGlobalData(map[string]any{
+                    "last_item_added": item,
+                    "last_item_price": price,
+                })
         },
     })
 
