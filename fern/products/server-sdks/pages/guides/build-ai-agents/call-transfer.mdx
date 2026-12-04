@@ -27,11 +27,11 @@ Transfer methods across all languages:
 | TypeScript | `result.connect('+15551234567', true)` | `result.swmlTransfer('https://...', 'Transferring now', true)` |
 {/*
 
-| Go | `result.Connect("+15551234567", true)` | `result.SwmlTransfer("https://...", true)` |
+| Go | `result.Connect(swaig.ConnectOptions{Destination: "+15551234567", Final: true})` | `result.SwmlTransfer("https://...", "Transferring now", true)` |
 | Ruby | `result.connect('+15551234567', final: true)` | `result.swml_transfer(dest: 'https://...', final: true)` |
 | Java | `result.connect("+15551234567", true)` | `result.swmlTransfer("https://...", true)` |
 | Perl | `$result->connect('+15551234567', final => 1)` | `$result->swml_transfer(dest => 'https://...', final => 1)` |
-| C++ | `result.connect("+15551234567", true)` | `result.swml_transfer("https://...", true)` |
+| C++ | `result.connect("+15551234567", true)` | `result.swml_transfer("https://...", "Transferring now", true)` |
 | PHP | `(new FunctionResult('Transferring...'))->connect('+15551234567')` | `$result->swmlTransfer(dest: 'https://...', final: true)` |
 | C# | `result.Connect("+15551234567", final: true)` | `result.SwmlTransfer("https://...", final: true)` |
 
@@ -378,29 +378,64 @@ agent.run();
 ```go
 package main
 
-import "github.com/signalwire/signalwire-agents-go/pkg/agents"
+import (
+    "fmt"
+    "strings"
 
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
+)
+
+// Receptionist that routes calls to departments
 var departments = map[string]string{
-    "sales": "+15551111111", "support": "+15552222222",
-    "billing": "+15553333333", "hr": "+15554444444",
+    "sales":   "+15551111111",
+    "support": "+15552222222",
+    "billing": "+15553333333",
+    "hr":      "+15554444444",
 }
 
 func main() {
-    a := agents.NewAgentBase(agents.WithName("receptionist-agent"))
-    a.AddLanguage("English", "en-US", "rime.spore")
-    a.PromptAddSection("Role", "You are the company receptionist.")
+    a := agent.NewAgentBase(agent.WithName("receptionist-agent"))
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
 
-    a.DefineTool("transfer_to_department", "Transfer caller to a department",
-        agents.Params("department", "string", "Department name"),
-        func(args map[string]any, rawData map[string]any) *agents.FunctionResult {
-            dept := args["department"].(string)
+    a.PromptAddSection("Role",
+        "You are the company receptionist. Help callers reach the right department.", nil)
+
+    a.PromptAddSection("Available Departments",
+        "Sales, Support, Billing, Human Resources (HR)", nil)
+
+    a.DefineTool(agent.ToolDefinition{
+        Name:        "transfer_to_department",
+        Description: "Transfer caller to a specific department",
+        Parameters: map[string]any{
+            "department": map[string]any{
+                "type":        "string",
+                "description": "Department name",
+                "enum":        []string{"sales", "support", "billing", "hr"},
+            },
+        },
+        Required: []string{"department"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
+            dept, _ := args["department"].(string)
+            dept = strings.ToLower(dept)
+
             number, ok := departments[dept]
             if !ok {
-                return agents.NewFunctionResult("Unknown department.")
+                return swaig.NewFunctionResult(fmt.Sprintf(
+                    "I don't recognize the department '%s'. "+
+                        "Available departments are: Sales, Support, Billing, and HR.", dept))
             }
-            return agents.NewFunctionResult("Transferring you now.").
-                Connect(number, true)
-        })
+
+            deptName := strings.ToUpper(dept[:1]) + dept[1:]
+            if dept == "hr" {
+                deptName = "HR"
+            }
+
+            return swaig.NewFunctionResult(
+                fmt.Sprintf("Transferring you to %s now. Have a great day!", deptName)).
+                Connect(swaig.ConnectOptions{Destination: number, Final: true})
+        },
+    })
 
     a.Run()
 }
@@ -436,26 +471,51 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.AgentBase;
-import com.signalwire.agents.FunctionResult;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import java.util.List;
+import java.util.Map;
 
 public class ReceptionistAgent {
+    // Receptionist that routes calls to departments
     static final Map<String, String> DEPARTMENTS = Map.of(
-        "sales", "+15551111111", "support", "+15552222222",
-        "billing", "+15553333333", "hr", "+15554444444");
+        "sales", "+15551111111",
+        "support", "+15552222222",
+        "billing", "+15553333333",
+        "hr", "+15554444444");
 
-    public static void main(String[] args) {
-        var agent = new AgentBase("receptionist-agent");
+    public static void main(String[] args) throws Exception {
+        var agent = AgentBase.builder().name("receptionist-agent").build();
         agent.addLanguage("English", "en-US", "rime.spore");
-        agent.promptAddSection("Role", "You are the company receptionist.");
 
-        agent.defineTool("transfer_to_department", "Transfer caller to a department",
-            Map.of("department", Map.of("type", "string")),
+        agent.promptAddSection("Role",
+            "You are the company receptionist. Help callers reach the right department.");
+        agent.promptAddSection("Available Departments",
+            "Sales, Support, Billing, Human Resources (HR)");
+
+        agent.defineTool("transfer_to_department", "Transfer caller to a specific department",
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "department", Map.of(
+                        "type", "string",
+                        "description", "Department name",
+                        "enum", List.of("sales", "support", "billing", "hr"))),
+                "required", List.of("department")),
             (fnArgs, rawData) -> {
-                String dept = ((String) fnArgs.get("department")).toLowerCase();
+                String dept = ((String) fnArgs.getOrDefault("department", "")).toLowerCase();
+
+                if (!DEPARTMENTS.containsKey(dept)) {
+                    return new FunctionResult("I don't recognize the department '" + dept + "'. "
+                        + "Available departments are: Sales, Support, Billing, and HR.");
+                }
+
                 String number = DEPARTMENTS.get(dept);
-                if (number == null) return new FunctionResult("Unknown department.");
-                return new FunctionResult("Transferring you now.")
+                String deptName = dept.equals("hr")
+                    ? dept.toUpperCase()
+                    : Character.toUpperCase(dept.charAt(0)) + dept.substring(1);
+
+                return new FunctionResult("Transferring you to " + deptName + " now. Have a great day!")
                     .connect(number, true);
             });
 
@@ -466,26 +526,57 @@ public class ReceptionistAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents;
+use strict;
+use warnings;
+use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
 
-my %departments = (sales => '+15551111111', support => '+15552222222',
-                    billing => '+15553333333', hr => '+15554444444');
+# Receptionist that routes calls to departments
+my %departments = (
+    sales   => '+15551111111',
+    support => '+15552222222',
+    billing => '+15553333333',
+    hr      => '+15554444444',
+);
 
-my $agent = SignalWire::Agents::AgentBase->new(name => 'receptionist-agent');
-$agent->add_language('English', 'en-US', 'rime.spore');
-$agent->prompt_add_section('Role', 'You are the company receptionist.');
+my $agent = SignalWire::Agent::AgentBase->new(name => 'receptionist-agent');
+$agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
+
+$agent->prompt_add_section('Role',
+    'You are the company receptionist. Help callers reach the right department.');
+
+$agent->prompt_add_section('Available Departments',
+    'Sales, Support, Billing, Human Resources (HR)');
 
 $agent->define_tool(
     name        => 'transfer_to_department',
-    description => 'Transfer caller to a department',
-    parameters  => { department => { type => 'string' } },
-    handler     => sub {
+    description => 'Transfer caller to a specific department',
+    parameters  => {
+        type       => 'object',
+        properties => {
+            department => {
+                type        => 'string',
+                description => 'Department name',
+                enum        => ['sales', 'support', 'billing', 'hr'],
+            },
+        },
+        required => ['department'],
+    },
+    handler => sub {
         my ($args, $raw_data) = @_;
-        my $dept = lc $args->{department};
-        my $number = $departments{$dept} or
-            return SignalWire::Agents::FunctionResult->new("Unknown department.");
-        return SignalWire::Agents::FunctionResult
-            ->new("Transferring you now.")
+        my $dept = lc($args->{department} // '');
+
+        unless (exists $departments{$dept}) {
+            return SignalWire::SWAIG::FunctionResult->new(
+                "I don't recognize the department '$dept'. "
+                . 'Available departments are: Sales, Support, Billing, and HR.');
+        }
+
+        my $number    = $departments{$dept};
+        my $dept_name = $dept eq 'hr' ? uc $dept : ucfirst $dept;
+
+        return SignalWire::SWAIG::FunctionResult
+            ->new("Transferring you to $dept_name now. Have a great day!")
             ->connect($number, final => 1);
     },
 );
@@ -495,29 +586,75 @@ $agent->run;
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/agents/agent_base.h>
-using namespace signalwire::agents;
+#include <signalwire/agent/agent_base.hpp>
+#include <algorithm>
+#include <cctype>
+#include <map>
+#include <string>
 
-std::map<std::string, std::string> departments = {
-    {"sales", "+15551111111"}, {"support", "+15552222222"},
-    {"billing", "+15553333333"}, {"hr", "+15554444444"}};
+using namespace signalwire;
+using json = nlohmann::json;
+
+// Receptionist that routes calls to departments
+class ReceptionistAgent : public agent::AgentBase {
+public:
+    ReceptionistAgent() : AgentBase("receptionist-agent") {
+        add_language({"English", "en-US", "rime.spore"});
+
+        prompt_add_section("Role",
+            "You are the company receptionist. Help callers reach the right department.");
+
+        prompt_add_section("Available Departments",
+            "Sales, Support, Billing, Human Resources (HR)");
+
+        define_tool("transfer_to_department",
+            "Transfer caller to a specific department",
+            {{"type", "object"},
+             {"properties", {
+                 {"department", {
+                     {"type", "string"},
+                     {"description", "Department name"},
+                     {"enum", {"sales", "support", "billing", "hr"}}}}}},
+             {"required", {"department"}}},
+            [this](const json& args, const json& raw_data) {
+                return transfer_to_department(args, raw_data);
+            });
+    }
+
+private:
+    const std::map<std::string, std::string> departments_ = {
+        {"sales", "+15551111111"},
+        {"support", "+15552222222"},
+        {"billing", "+15553333333"},
+        {"hr", "+15554444444"}};
+
+    swaig::FunctionResult transfer_to_department(const json& args, const json&) {
+        std::string dept = args.value("department", "");
+        std::transform(dept.begin(), dept.end(), dept.begin(),
+                       [](unsigned char c) { return std::tolower(c); });
+
+        auto it = departments_.find(dept);
+        if (it == departments_.end()) {
+            return swaig::FunctionResult(
+                "I don't recognize the department '" + dept + "'. "
+                "Available departments are: Sales, Support, Billing, and HR.");
+        }
+
+        std::string dept_name = dept;
+        if (dept == "hr") {
+            std::transform(dept_name.begin(), dept_name.end(), dept_name.begin(),
+                           [](unsigned char c) { return std::toupper(c); });
+        } else {
+            dept_name[0] = std::toupper(static_cast<unsigned char>(dept_name[0]));
+        }
+
+        return swaig::FunctionResult("Transferring you to " + dept_name + " now. Have a great day!")
+            .connect(it->second, true);
+    }
+};
 
 int main() {
-    AgentBase agent("receptionist-agent");
-    agent.add_language("English", "en-US", "rime.spore");
-    agent.prompt_add_section("Role", "You are the company receptionist.");
-
-    agent.define_tool("transfer_to_department", "Transfer caller to a department",
-        {{"department", "string", "Department name"}},
-        [](auto args, auto raw_data) {
-            auto dept = args["department"].get<std::string>();
-            auto it = departments.find(dept);
-            if (it == departments.end())
-                return FunctionResult("Unknown department.");
-            return FunctionResult("Transferring you now.")
-                .connect(it->second, true);
-        });
-
+    ReceptionistAgent agent;
     agent.run();
 }
 ```
