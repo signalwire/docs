@@ -20,6 +20,8 @@ max-toc-depth: 3
 [server-sdks]: /docs/server-sdks
 [swml-reply]: /docs/swml/reference/messaging/reply
 [swml-overview]: /docs/swml/reference/messaging#webhook-payload
+[swml-reply-whatsapp]: /docs/swml/reference/messaging/reply#whatsapp-replies
+[swml-switch-errors]: /docs/swml/reference/errors#switch-method
 [list-numbers]: /docs/apis/rest/whatsapp/list-whatsapp-numbers
 [list-resources]: /docs/apis/rest/resources/list-resources
 [assign-ref]: /docs/apis/rest/whatsapp-routes/assign-resource-whatsapp-number
@@ -160,36 +162,22 @@ The inbound `message_type` values differ from the ones you send with, such as
 `whatsapp_media_image` and `whatsapp_interactive_reply_button`.
 
 SignalWire doesn't store files the customer sends, so `media` is always empty. A SWML handler gets
-a description of each file in `whatsapp_context`, described below. A Relay client gets only `body`,
-so it can read text and the `id` of a tapped button or list row, but sees nothing else of other
-content.
+a description of each file in `whatsapp_context`. A Relay client gets only `body`, so it can read
+text and the `id` of a tapped button or list row, but sees nothing else of other content.
 
 ### Read the message in SWML
 
-In a SWML document, `%{message.type}` is `whatsapp`, and the inbound message carries three more
-fields. A SWML Script served from your server gets the same fields under `message` in the request
-body, alongside the ones in the [webhook payload][swml-overview]:
+In a SWML document, `%{message.type}` is `whatsapp`, and `%{message.message_type}` and
+`%{message.body}` hold the values in the table above. Two more fields describe the message:
+`message.tag` is the title of the button or list row the customer tapped, and
+`message.whatsapp_context` holds details such as a file's MIME type or a location's coordinates.
+Read nested values with dot notation, such as `%{message.whatsapp_context.latitude}`.
 
-| Field | Value |
-|---|---|
-| `message.message_type` | The type from the table above. `null` for text |
-| `message.tag` | The title of the button or list row the customer tapped. `null` otherwise |
-| `message.whatsapp_context` | Details that depend on the type. See the next table |
-
-For a tapped button or list row, `whatsapp_context` is WhatsApp's ID for the message that held the
-button or list. For text, it's the string `default`. For every other type, it's an object whose
-`type` field repeats the content type, with these fields:
-
-| `type` | Other fields |
-|---|---|
-| `image`, `video`, `audio` | `mime_type`, `sha256`, `media_id`, `url` |
-| `document` | `filename`, `mime_type`, `sha256`, `media_id`, `url` |
-| `sticker` | `media_id`, `mime_type`, `sha256`, `animated`, `url` |
-| `location` | `latitude`, `longitude`, `name`, `address`, `context_id`, `context_from` |
-| `contacts` | `contacts`, a list with each contact's `name_information` and `phones_information` |
-
-A field is left out when WhatsApp doesn't send it. Read nested values with dot notation, such as
-`%{message.whatsapp_context.latitude}`.
+A SWML Script served from your server gets the same fields under `message` in the request body.
+There, `message_type` is `null` for text and `tag` is `null` when nothing was tapped. Inside the
+document, `%{}` expands a `null` value to an empty string. The
+[Messaging SWML overview][swml-overview] lists every field, and the shape of `whatsapp_context` for
+each type of content.
 
 ## Reply with SWML
 
@@ -300,21 +288,9 @@ sections:
 
 When a reply can't be queued, the script stops and the inbound message is marked `failed`, with the
 reason in its `error_code` and `error_message`. Find it in your [message logs](#track-delivery).
-The reply fails with one of these codes:
-
-| Code | Cause |
-|---|---|
-| `swml_reply_invalid_from_number` | `from` isn't a WhatsApp number in this Project. |
-| `swml_whatsapp_reply_number_not_registered` | The WhatsApp number that sends the reply isn't **Registered**. |
-| `swml_reply_invalid_to_number` | `to` isn't a valid phone number. |
-| `swml_whatsapp_reply_to_number_not_allowed` | You set `to`, your account can send only to verified numbers, and `to` isn't one of them. |
-| `swml_whatsapp_reply_invalid_message_type` | `message_type` isn't a WhatsApp message type. |
-| `swml_reply_body_or_media_required` | The reply has neither `body` nor `template_id`. |
-| `swml_whatsapp_reply_invalid_body` | `body` doesn't match its `message_type`. The error says what's wrong. |
-| `swml_whatsapp_reply_body_not_allowed_with_template` | The reply has both `template_id` and `body`. |
-| `swml_whatsapp_reply_invalid_template` | The template doesn't exist, belongs to another WhatsApp Business Account, or its parameters don't match. The error says which. |
-| `swml_reply_character_limit_exceeded` | `body` is longer than the character limit. The error states the limit. |
-| `swml_reply_failed` | The reply couldn't be created. |
+[WhatsApp replies][swml-reply-whatsapp] in the `reply` reference lists the WhatsApp-specific codes,
+such as `swml_whatsapp_reply_invalid_template` for a template that isn't approved. A `reply` with
+an inline `switch` can also fail with one of the [switch errors][swml-switch-errors].
 
 A reply that is queued can still fail on its way to the customer, for example when it's sent outside
 the 24-hour window. That outcome reaches the reply's `status_url` and your message logs, not the
@@ -401,9 +377,10 @@ await client.run();
 </CodeBlocks>
 
 The reply goes out from your `whatsapp:`-prefixed business number, the one that received the
-message. To send other message types, set
-`message_type` and pass that type's content in `body`, as [Send WhatsApp messages][send-whatsapp]
-shows; [Send a message][create-message] lists every field.
+message. To send other message types, pass `message_type` and that type's `body` object in
+`extras`, in the shape [Send WhatsApp messages][send-whatsapp] shows. The REST clients' own `body`
+parameter takes only a string, and `extras` is added to the request as is.
+[Send a message][create-message] lists every field.
 
 ## Track delivery
 
