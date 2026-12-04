@@ -16,13 +16,13 @@ import "./events/shared.tsp";
 using SignalWire.AsyncAPI;
 
 @doc("""
-  Call Fabric is SignalWire's unified calling surface — the model behind Resources,
-  Addresses, and Subscribers, used by the v4 browser SDK. Over a Relay connection you
-  control call legs and conference members with the `call.*` methods (mute, deaf,
-  layout, member management, and more) and register a subscriber's presence with
+  The Call Fabric service is how a client signed in as a Subscriber places and controls
+  calls, and it is what the v4 Browser SDK uses. Over a Relay connection you control
+  call legs and conference members with the `call.*` methods (mute, deaf, layout,
+  member management, and more) and register the Subscriber's presence with
   `subscriber.online` / `subscriber.offline`.
-  
-  Call Fabric addresses each call leg explicitly with a `{node_id, call_id, member_id}`
+
+  The `call.*` methods address each call leg explicitly with a `{node_id, call_id, member_id}`
   target. The `call.*` and `subscriber.*` methods need a connection opened with
   `signalwire.connect` at `version` 4.0 (typically with a Subscriber Access Token); on
   an older protocol version they fail with JSON-RPC error `-32001`. React to what
