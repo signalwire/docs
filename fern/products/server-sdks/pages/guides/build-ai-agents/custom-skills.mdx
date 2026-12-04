@@ -307,30 +307,72 @@ sub greet_handler {
 </Tab>
 <Tab title="C++">
 ```cpp
+// my_custom_skill/greeting_skill.cpp
+
 #include <signalwire/skills/skill_base.hpp>
+#include <signalwire/skills/skill_registry.hpp>
 #include <signalwire/swaig/function_result.hpp>
 
-class GreetingSkill : public signalwire::skills::SkillBase {
+using namespace signalwire;
+using json = nlohmann::json;
+
+// A skill that provides personalized greetings
+class GreetingSkill : public skills::SkillBase {
 public:
-    bool setup(signalwire::agent::AgentBase& agent) override {
-        greeting_style_ = param_string("style", "friendly");
+    // Required skill metadata
+    std::string skill_name() const override { return "greeting"; }
+    std::string skill_description() const override { return "Provides personalized greetings"; }
+    std::string skill_version() const override { return "1.0.0"; }
+
+    // Optional requirements
+    std::vector<std::string> required_packages() const override { return {}; }
+    std::vector<std::string> required_env_vars() const override { return {}; }
+
+    // Initialize the skill. Return true if successful.
+    bool setup(const json& params) override {
+        // Get configuration parameter with default
+        greeting_style_ = get_param<std::string>(params, "style", "friendly");
         return true;
     }
-    void register_tools() override {
-        define_tool({ .name = "greet_user", .description = "Generate a personalized greeting",
-            .parameters = {{"name", {{"type", "string"}, {"description", "Name of the person to greet"}}}},
-            .handler = [this](auto& args, auto& raw) { return greet_handler(args, raw); } });
+
+    // Register SWAIG tools with the agent.
+    std::vector<swaig::ToolDefinition> register_tools() override {
+        // The agent keeps the handler, not the skill object,
+        // so capture configuration by value.
+        std::string style = greeting_style_;
+        return {define_tool(
+            "greet_user",
+            "Generate a personalized greeting",
+            {{"type", "object"},
+             {"properties", {
+                 {"name", {
+                     {"type", "string"},
+                     {"description", "Name of the person to greet"}}}}}},
+            [style](const json& args, const json& raw_data) {
+                return greet_handler(style, args, raw_data);
+            })};
     }
+
 private:
     std::string greeting_style_ = "friendly";
-    signalwire::swaig::FunctionResult greet_handler(const nlohmann::json& args, const nlohmann::json& raw) {
+
+    // Handle greeting requests.
+    static swaig::FunctionResult greet_handler(const std::string& greeting_style,
+                                               const json& args, const json&) {
         std::string name = args.value("name", "friend");
-        std::string greeting = (greeting_style_ == "formal")
-            ? "Good day, " + name + ". How may I assist you?"
-            : "Hey " + name + "! Great to hear from you!";
-        return signalwire::swaig::FunctionResult(greeting);
+
+        std::string greeting;
+        if (greeting_style == "formal") {
+            greeting = "Good day, " + name + ". How may I assist you?";
+        } else {
+            greeting = "Hey " + name + "! Great to hear from you!";
+        }
+
+        return swaig::FunctionResult(greeting);
     }
 };
+
+REGISTER_SKILL(GreetingSkill)
 ```
 </Tab>
 <Tab title="PHP">
@@ -572,7 +614,7 @@ Register the skill directory and use the custom skill in your agent:
 | Ruby | `SkillRegistry.add_skill_directory('/path/to/skills')` then `agent.add_skill('product_search', ...)` |
 | Java | `SkillRegistry.addSkillDirectory("/path/to/skills")` then `agent.addSkill("product_search", Map.of(...))` |
 | Perl | `$registry->add_skill_directory('/path/to/skills')` then `$agent->add_skill('product_search', {...})` |
-| C++ | `skill_registry.add_skill_directory("/path/to/skills")` then `agent.add_skill("product_search", {...})` |
+| C++ | `skills::SkillRegistry::instance().add_skill_directory("/path/to/skills")` then `agent.add_skill("product_search", {...})` |
 | PHP | `SkillRegistry::addSkillDirectory('/path/to/skills')` then `$agent->addSkill('product_search', [...])` |
 | C# | `SkillRegistry.AddSkillDirectory("/path/to/skills")` then `agent.AddSkill("product_search", ...)` |
 

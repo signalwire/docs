@@ -31,7 +31,7 @@ Transfer methods across all languages:
 | Ruby | `result.connect('+15551234567', final: true)` | `result.swml_transfer(dest: 'https://...', final: true)` |
 | Java | `result.connect("+15551234567", true)` | `result.swmlTransfer("https://...", true)` |
 | Perl | `$result->connect('+15551234567', final => 1)` | `$result->swml_transfer(dest => 'https://...', final => 1)` |
-| C++ | `result.connect("+15551234567", true)` | `result.swml_transfer("https://...", true)` |
+| C++ | `result.connect("+15551234567", true)` | `result.swml_transfer("https://...", "Transferring now", true)` |
 | PHP | `(new FunctionResult('Transferring...'))->connect('+15551234567')` | `$result->swmlTransfer(dest: 'https://...', final: true)` |
 | C# | `result.Connect("+15551234567", final: true)` | `result.SwmlTransfer("https://...", final: true)` |
 
@@ -532,29 +532,74 @@ $agent->run;
 <Tab title="C++">
 ```cpp
 #include <signalwire/agent/agent_base.hpp>
-using namespace signalwire::agent;
-using namespace signalwire::swaig;
+#include <algorithm>
+#include <cctype>
+#include <map>
+#include <string>
 
-std::map<std::string, std::string> departments = {
-    {"sales", "+15551111111"}, {"support", "+15552222222"},
-    {"billing", "+15553333333"}, {"hr", "+15554444444"}};
+using namespace signalwire;
+using json = nlohmann::json;
+
+// Receptionist that routes calls to departments
+class ReceptionistAgent : public agent::AgentBase {
+public:
+    ReceptionistAgent() : AgentBase("receptionist-agent") {
+        add_language({"English", "en-US", "rime.spore"});
+
+        prompt_add_section("Role",
+            "You are the company receptionist. Help callers reach the right department.");
+
+        prompt_add_section("Available Departments",
+            "Sales, Support, Billing, Human Resources (HR)");
+
+        define_tool("transfer_to_department",
+            "Transfer caller to a specific department",
+            {{"type", "object"},
+             {"properties", {
+                 {"department", {
+                     {"type", "string"},
+                     {"description", "Department name"},
+                     {"enum", {"sales", "support", "billing", "hr"}}}}}},
+             {"required", {"department"}}},
+            [this](const json& args, const json& raw_data) {
+                return transfer_to_department(args, raw_data);
+            });
+    }
+
+private:
+    const std::map<std::string, std::string> departments_ = {
+        {"sales", "+15551111111"},
+        {"support", "+15552222222"},
+        {"billing", "+15553333333"},
+        {"hr", "+15554444444"}};
+
+    swaig::FunctionResult transfer_to_department(const json& args, const json&) {
+        std::string dept = args.value("department", "");
+        std::transform(dept.begin(), dept.end(), dept.begin(),
+                       [](unsigned char c) { return std::tolower(c); });
+
+        auto it = departments_.find(dept);
+        if (it == departments_.end()) {
+            return swaig::FunctionResult(
+                "I don't recognize the department '" + dept + "'. "
+                "Available departments are: Sales, Support, Billing, and HR.");
+        }
+
+        std::string dept_name = dept;
+        if (dept == "hr") {
+            std::transform(dept_name.begin(), dept_name.end(), dept_name.begin(),
+                           [](unsigned char c) { return std::toupper(c); });
+        } else {
+            dept_name[0] = std::toupper(static_cast<unsigned char>(dept_name[0]));
+        }
+
+        return swaig::FunctionResult("Transferring you to " + dept_name + " now. Have a great day!")
+            .connect(it->second, true);
+    }
+};
 
 int main() {
-    AgentBase agent("receptionist-agent");
-    agent.add_language("English", "en-US", "rime.spore");
-    agent.prompt_add_section("Role", "You are the company receptionist.");
-
-    agent.define_tool("transfer_to_department", "Transfer caller to a department",
-        {{"department", "string", "Department name"}},
-        [](auto args, auto raw_data) {
-            auto dept = args["department"].get<std::string>();
-            auto it = departments.find(dept);
-            if (it == departments.end())
-                return FunctionResult("Unknown department.");
-            return FunctionResult("Transferring you now.")
-                .connect(it->second, true);
-        });
-
+    ReceptionistAgent agent;
     agent.run();
 }
 ```

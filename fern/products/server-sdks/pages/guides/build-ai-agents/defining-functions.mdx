@@ -290,31 +290,52 @@ $agent->run();
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/signalwire.hpp>
+#include <signalwire/agent/agent_base.hpp>
+#include <map>
+#include <string>
+
+using namespace signalwire;
 using json = nlohmann::json;
 
+class OrderAgent : public agent::AgentBase {
+public:
+    OrderAgent() : AgentBase("order-agent") {
+        add_language({"English", "en-US", "rime.spore"});
+
+        prompt_add_section("Role",
+            "You are an order status assistant. Help customers check their orders.");
+
+        // Define a function the AI can call
+        define_tool("check_order",
+            "Look up order status by order number",
+            {{"type", "object"},
+             {"properties", {
+                 {"order_number", {
+                     {"type", "string"},
+                     {"description", "The order number to look up"}}}}},
+             {"required", {"order_number"}}},
+            [this](const json& args, const json& raw_data) {
+                return check_order(args, raw_data);
+            });
+    }
+
+private:
+    swaig::FunctionResult check_order(const json& args, const json&) {
+        std::string order_number = args.value("order_number", "");
+
+        // Your business logic here - database lookup, API call, etc.
+        const std::map<std::string, std::string> orders = {
+            {"12345", "Shipped Monday, arriving Thursday"},
+            {"67890", "Processing, ships tomorrow"}};
+
+        auto it = orders.find(order_number);
+        std::string status = (it != orders.end()) ? it->second : "Order not found";
+        return swaig::FunctionResult("Order " + order_number + ": " + status);
+    }
+};
+
 int main() {
-    auto agent = signalwire::AgentBase("order-agent");
-    agent.add_language("English", "en-US", "rime.spore");
-    agent.prompt_add_section("Role",
-        "You are an order status assistant. Help customers check their orders.");
-
-    agent.define_tool("check_order",
-        "Look up order status by order number",
-        {{"type", "object"},
-         {"properties", {{"order_number",
-             {{"type", "string"}, {"description", "The order number to look up"}}}}},
-         {"required", {"order_number"}}},
-        [](const json& args, const json& raw) -> swaig::FunctionResult {
-            std::map<std::string, std::string> orders = {
-                {"12345", "Shipped Monday, arriving Thursday"},
-                {"67890", "Processing, ships tomorrow"}};
-            auto it = orders.find(args["order_number"].get<std::string>());
-            std::string status = (it != orders.end()) ? it->second : "Order not found";
-            return swaig::FunctionResult(
-                "Order " + args["order_number"].get<std::string>() + ": " + status);
-        });
-
+    OrderAgent agent;
     agent.run();
 }
 ```

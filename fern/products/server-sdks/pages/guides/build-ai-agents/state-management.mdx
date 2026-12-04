@@ -643,32 +643,77 @@ $agent->run;
 </Tab>
 <Tab title="C++">
 ```cpp
+// order_agent.cpp - Order management with state
 #include <signalwire/agent/agent_base.hpp>
-using namespace signalwire::agent;
-using namespace signalwire::swaig;
+#include <string>
 
-int main() {
-    AgentBase agent("order-agent");
-    agent.add_language("English", "en-US", "rime.spore");
+using namespace signalwire;
+using json = nlohmann::json;
 
-    agent.set_global_data({
-        {"store_name", "Pizza Palace"},
-        {"order_total", 0.0},
-    });
+class OrderAgent : public agent::AgentBase {
+public:
+    OrderAgent() : AgentBase("order-agent") {
+        add_language({"English", "en-US", "rime.spore"});
 
-    agent.prompt_add_section("Role",
-        "You are an order assistant for ${global_data.store_name}.");
-
-    agent.set_post_prompt("Extract the final order as JSON.");
-
-    agent.define_tool("add_item", "Add an item to the order",
-        {{"item", "string", "Item name"}, {"price", "number", "Item price"}},
-        [](auto args, auto raw_data) {
-            auto item = args["item"].get<std::string>();
-            return FunctionResult("Added " + item + " to your order")
-                .update_global_data({{"last_item_added", item}});
+        // Initial global state
+        set_global_data({
+            {"store_name", "Pizza Palace"},
+            {"order_items", json::array()},
+            {"order_total", 0.0}
         });
 
+        prompt_add_section("Role",
+            "You are an order assistant for ${global_data.store_name}. "
+            "Help customers place their order.");
+
+        prompt_add_section("Current Order",
+            "Items: ${global_data.order_items}\n"
+            "Total: $${global_data.order_total}");
+
+        // Post-prompt for order summary
+        set_post_prompt(R"(
+            Extract the final order as JSON:
+            {
+                "items": [{"name": "", "quantity": 0, "price": 0.00}],
+                "total": 0.00,
+                "customer_name": "",
+                "special_instructions": ""
+            }
+        )");
+
+        register_functions();
+    }
+
+private:
+    void register_functions() {
+        define_tool("add_item",
+            "Add an item to the order",
+            {{"type", "object"},
+             {"properties", {
+                 {"item", {{"type", "string"}, {"description", "Item name"}}},
+                 {"price", {{"type", "number"}, {"description", "Item price"}}}}},
+             {"required", {"item", "price"}}},
+            [this](const json& args, const json& raw_data) {
+                return add_item(args, raw_data);
+            });
+    }
+
+    swaig::FunctionResult add_item(const json& args, const json&) {
+        std::string item = args.value("item", "");
+        json price = args.value("price", json(0.0));
+
+        // Note: In real implementation, maintain state server-side
+        // This example shows the pattern
+        return swaig::FunctionResult("Added " + item + " ($" + price.dump() + ") to your order")
+            .update_global_data({
+                {"last_item_added", item},
+                {"last_item_price", price}
+            });
+    }
+};
+
+int main() {
+    OrderAgent agent;
     agent.run();
 }
 ```
