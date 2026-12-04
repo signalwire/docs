@@ -51,7 +51,7 @@ model ClientVersion {
 
 @doc("""
   Client authentication, for browser and mobile apps. Send a `jwt_token` that your
-  backend mints and hands to the client — for a Subscriber, a **Subscriber Access Token
+  backend creates and hands to the client — for a Subscriber, a **Subscriber Access Token
   (SAT)**; a Video room token or Chat token also works on its own. A Relay JWT created
   with the Relay REST API must be sent together with its `project`. Never ship a
   project API token to the browser.

@@ -159,11 +159,11 @@ model SignalwireEvent<EventType extends string, Data> {
     @example(1712345678.842)
     timestamp: float64;
 
-    @doc("Your project ID. Present on Calling events and on most call, member, and room events; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
+    @doc("Your project ID. Present on Calling events and on most other events, including `call.state`, `ai.*`, and `user_event`; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
     @example("b1c2d3e4-f5a6-7b8c-9d0e-1f2a3b4c5d6e")
     project_id?: string;
 
-    @doc("Your space ID. Present on Calling events and on most call, member, and room events; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
+    @doc("Your space ID. Present on Calling events and on most other events, including `call.state`, `ai.*`, and `user_event`; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
     @example("c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f")
     space_id?: string;
 
