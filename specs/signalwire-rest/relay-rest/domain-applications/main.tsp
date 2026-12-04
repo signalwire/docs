@@ -12,6 +12,8 @@ using TypeSpec.Http;
 using TypeSpec.OpenAPI;
 using Types.StatusCodes;
 
+alias DOMAIN_APPLICATION_WRITE_ONLY_FIELDS = "The response doesn't include `call_relay_application`, `call_dialogflow_agent_id`, `call_ai_agent_id`, `call_flow_id`, or `call_flow_version`. A Relay Application name comes back in `call_relay_topic`, and a Call Flow or AI Agent handler is reported through `call_relay_script_url`.";
+
 @route("/domain_applications")
 namespace SignalWireAPI.RelayRest.DomainApplications {
   @tag(SPACE_DOMAIN_APPLICATIONS_TAG)
@@ -34,6 +36,8 @@ namespace SignalWireAPI.RelayRest.DomainApplications {
     @summary("Create domain application")
     @doc("""
       Creates a SIP Domain Application that accepts inbound SIP traffic on its generated domain and routes calls to the configured handler. Use it for inbound bring-your-own-carrier or other custom SIP-domain routing. If the handler is an already-created Fabric resource, create the Domain Application first, then use [Assign domain application handler](/docs/apis/rest/domain-applications/assign-resource-domain-application).
+      
+      ${DOMAIN_APPLICATION_WRITE_ONLY_FIELDS}
       
       ${tokenPermissions<"_Calling_">}
       """)
@@ -64,10 +68,24 @@ namespace SignalWireAPI.RelayRest.DomainApplications {
     @operationId("update_domain_application")
     @summary("Update domain application")
     @doc("""
-      Changes how a project SIP domain authenticates endpoints, handles media, or routes inbound calls. Use [Assign domain application handler](/docs/apis/rest/domain-applications/assign-resource-domain-application) when assigning an existing Fabric resource as the calling handler.
+      Changes how a project SIP domain authenticates endpoints, handles media, or routes inbound calls. Send only the fields you want to change. Use [Assign domain application handler](/docs/apis/rest/domain-applications/assign-resource-domain-application) when assigning an existing Fabric resource as the calling handler.
+      
+      ${DOMAIN_APPLICATION_WRITE_ONLY_FIELDS}
       
       ${tokenPermissions<"_Calling_">}
       """)
+    @opExample(
+      #{
+        parameters: #{
+          id: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+          body: #{ name: "Front desk" },
+        },
+      },
+      #{
+        title: "Rename a domain application",
+        description: "Change only the domain application's name.",
+      }
+    )
     @put
     update(
       ...DomainApplicationPathID,

@@ -24,9 +24,8 @@ enum DomainAppCallHandlerRequest {
   relay_context: "relay_context",
 }
 
-@doc("All possible call handler types for domain applications. Includes types that can only be assigned via the Fabric API or UI.")
+@doc("Call handler types a domain application can report. Includes types that can only be assigned via the Fabric API or UI. A domain application created or updated with `relay_topic` reports `relay_context`.")
 enum DomainAppCallHandler {
-  relay_topic: "relay_topic",
   relay_application: "relay_application",
   laml_webhooks: "laml_webhooks",
   laml_application: "laml_application",
@@ -74,14 +73,15 @@ model DomainApplication {
   @doc("A list containing whitelisted IP addresses and IP blocks used if ip_auth_enabled is true.")
   ip_auth: string[];
 
-  @doc("Specify how the domain application will handle calls.")
+  @doc("How the domain application handles calls. A domain application set to `relay_topic` reports `relay_context` here.")
+  @example(DomainAppCallHandler.relay_context)
   call_handler: DomainAppCallHandler | null;
 
   @doc("The unique identifier of the calling handler resource.")
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   calling_handler_resource_id: uuid | null;
 
-  @doc("A string representing the Relay topic to forward incoming calls to.")
+  @doc("The Relay topic incoming calls are forwarded to. When `call_handler` is `relay_application`, this is the Relay Application name. Always the same value as `call_relay_context`.")
   @example("office")
   call_relay_topic: string | null;
 
@@ -89,8 +89,8 @@ model DomainApplication {
   @example("https://myapplication/handle_relay_callbacks")
   call_relay_topic_status_callback_url: string | null;
 
-  #deprecated "Use call_relay_application instead."
-  @doc("Deprecated. Use call_relay_application instead.")
+  #deprecated "Use call_relay_topic instead."
+  @doc("Deprecated. Use `call_relay_topic`, which returns the same value.")
   @example("office")
   call_relay_context: string | null;
 
@@ -127,7 +127,7 @@ model DomainApplication {
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   call_video_room_id: uuid | null;
 
-  @doc("A string representing the URL of the Relay script to execute when a call is received.")
+  @doc("The URL of the Relay script to execute when a call is received. When `call_handler` is `call_flow` or `ai_agent`, this is the URL SignalWire uses to run the Call Flow or AI Agent, since the response doesn't include `call_flow_id` or `call_ai_agent_id`.")
   @example("https://example.com/relay-script")
   call_relay_script_url: string | null;
 

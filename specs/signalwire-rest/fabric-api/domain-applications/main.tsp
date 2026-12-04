@@ -20,6 +20,8 @@ namespace SignalWireAPI.Fabric.DomainApplications {
     @summary("Assign domain application handler")
     @doc("""
       Assigns an existing resource as the calling handler for a SIP Domain Application, so inbound SIP calls to that Domain Application run the resource. Use it when the Domain Application already exists and its handler should be a Fabric resource such as an AI Agent, Call Flow, or SIP Gateway. Use [Create domain application](/docs/apis/rest/domain-applications/create-domain-application) to create and configure the SIP-facing Domain Application itself.
+      
+      The path `id` is the resource to assign, and `domain_application_id` in the body is the Domain Application that receives it. The resource's `type` must be one that can handle domain application calls: `ai_agent`, `call_flow`, `cxml_application`, `cxml_script`, `cxml_webhook`, `dialogflow_agent`, `relay_application`, `sip_gateway`, `subscriber`, `swml_script`, `swml_webhook`, or `video_room`. Any other resource type, such as `freeswitch_connector`, `remote_ai_agent`, or `sip_endpoint`, returns a `422` with the error code `invalid_resource_type`. If either ID doesn't match a resource or Domain Application in your project, the request returns a `404`.
       <Note>
       Currently only supports `calling` as a handler and automatically defaults to it.
       </Note>
@@ -28,7 +30,7 @@ namespace SignalWireAPI.Fabric.DomainApplications {
       """)
     @post
     assign(
-      ...DomainApplicationPathID,
+      ...FabricDomainApplicationPathID,
       @body request: DomainApplicationAssignRequest,
     ):
       | {
