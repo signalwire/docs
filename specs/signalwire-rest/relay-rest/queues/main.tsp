@@ -3,6 +3,7 @@ import "@typespec/openapi";
 import "./models/core.tsp";
 import "./models/requests.tsp";
 import "./models/responses.tsp";
+import "./models/errors.tsp";
 import "../../types";
 import "../tags.tsp";
 import "../../../_shared/alias/token-permissions.tsp";
@@ -77,7 +78,7 @@ namespace SignalWireAPI.RelayRest.Queues {
     @operationId("delete_queue")
     @summary("Delete queue")
     @doc("""
-      Deletes a voice call queue by ID. The queue must be empty; a queue with waiting callers returns a validation error. This removes the same queue that the Compatibility [Delete queue](/docs/compatibility-api/rest/queues/delete-queue) operation manages.
+      Deletes a voice call queue by ID. A queue with waiting callers can't be deleted; the request returns `400 Bad Request` with an empty body. This removes the same queue that the Compatibility [Delete queue](/docs/compatibility-api/rest/queues/delete-queue) operation manages.
       
       ${tokenPermissions<"_Calling_">}
       """)
@@ -86,7 +87,7 @@ namespace SignalWireAPI.RelayRest.Queues {
       | {
           @statusCode statusCode: 204;
         }
-      | StatusCode400
+      | QueueDeleteStatusCode400
       | StatusCode401
       | StatusCode404
       | StatusCode500;
