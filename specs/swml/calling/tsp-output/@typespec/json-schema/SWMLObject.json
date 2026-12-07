@@ -71,6 +71,9 @@
                     "$ref": "#/$defs/Execute"
                 },
                 {
+                    "$ref": "#/$defs/ExecuteRpc"
+                },
+                {
                     "$ref": "#/$defs/Goto"
                 },
                 {
@@ -483,6 +486,61 @@
                 "not": {}
             },
             "title": "execute Method"
+        },
+        "ExecuteRpc": {
+            "type": "object",
+            "properties": {
+                "execute_rpc": {
+                    "type": "object",
+                    "properties": {
+                        "method": {
+                            "type": "string",
+                            "examples": [
+                                "ai_message"
+                            ],
+                            "description": "The command to run, without the `calling.` prefix: for example `ai_message`, `ai_hold`, `ai_unhold`, `user_event`, `transfer`, or `dial`.\nMost commands need `call_id`. `dial` starts a new call and doesn't take one."
+                        },
+                        "call_id": {
+                            "type": "string",
+                            "examples": [
+                                "6a1f8c2e-4b7d-4e0a-9c3f-2d8e5b1a7c90"
+                            ],
+                            "description": "ID of the call to send the command to. The call must belong to the same project as this script.\nMost commands need it. Omit it for `dial`, which starts a new call and can't target an existing one."
+                        },
+                        "node_id": {
+                            "type": "string",
+                            "examples": [
+                                "a0d4e6e5-5d07-413d-9668-55542992eec0"
+                            ],
+                            "description": "ID of the node handling the target call, as reported in that call's events. Optional: SignalWire finds the call from `call_id` when this is omitted."
+                        },
+                        "params": {
+                            "$ref": "#/$defs/RecordUnknown",
+                            "examples": [
+                                {
+                                    "role": "system",
+                                    "message_text": "No agent is available. Offer to take a message."
+                                }
+                            ],
+                            "description": "The command's parameters. For every command except `dial`, these are the same as the `params` object of the matching REST Calling API command.\nFor `dial`, pass `devices` (the call's destination) and, optionally, `dest_swml`, the SWML document or URL to run on the new call when it's answered.\nVariable references anywhere in this object are expanded before the command is sent."
+                        }
+                    },
+                    "required": [
+                        "method"
+                    ],
+                    "unevaluatedProperties": {
+                        "not": {}
+                    },
+                    "description": "Sends a call control command from the running SWML script, either to another call in the same project or to start a new outbound call.\nThe commands are the ones the REST Calling API's [Send call commands](/docs/apis/rest/calls/call-commands) endpoint accepts, named without the `calling.` prefix.\nThe script continues with the next method whether or not the command succeeds; check `last_api_code` and `last_api_message` for the result.\nThis method doesn't answer the call."
+                }
+            },
+            "required": [
+                "execute_rpc"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            },
+            "title": "execute_rpc Method"
         },
         "Goto": {
             "type": "object",
@@ -3525,7 +3583,7 @@
                     "description": "HTTP or HTTPS URL to deliver connect status events.\nThese events report the overall status of the connect operation\n(connecting, connected, failed, disconnected) via a `calling.call.connect` event.\nWhen `to` is a single `stream:` destination, this URL receives the stream status notifications instead,\nand it can still use `http://` or `https://`."
                 },
                 "to": {
-                    "type": "string",
+                    "$ref": "#/$defs/ConnectTo",
                     "examples": [
                         "+15559876543"
                     ],
@@ -4598,7 +4656,8 @@
                         1800
                     ],
                     "minimum": 1,
-                    "description": "Maximum time in seconds to wait in the queue before timeout. Default `180`"
+                    "maximum": 65535,
+                    "description": "Maximum time in seconds to wait in the queue before timeout, from `1` to `65535`. Default `180`"
                 },
                 "whisper_url": {
                     "anyOf": [
@@ -4659,6 +4718,11 @@
                 "not": {}
             },
             "title": "ExecuteSwitch object"
+        },
+        "RecordUnknown": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {}
         },
         "TranscribeAction": {
             "oneOf": [
@@ -5797,7 +5861,7 @@
                         "gcloud.fr-FR-Neural2-B"
                     ],
                     "maxItems": 8,
-                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
+                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, or `grok`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
                 },
                 "model": {
                     "type": "string",
@@ -5820,7 +5884,7 @@
                     "examples": [
                         true
                     ],
-                    "description": "Lets the AI vary its speaking speed during the conversation. The speed behavior can be defined\nin the prompt of the AI.\nIMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia),\n[`ElevenLabs`](/docs/platform/voice/tts/elevenlabs),\n[`Rime`](/docs/platform/voice/tts/rime), [`Inworld`](/docs/platform/voice/tts/inworld),\n[`Smallest`](/docs/platform/voice/tts/smallest), and [`Fish`](/docs/platform/voice/tts/fish) TTS engines."
+                    "description": "Lets the AI vary its speaking speed during the conversation. The speed behavior can be defined\nin the prompt of the AI.\nIMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia),\n[`ElevenLabs`](/docs/platform/voice/tts/elevenlabs),\n[`Rime`](/docs/platform/voice/tts/rime), and [`Inworld`](/docs/platform/voice/tts/inworld) TTS engines."
                 },
                 "engine": {
                     "type": "string",
@@ -6685,41 +6749,6 @@
                         true
                     ],
                     "description": "Enables hold music during SWAIG processing."
-                },
-                "heygen_key": {
-                    "type": "string",
-                    "examples": [
-                        "YOUR_HEYGEN_KEY"
-                    ],
-                    "description": "HeyGen API key used by HeyGen Voice (`heygen.<voice>` voices). Without it, the platform's key is\nused. The key can contain only letters, digits, `-`, `_`, and `.`; a key with other characters\ndoesn't open. It needs HeyGen's `voices:write` scope."
-                },
-                "heygen_model": {
-                    "anyOf": [
-                        {
-                            "type": "string",
-                            "const": "heygen-voice-1-turbo"
-                        },
-                        {
-                            "type": "string",
-                            "const": "heygen-voice-1"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
-                    "default": "heygen-voice-1-turbo",
-                    "examples": [
-                        "heygen-voice-1"
-                    ],
-                    "description": "The HeyGen Voice model, used when the voice string doesn't name one (`heygen.<voice>:<model>`).\n`heygen-voice-1-turbo` has lower latency; `heygen-voice-1` has higher latency, especially on short\nphrases. Any other value uses the default. **Default:** `heygen-voice-1-turbo`."
-                },
-                "heygen_stream_first": {
-                    "type": "boolean",
-                    "default": true,
-                    "examples": [
-                        false
-                    ],
-                    "description": "Whether a HeyGen voice streams each reply's first sentence, so playback starts at its first audio\nwhile the rest is generated in the background. Set it to `false` to turn that streaming off.\n**Default:** `true`."
                 },
                 "ignore_backchannels": {
                     "type": "boolean",
@@ -8348,7 +8377,7 @@
                     ],
                     "minLength": 3,
                     "maxLength": 256,
-                    "description": "The name of the header. Must be a valid SIP header name, 3 to 256 characters long, that either\nstarts with `X-` or is one of `Privacy`, `P-Asserted-Identity`, or `User-to-User`.\nNames starting with `SignalWire`, `X-SignalWire`, `X-CID`, or `X-SW-Xregion` are reserved and can't be set.\nA `Privacy` header takes effect only with the value `id`, which hides the caller's number."
+                    "description": "The name of the header. Must be a valid SIP header name, 3 to 256 characters long, that either\nstarts with `X-` or is one of `Privacy`, `P-Asserted-Identity`, or `User-to-User`.\nNames starting with `SignalWire`, `X-SignalWire`, `X-CID`, or `X-SW-Xregion` are reserved and can't be set.\nAn `X-Target-Type` header is accepted but not sent.\nA `Privacy` header takes effect only with the value `id`, which hides the caller's number."
                 },
                 "value": {
                     "type": "string",
@@ -8499,11 +8528,15 @@
             ],
             "title": "Reason that stops a dialing group"
         },
+        "ConnectTo": {
+            "type": "string",
+            "pattern": "^(?:\\+[0-9]{4,18}$|[sS][iI][pP][sS]?:|/|queue:|call:|stream:[wW][sS][sS]://|(?:911|933|988|\\+988)$)|[$%]\\{.*\\}"
+        },
         "ConnectDestination": {
             "type": "object",
             "properties": {
                 "to": {
-                    "type": "string",
+                    "$ref": "#/$defs/ConnectTo",
                     "examples": [
                         "+15559876543"
                     ],
@@ -9536,22 +9569,6 @@
                     "minimum": 0,
                     "maximum": 2,
                     "description": "Controls the randomness and expressiveness of the generated speech. Lower values produce a more consistent, predictable delivery; higher values introduce more variation. IMPORTANT: Only works with the Inworld TTS engine."
-                },
-                "expressiveness_boost": {
-                    "anyOf": [
-                        {
-                            "type": "number"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
-                    "examples": [
-                        0.5
-                    ],
-                    "minimum": 0,
-                    "maximum": 1,
-                    "description": "How expressive the voice is, from `0` to `1`. HeyGen suggests `0.5` to keep a voice's character.\nA string that holds only a number is also accepted. A value out of range or not a number isn't sent,\nand HeyGen's default applies. IMPORTANT: Only works with the HeyGen TTS engine."
                 }
             },
             "unevaluatedProperties": {
@@ -9585,7 +9602,7 @@
                         "gcloud.fr-FR-Neural2-B"
                     ],
                     "maxItems": 8,
-                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
+                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, or `grok`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
                 },
                 "model": {
                     "type": "string",
@@ -13200,7 +13217,7 @@
                     "examples": [
                         "https://cdn.signalwire.com/default-music/welcome.mp3"
                     ],
-                    "description": "A file to play while the function is running. `wait_file_loops` can specify the amount of times that files should continously play. Default is not set."
+                    "description": "A file to play while the function is running. It plays once unless `wait_file_loops` says otherwise, and stops when the function returns. If a filler is still playing at that point and the file hasn't already ended, the file keeps playing under it until the filler finishes or the agent starts its reply."
                 },
                 "wait_file_loops": {
                     "anyOf": [
@@ -13214,7 +13231,7 @@
                     "examples": [
                         5
                     ],
-                    "description": "The number of times to loop playing the file. Default is not set."
+                    "description": "How many more times `wait_file` replays after it first finishes. When omitted or `0`, the file plays once. `-1` or `\"endless\"` replays it until the function returns."
                 },
                 "wait_for_fillers": {
                     "type": "boolean",
@@ -13404,7 +13421,7 @@
                     "examples": [
                         "https://cdn.signalwire.com/default-music/welcome.mp3"
                     ],
-                    "description": "A file to play while the function is running. `wait_file_loops` can specify the amount of times that files should continously play. Default is not set."
+                    "description": "A file to play while the function is running. It plays once unless `wait_file_loops` says otherwise, and stops when the function returns. If a filler is still playing at that point and the file hasn't already ended, the file keeps playing under it until the filler finishes or the agent starts its reply."
                 },
                 "wait_file_loops": {
                     "anyOf": [
@@ -13418,7 +13435,7 @@
                     "examples": [
                         5
                     ],
-                    "description": "The number of times to loop playing the file. Default is not set."
+                    "description": "How many more times `wait_file` replays after it first finishes. When omitted or `0`, the file plays once. `-1` or `\"endless\"` replays it until the function returns."
                 },
                 "wait_for_fillers": {
                     "type": "boolean",
@@ -13546,7 +13563,7 @@
                     "examples": [
                         "https://cdn.signalwire.com/default-music/welcome.mp3"
                     ],
-                    "description": "A file to play while the function is running. `wait_file_loops` can specify the amount of times that files should continously play. Default is not set."
+                    "description": "A file to play while the function is running. It plays once unless `wait_file_loops` says otherwise, and stops when the function returns. If a filler is still playing at that point and the file hasn't already ended, the file keeps playing under it until the filler finishes or the agent starts its reply."
                 },
                 "wait_file_loops": {
                     "anyOf": [
@@ -13560,7 +13577,7 @@
                     "examples": [
                         5
                     ],
-                    "description": "The number of times to loop playing the file. Default is not set."
+                    "description": "How many more times `wait_file` replays after it first finishes. When omitted or `0`, the file plays once. `-1` or `\"endless\"` replays it until the function returns."
                 },
                 "wait_for_fillers": {
                     "type": "boolean",
@@ -13688,7 +13705,7 @@
                     "examples": [
                         "https://cdn.signalwire.com/default-music/welcome.mp3"
                     ],
-                    "description": "A file to play while the function is running. `wait_file_loops` can specify the amount of times that files should continously play. Default is not set."
+                    "description": "A file to play while the function is running. It plays once unless `wait_file_loops` says otherwise, and stops when the function returns. If a filler is still playing at that point and the file hasn't already ended, the file keeps playing under it until the filler finishes or the agent starts its reply."
                 },
                 "wait_file_loops": {
                     "anyOf": [
@@ -13702,7 +13719,7 @@
                     "examples": [
                         5
                     ],
-                    "description": "The number of times to loop playing the file. Default is not set."
+                    "description": "How many more times `wait_file` replays after it first finishes. When omitted or `0`, the file plays once. `-1` or `\"endless\"` replays it until the function returns."
                 },
                 "wait_for_fillers": {
                     "type": "boolean",
