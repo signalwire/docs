@@ -473,29 +473,30 @@ model AIParams {
   @example(true)
   hold_on_process?: boolean = false;
 
-  @doc("""
-    HeyGen API key used by HeyGen Voice (`heygen.<voice>` voices). Without it, the platform's key is
-    used. The key can contain only letters, digits, `-`, `_`, and `.`; a key with other characters
-    doesn't open. It needs HeyGen's `voices:write` scope.
-    """)
-  @example("YOUR_HEYGEN_KEY")
-  heygen_key?: string;
-
-  @doc("""
-    The HeyGen Voice model, used when the voice string doesn't name one (`heygen.<voice>:<model>`).
-    `heygen-voice-1-turbo` has lower latency; `heygen-voice-1` has higher latency, especially on short
-    phrases. Any other value uses the default. **Default:** `heygen-voice-1-turbo`.
-    """)
-  @example("heygen-voice-1")
-  heygen_model?: "heygen-voice-1-turbo" | "heygen-voice-1" | string = "heygen-voice-1-turbo";
-
-  @doc("""
-    Whether a HeyGen voice streams each reply's first sentence, so playback starts at its first audio
-    while the rest is generated in the background. Set it to `false` to turn that streaming off.
-    **Default:** `true`.
-    """)
-  @example(false)
-  heygen_stream_first?: boolean = true;
+  // hidden 2026-12-03: HeyGen is an unreleased engine.
+  // @doc("""
+  //   HeyGen API key used by HeyGen Voice (`heygen.<voice>` voices). Without it, the platform's key is
+  //   used. The key can contain only letters, digits, `-`, `_`, and `.`; a key with other characters
+  //   doesn't open. It needs HeyGen's `voices:write` scope.
+  //   """)
+  // @example("YOUR_HEYGEN_KEY")
+  // heygen_key?: string;
+  //
+  // @doc("""
+  //   The HeyGen Voice model, used when the voice string doesn't name one (`heygen.<voice>:<model>`).
+  //   `heygen-voice-1-turbo` has lower latency; `heygen-voice-1` has higher latency, especially on short
+  //   phrases. Any other value uses the default. **Default:** `heygen-voice-1-turbo`.
+  //   """)
+  // @example("heygen-voice-1")
+  // heygen_model?: "heygen-voice-1-turbo" | "heygen-voice-1" | string = "heygen-voice-1-turbo";
+  //
+  // @doc("""
+  //   Whether a HeyGen voice streams each reply's first sentence, so playback starts at its first audio
+  //   while the rest is generated in the background. Set it to `false` to turn that streaming off.
+  //   **Default:** `true`.
+  //   """)
+  // @example(false)
+  // heygen_stream_first?: boolean = true;
 
   @doc("""
     Ignores a bare acknowledgement that the caller says over the agent's speech, such as "mm-hmm",
