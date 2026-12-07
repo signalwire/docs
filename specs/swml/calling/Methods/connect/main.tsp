@@ -221,7 +221,7 @@ model ConnectDeviceBase {
   ringback?: boolean | string | string[];
 
   @doc("""
-    Action to take based on the result of the call. This will run once the peer leg of the call has ended.
+    Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
     If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
     If `result` is an array, it runs as a `cond`.
     """)
