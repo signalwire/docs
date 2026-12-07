@@ -44,7 +44,7 @@ model CreateDomainApplicationRequest {
     "AES_CM_128_HMAC_SHA1_32"
   ];
 
-  @doc("Specify how the domain application will handle calls.")
+  @doc("Specify how the domain application will handle calls. A domain application set to `relay_topic` reports `relay_context` in the response.")
   call_handler?: DomainAppCallHandlerRequest;
 
   @doc("A string representing the Relay topic to forward incoming calls to. Required when call_handler is relay_topic.")
@@ -55,7 +55,7 @@ model CreateDomainApplicationRequest {
   @example("https://myapplication/handle_relay_callbacks")
   call_relay_topic_status_callback_url?: string;
 
-  @doc("A string representing the Relay Application to forward incoming calls to. Required when call_handler is relay_application.")
+  @doc("A string representing the Relay Application to forward incoming calls to. Required when call_handler is relay_application. Write-only: the response reports this value in `call_relay_topic`.")
   @example("my-relay-app")
   call_relay_application?: string;
 
@@ -92,19 +92,19 @@ model CreateDomainApplicationRequest {
   @example("https://example.com/relay-script")
   call_relay_script_url?: string;
 
-  @doc("A string representing the ID of the Dialogflow Agent to forward incoming calls to. Required when call_handler is dialogflow.")
+  @doc("A string representing the ID of the Dialogflow Agent to forward incoming calls to. Required when call_handler is dialogflow. Write-only: the response doesn't include it.")
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   call_dialogflow_agent_id?: uuid;
 
-  @doc("A string representing the ID of the AI Agent to forward incoming calls to. Required when call_handler is ai_agent.")
+  @doc("A string representing the ID of the AI Agent to forward incoming calls to. Required when call_handler is ai_agent. Write-only: the response reports the AI Agent through `call_relay_script_url`.")
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   call_ai_agent_id?: uuid;
 
-  @doc("A string representing the ID of the Call Flow to forward incoming calls to. Required when call_handler is call_flow.")
+  @doc("A string representing the ID of the Call Flow to forward incoming calls to. Required when call_handler is call_flow. Write-only: the response reports the Call Flow through `call_relay_script_url`.")
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   call_flow_id?: uuid;
 
-  @doc("A string representing the version of your Call Flow you'd like to use.")
+  @doc("A string representing the version of your Call Flow you'd like to use. Write-only: the response reports the version as part of `call_relay_script_url`.")
   call_flow_version?: "working_copy" | "current_deployed";
 
   #deprecated "This handler type is deprecated. Please use call_relay_application or call_relay_topic instead."
@@ -156,7 +156,7 @@ model UpdateDomainApplicationRequest {
   @doc("A list of encryption ciphers this domain application will support.")
   ciphers?: string[];
 
-  @doc("Specify how the domain application will handle calls.")
+  @doc("Specify how the domain application will handle calls. A domain application set to `relay_topic` reports `relay_context` in the response.")
   call_handler?: DomainAppCallHandlerRequest;
 
   @doc("A string representing the Relay topic to forward incoming calls to.")
@@ -167,7 +167,7 @@ model UpdateDomainApplicationRequest {
   @example("https://myapplication/handle_relay_callbacks")
   call_relay_topic_status_callback_url?: string;
 
-  @doc("A string representing the Relay Application to forward incoming calls to.")
+  @doc("A string representing the Relay Application to forward incoming calls to. Write-only: the response reports this value in `call_relay_topic`.")
   @example("my-relay-app")
   call_relay_application?: string;
 
@@ -204,19 +204,19 @@ model UpdateDomainApplicationRequest {
   @example("https://example.com/relay-script")
   call_relay_script_url?: string;
 
-  @doc("A string representing the ID of the Dialogflow Agent to forward incoming calls to.")
+  @doc("A string representing the ID of the Dialogflow Agent to forward incoming calls to. Write-only: the response doesn't include it.")
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   call_dialogflow_agent_id?: uuid;
 
-  @doc("A string representing the ID of the AI Agent to forward incoming calls to.")
+  @doc("A string representing the ID of the AI Agent to forward incoming calls to. Write-only: the response reports the AI Agent through `call_relay_script_url`.")
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   call_ai_agent_id?: uuid;
 
-  @doc("A string representing the ID of the Call Flow to forward incoming calls to.")
+  @doc("A string representing the ID of the Call Flow to forward incoming calls to. Write-only: the response reports the Call Flow through `call_relay_script_url`.")
   @example("fe4093d9-58c2-4931-b4b9-5679f82652c6")
   call_flow_id?: uuid;
 
-  @doc("A string representing the version of your Call Flow you'd like to use.")
+  @doc("A string representing the version of your Call Flow you'd like to use. Write-only: the response reports the version as part of `call_relay_script_url`.")
   call_flow_version?: "working_copy" | "current_deployed";
 
   #deprecated "This handler type is deprecated. Please use call_relay_application or call_relay_topic instead."
