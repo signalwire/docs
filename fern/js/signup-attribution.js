@@ -59,7 +59,7 @@ window.SW_ATTR_CONFIG = {"consent":"termly","rollout":"on"};
     maxSignupUrlLength: 4000,
     maxFieldLength: 300,
     maxCampaignValueLength: 150,   // utm_* values
-    maxClickIdLength: 512,         // gclid, fbclid, ...; a truncated click id is useless (cloud-product #21839 cap)
+    maxClickIdLength: 512,         // gclid, fbclid, ...; the platform keeps at most 512 chars, and a truncated click id is useless
     redactPathPatterns: [],
     rollout: 'canary',          // 'off' | 'canary' | 'on'
     canaryFlag: 'sw_attr_canary',
