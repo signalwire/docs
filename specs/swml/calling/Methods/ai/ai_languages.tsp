@@ -1,6 +1,7 @@
 import "@typespec/json-schema";
 import "../../../Shared/Types/main.tsp";
 import "./ai_pronounce.tsp";
+import "./_shared/fillers.tsp";
 
 using TypeSpec.JsonSchema;
 
@@ -195,11 +196,14 @@ model Languages is LanguagesBase {
     An explicit `function_fillers` on the same entry takes precedence over it.
     """)
   @example(#["umm", "let me check"])
-  fillers?: string[];
+  fillers?: (string | FillerWaitScript)[];
 
-  @doc("An array of strings to be used as fillers in the conversation when calling a `swaig function`. This helps the AI break silence between responses. The filler is played asynchronously during the function call.")
+  @doc("""
+    An array of fillers to be used in the conversation when calling a `swaig function`. This helps the AI break silence between responses. The filler is played asynchronously during the function call.
+    An entry can be a phrase, or a wait script: a list of phrases spoken in order through a long-running function.
+    """)
   @example(#["great", "ok"])
-  function_fillers?: string[];
+  function_fillers?: (string | FillerWaitScript)[];
 
   @doc("""
     Phrases the agent says while the planning step enabled by `params.double_turns` is still running

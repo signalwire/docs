@@ -546,7 +546,12 @@ model AIParams {
   @doc("Duration in milliseconds. Range: 0 or greater. **Default:** `60000`.")
   escalate_after_ms?: integer | AIDuration = 60000;
 
-  @doc("Duration in milliseconds. Range: Greater than 0. **Default:** `1200`.")
+  @doc("""
+    How long the call has to be quiet, in milliseconds, before the next phrase of a function
+    filler's wait script is spoken. It isn't a fixed interval: the wait starts over whenever
+    something plays, such as the previous phrase or the function's `wait_file`, so a long phrase
+    is never talked over. A value of `0` or less keeps the default. **Default:** `1200`.
+    """)
   function_filler_sequence_gap_ms?: integer | AIDuration = 1200;
 
   @doc("Duration in milliseconds. **Default:** `-1`.")
