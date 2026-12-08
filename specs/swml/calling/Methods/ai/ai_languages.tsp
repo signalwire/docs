@@ -77,17 +77,13 @@ model LanguagesBase {
   @example("coda")
   `model`?: string;
 
-  // hidden 2026-10-05
-  // @doc("""
-  //   Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain
-  //   topics, can be set within the prompt of the AI.
-  //   IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) and [`MiniMax`](/docs/platform/voice/tts/minimax) TTS engines.
-  //   For a fixed (non-automatic) MiniMax emotion, use [`params.emotion`](/docs/swml/reference/calling/ai/languages#paramsemotion) instead.
-  //   """)
   @doc("""
-    Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain
-    topics, can be set within the prompt of the AI.
-    IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) TTS engine.
+    Turns on [speech markup](/docs/swml/reference/calling/ai/params#paramsspeech_markup) for the
+    whole call, unless `params.speech_markup` is set, which takes precedence. Setting it on any one
+    entry turns markup on for every language. It sets no emotion itself: the model writes directions
+    and sounds that your prompt teaches it, and each voice performs, translates, or removes them.
+    Prefer `params.speech_markup`. Cartesia voices translate markup into emotions only when
+    `params.speech_markup` is `true`; with `auto_emotion` alone, they're sent the markup untranslated.
     """)
   @example(true)
   auto_emotion?: boolean = false;
@@ -177,7 +173,7 @@ model LanguageParams {
   //
   // @doc("""
   //   A fixed emotional tone for the generated speech.
-  //   To vary the emotion automatically during a conversation, use [`languages[].auto_emotion`](/docs/swml/reference/calling/ai/languages#languagesauto_emotion) instead.
+  //   With [`params.speech_markup`](/docs/swml/reference/calling/ai/params#paramsspeech_markup) on, the first direction in a reply overrides it.
   //   IMPORTANT: Only works with the MiniMax TTS engine.
   //   """)
   // @example("happy")
