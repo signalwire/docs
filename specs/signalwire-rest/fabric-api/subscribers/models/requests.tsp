@@ -41,6 +41,15 @@ model SubscriberRequest {
   @doc("Company name of the Subscriber.")
   @example("SignalWire")
   company_name?: string;
+
+  @doc("""
+    A number purchased or verified in this project, which the Subscriber sends as its From number
+    when calling a phone number. The request fails with a `422` error and the code
+    `send_as_is_invalid` when the number is not purchased or verified in the project. Set `random`
+    or an empty string to store no number, so the SIP profile's `default_send_as` applies.
+    """)
+  @example("+15551234567")
+  send_as?: string;
 }
 
 // Update reads the same fields as create, but every field is optional: an omitted
