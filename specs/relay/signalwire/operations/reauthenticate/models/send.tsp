@@ -7,7 +7,7 @@ namespace Relay.Signalwire;
 
 @doc("""
   Fresh client credentials for `signalwire.reauthenticate`. Provide a new `jwt_token` —
-  for Call Fabric a Subscriber Access Token (SAT). For any other token, such as a Relay
+  for a Subscriber, a Subscriber Access Token (SAT). For any other token, such as a Relay
   JWT created with the Relay REST API, `project` is also required.
   """)
 model ReauthenticateAuthentication {

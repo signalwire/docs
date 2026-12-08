@@ -78,8 +78,7 @@ model AIParams {
   @doc("""
     The model for the conversation, used when `prompt.model` isn't set. Name a model on the supported list:
     `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`,
-    `gpt-6-luna`, `gpt-oss-120b`, or `gpt-oss-20b`, optionally as `model@provider` with the provider `openai`,
-    `azure-openai`, or `anthropic`. Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error`
+    or `gpt-6-luna`. Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error`
     whose `error` is `model_substituted`. **Default:** `gpt-4o-mini`.
     """)
   @example("gpt-4o-mini")
@@ -402,7 +401,7 @@ model AIParams {
   redact_prompt?: string;
 
   @doc("""
-    The model that answers a turn the agent's model couldn't: a model name, or `model@provider`. When
+    The model that answers a turn the agent's model couldn't: a model name. When
     the agent's model gives unusable replies (degenerate output twice in one request, a tool call written
     as text twice in one request, or provider refusals), the turn goes once to the rescue model, with the
     same conversation, tools, and step. The next turn goes back to the agent's model. There is no rescue
