@@ -80,7 +80,7 @@ model TranscribeStartAction {
 
     @doc("""
       The model that writes the AI summaries.
-      A name containing `gpt-6-luna`, `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-oss-120b`, or `gpt-oss-20b`,
+      A name containing `gpt-6-luna`, `gpt-4o-mini`, or `gpt-4.1-mini`,
       in any case, selects that model. Any other value uses the default.
       """)
     @example("gpt-6-luna")
