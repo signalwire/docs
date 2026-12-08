@@ -11,6 +11,34 @@ model AIAgentPathID {
   id: uuid;
 }
 
+// The REST API requires all of `hint`, `pattern` and `replace` on an object entry, so it accepts only
+// the SWML heard-text replacement form, with `hint` required. A hint on its own is sent as a string.
+@doc("A hint with a rule that rewrites matching text in what the agent hears before the AI reads it.")
+model AIAgentHint {
+  @doc("A word or phrase passed to speech recognition as a hint, the same as a string entry in `hints`.")
+  @example("customer service")
+  hint: string;
+
+  ...OmitProperties<SWML.Calling.HintReplacement, "hint">;
+}
+
+// Accepted on create and update and saved with the agent, but never returned in a response.
+model AIAgentPostPromptAuth {
+  @doc("""
+    ${SWML.Calling.aiPostPromptAuthUserDescription}
+    Write-only: never included in responses.
+    """)
+  @example("username")
+  post_prompt_auth_user?: string;
+
+  @doc("""
+    ${SWML.Calling.aiPostPromptAuthPasswordDescription}
+    Write-only: never included in responses.
+    """)
+  @example("password")
+  post_prompt_auth_password?: string;
+}
+
 @summary("AI Agent")
 @doc("""
   ${SWML.Calling.aiDescription}
@@ -18,27 +46,24 @@ model AIAgentPathID {
   See the [SWML `ai` method reference](/docs/swml/reference/calling/ai) for the complete configuration contract.
   """)
 model AIAgent {
-  // TODO(https://github.com/signalwire/cloud-product/issues/20538): Re-enable
-  // when the Fabric AI Agent API persists this SWML property.
-  /*
   @doc("""
     ${SWML.Calling.aiGlobalDataDescription}
+    Included in responses only when set.
 
     See [`ai.global_data` in the SWML reference](/docs/swml/reference/calling/ai#aiglobal_data).
     """)
   @example(#{ company_name: "Acme Corp", support_hours: "9am-5pm EST" })
   global_data?: TypeSpec.Record<unknown>;
-  */
 
   @doc("""
     ${SWML.Calling.aiHintsDescription}
+    An entry can also be an object that sets a `hint` together with a `pattern` and `replace` pair, which
+    rewrites matching text in what the agent hears before the AI reads it.
 
     See [`ai.hints` in the SWML reference](/docs/swml/reference/calling/ai#aihints).
     """)
   @example(#["pizza", "pepperoni"])
-  // TODO(https://github.com/signalwire/cloud-product/issues/20539): Restore
-  // `(string | TypeSpec.Record<unknown>)[]` when structured hints are accepted.
-  hints?: string[];
+  hints?: (string | AIAgentHint)[];
 
   @doc("""
     ${SWML.Calling.aiLanguagesDescription}
@@ -48,11 +73,9 @@ model AIAgent {
   @example(#[#{ name: "English", code: "en-US", voice: "rime.spore" }])
   languages?: TypeSpec.Record<unknown>[];
 
-  // TODO(https://github.com/signalwire/cloud-product/issues/20538): Re-enable
-  // when the Fabric AI Agent API persists this SWML property.
-  /*
   @doc("""
     ${SWML.Calling.aiMultilingualDescription}
+    Included in responses only when set.
 
     See [`ai.multilingual` in the SWML reference](/docs/swml/reference/calling/ai#aimultilingual).
     """)
@@ -64,7 +87,6 @@ model AIAgent {
     allowed: #["en", "es"],
   })
   multilingual?: TypeSpec.Record<unknown>;
-  */
 
   @doc("""
     ${SWML.Calling.aiParamsDescription}
@@ -84,17 +106,17 @@ model AIAgent {
   })
   post_prompt?: TypeSpec.Record<unknown>;
 
-  // TODO(https://github.com/signalwire/cloud-product/issues/20538): Re-enable
-  // when the Fabric AI Agent API persists this SWML property.
-  /*
+  // Not the shared SWML description: this API only accepts a URL that starts with
+  // `http://` or `https://`, so the SWML `username:password@url` form is rejected here.
   @doc("""
-    ${SWML.Calling.aiPostPromptUrlDescription}
+    The URL to which to send status callbacks and reports. Must start with `http://` or `https://`.
+    To authenticate the request, set `post_prompt_auth_user` and `post_prompt_auth_password`.
+    Included in responses only when set.
 
     See [`ai.post_prompt_url` in the SWML reference](/docs/swml/reference/calling/ai#aipost_prompt_url).
     """)
-  @example("username:password@https://example.com")
+  @example("https://example.com/post-prompt")
   post_prompt_url?: url;
-  */
 
   @doc("""
     ${SWML.Calling.aiPronounceDescription}
