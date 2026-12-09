@@ -5,6 +5,11 @@ model Transfer {
   @doc("""
     Transfer the execution of the script to a different SWML section or URL.
     Once the transfer is complete, the script will continue executing SWML from the new location.
+    Every transfer draws on a per-call jump budget that it shares with goto: 32 jumps in total,
+    and 8 in a row with no caller interaction between them, such as a prompt that collects digits
+    or speech, a record that saves a recording, or a connect that connects. A transfer that would
+    exceed either limit hangs up the call instead of continuing, with the error
+    `relay_script_too_many_transfers`.
     """)
   transfer: {
     @doc("""
