@@ -25,8 +25,8 @@ const aiGlobalDataDescription: string = """
   and SWML returned from SWAIG functions. Access properties using template strings (e.g. \${global_data.property_name}).
   """;
 
-// Shared with the REST AI-agent model, which accepts string hints only, so the object form is
-// described on `AIObject.hints` rather than here.
+// Shared with the REST AI-agent model, which accepts a narrower object form, so each model
+// describes its own object form (`AIObject.hints`, `AIAgent.hints`) rather than here.
 const aiHintsDescription: string = """
   Words and phrases that help the agent understand what the caller says. Each string is passed to speech
   recognition as a hint, making that word or phrase more likely to be recognized.
