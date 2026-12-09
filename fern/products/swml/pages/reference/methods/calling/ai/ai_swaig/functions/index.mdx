@@ -59,7 +59,9 @@ two casings, only the first is read, and the other is ignored without a warning.
 
 
 <ParamField path="functions[].fillers" type="object" toc={true}>
-  An object containing language-specific arrays of filler phrases that are played when calling a SWAIG function. These fillers help break silence between responses and are played asynchronously during the function call. Each key is a [language code](/docs/swml/reference/calling/ai/swaig#filler-language-codes) and each value is an array of filler phrases selected from randomly.
+  An object containing language-specific arrays of filler phrases that are played when calling a SWAIG function. These fillers help break silence between responses and are played asynchronously during the function call. Each key is a [language code](/docs/swml/reference/calling/ai/swaig#filler-language-codes) and each value is an array of entries. One entry is picked at random, never the same one twice in a row.
+
+  An entry is a phrase or a wait script. A phrase is said once, when the function is called, so a slow function leaves the caller in silence after it. A wait script is a list of phrases that covers the whole wait: its first phrase is said when the function is called, and each later one, in order, once the call has been quiet for [`params.function_filler_sequence_gap_ms`](/docs/swml/reference/calling/ai/params#paramsfunction_filler_sequence_gap_ms). The script stops after its last phrase, or sooner when the function returns. Every element of a wait script has to be a non-empty string, or the whole list is ignored. See [Play a wait script during a slow function](#play-a-wait-script-during-a-slow-function).
 </ParamField>
 
 
@@ -323,6 +325,93 @@ sequenceDiagram
 ```
 
 ## SWML **Examples**
+
+### Play a wait script during a slow function
+
+The `lookup_order` function below has two filler entries. When the agent calls it, it either says "One moment." once or starts the wait script, which keeps the caller company through a slow order lookup. With `function_filler_sequence_gap_ms` set to `2000`, each later phrase waits for two seconds of quiet.
+
+<CodeBlocks>
+<CodeBlock title="YAML">
+```yaml
+version: 1.0.0
+sections:
+  main:
+    - ai:
+        params:
+          function_filler_sequence_gap_ms: 2000
+        prompt:
+          text: |
+            You are a support agent for an online store.
+            Use lookup_order to check the status of an order.
+        SWAIG:
+          functions:
+            - function: lookup_order
+              description: Look up the status of an order by its order number.
+              web_hook_url: https://example.com/swaig
+              parameters:
+                type: object
+                properties:
+                  order_number:
+                    type: string
+                    description: The order number the caller gives.
+              fillers:
+                default:
+                  - One moment.
+                  - - Let me look that up.
+                    - Still searching.
+                    - Almost there.
+```
+</CodeBlock>
+<CodeBlock title="JSON">
+```json
+{
+  "version": "1.0.0",
+  "sections": {
+    "main": [
+      {
+        "ai": {
+          "params": {
+            "function_filler_sequence_gap_ms": 2000
+          },
+          "prompt": {
+            "text": "You are a support agent for an online store.\nUse lookup_order to check the status of an order.\n"
+          },
+          "SWAIG": {
+            "functions": [
+              {
+                "function": "lookup_order",
+                "description": "Look up the status of an order by its order number.",
+                "web_hook_url": "https://example.com/swaig",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "order_number": {
+                      "type": "string",
+                      "description": "The order number the caller gives."
+                    }
+                  }
+                },
+                "fillers": {
+                  "default": [
+                    "One moment.",
+                    [
+                      "Let me look that up.",
+                      "Still searching.",
+                      "Almost there."
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
+```
+</CodeBlock>
+</CodeBlocks>
 
 ### Using SWAIG Functions
 
