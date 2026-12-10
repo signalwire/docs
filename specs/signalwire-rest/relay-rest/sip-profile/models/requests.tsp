@@ -4,7 +4,13 @@ using TypeSpec.Http;
 
 @doc("Request body for updating the SIP profile.")
 model UpdateSipProfileRequest {
-  @doc("String representing the domain_identifier portion of the profile. Must be unique across your project.")
+  @doc("""
+    The part of the profile's `domain` after your Space name and separator, 1 to 20 characters. Use
+    letters and digits. When the domain uses `--`, single hyphens are also allowed, but not at the start
+    or end. Changing `domain_identifier` moves the domain to the `--` format, so the new value can
+    contain hyphens even when the current domain uses one hyphen. It can't match the
+    `domain_identifier` of another project in your Space. An invalid value returns a `422`.
+    """)
   @example("example")
   domain_identifier?: string;
 
