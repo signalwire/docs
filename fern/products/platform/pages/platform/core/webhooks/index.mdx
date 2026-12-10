@@ -204,8 +204,10 @@ For critical paths, use a mechanism whose failure modes are visible to your appl
 
 ## Verify webhook signature
 
-To verify webhooks that originated from SignalWire, SignalWire signs its requests with a digital HMAC security key. 
-You can verify that the security key matches the key documented in your Dashboard's [API Credentials](https://my.signalwire.com?page=credentials) with the `validateRequest` method.
+SignalWire signs the webhooks it sends, status callbacks included, with an HMAC signature derived from your
+project's Signing Key, found on the [API Credentials](https://my.signalwire.com?page=credentials) page of your
+Dashboard. Checking that signature proves a request came from SignalWire and that neither its URL nor its body
+was altered.
 
 <llms-ignore>
 
@@ -227,26 +229,92 @@ In the Dashboard, open **API Credentials**, find **Signing Key**, and select **S
 For production applications, it is extremely important to verify the webhook signature to ensure the requests are coming from SignalWire and not a malicious third party.
 </Warning>
 
-```js
-import { validateRequest } from "@signalwire/js";
+A JSON webhook, such as a call, conference, queue, message, or recording status callback, carries two
+headers. Both are the hex HMAC of the request URL followed directly by the raw request body, keyed with your
+Signing Key:
 
-// prepare raw body for validation
-app.use(express.json({
-  verify: (req: any, _res, buf) => {
-    req.rawBody = buf.toString();
+| Header | Algorithm |
+| :--- | :--- |
+| `X-SignalWire-SHA256-Signature` | HMAC-SHA256, hex encoded |
+| `X-SignalWire-Signature` | HMAC-SHA1, hex encoded |
+
+Verify `X-SignalWire-SHA256-Signature`, the stronger of the two, and fall back to `X-SignalWire-Signature`
+when a request doesn't carry it. The [Server SDKs](/docs/server-sdks) provide a validator for each header.
+Compute the signature over the callback URL exactly as you configured it, not the URL your framework
+reconstructs from the incoming request, and over the body bytes you received before parsing them.
+
+<CodeBlocks>
+<CodeBlock title="Python — Server SDK">
+```python
+# Install: python -m pip install signalwire-sdk fastapi uvicorn
+# Save as status.py and run: uvicorn status:app --port 3000
+import os
+
+from fastapi import FastAPI, Request, Response
+from signalwire.core.security import (
+    validate_webhook_signature,
+    validate_webhook_signature_sha256,
+)
+
+app = FastAPI()
+SIGNING_KEY = os.environ["SIGNALWIRE_SIGNING_KEY"]
+# The status callback URL exactly as you configured it.
+WEBHOOK_URL = "https://example.ngrok.io/status"
+
+
+@app.post("/status")
+async def status_callback(request: Request):
+    raw_body = (await request.body()).decode("utf-8")
+    sha256 = request.headers.get("x-signalwire-sha256-signature")
+    sha1 = request.headers.get("x-signalwire-signature", "")
+
+    valid = (
+        sha256 is not None
+        and validate_webhook_signature_sha256(SIGNING_KEY, sha256, WEBHOOK_URL, raw_body)
+    ) or validate_webhook_signature(SIGNING_KEY, sha1, WEBHOOK_URL, raw_body)
+    if not valid:
+        return Response("Invalid signature", status_code=403)
+
+    return Response(status_code=200)
+```
+</CodeBlock>
+<CodeBlock title="TypeScript — Server SDK">
+```typescript
+// Install: npm install @signalwire/sdk express
+// This sample also runs as JavaScript: save as status.mjs,
+// then run: node status.mjs
+import express from 'express';
+import { validateWebhookSignature, validateWebhookSignatureSha256 } from '@signalwire/sdk';
+
+const app = express();
+const signingKey = process.env.SIGNALWIRE_SIGNING_KEY ?? '';
+// The status callback URL exactly as you configured it.
+const WEBHOOK_URL = 'https://example.ngrok.io/status';
+
+// Keep the body as raw text: the signature covers the exact bytes SignalWire sent.
+app.use(express.text({ type: '*/*' }));
+
+app.post('/status', (req, res) => {
+  const rawBody = req.body;
+  const sha256 = req.get('x-signalwire-sha256-signature');
+  const sha1 = req.get('x-signalwire-signature') ?? '';
+
+  const valid =
+    (sha256 !== undefined && validateWebhookSignatureSha256(signingKey, sha256, WEBHOOK_URL, rawBody)) ||
+    validateWebhookSignature(signingKey, sha1, WEBHOOK_URL, rawBody);
+  if (!valid) {
+    res.status(403).send('Invalid signature');
+    return;
   }
-}));
-
-app.post("/mywebhook", (req: any, res) => {
-  const valid = validateRequest(
-    "<SIGNING_KEY_FROM_Dashboard>",
-    req.headers["x-signalwire-signature"] as string,
-    "https://example.ngrok.io/mywebhook", //this should be the public-facing URL of your webhook handler
-    req.rawBody
-  );
-
-  if (!valid) return res.status(401).send("Invalid signature");
 
   res.sendStatus(200);
 });
+
+app.listen(3000);
 ```
+</CodeBlock>
+</CodeBlocks>
+
+[Verify SWML request signatures](/docs/swml/guides/webhook-security) lists every request SignalWire signs and
+shows the check without an SDK. Compatibility API (cXML) callbacks are form-encoded and signed a different way,
+described in [cXML webhook security](/docs/compatibility-api/guides/webhook-security).

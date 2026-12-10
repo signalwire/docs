@@ -1,0 +1,97 @@
+---
+title: "validate_webhook_signature_sha256"
+slug: reference/python/core/security/validate-webhook-signature-sha256
+description: Verify a SignalWire webhook against the SHA-256 signature header.
+max-toc-depth: 3
+---
+
+[security-overview]: /docs/server-sdks/reference/python/core/security
+[validate-webhook-signature]: /docs/server-sdks/reference/python/core/security/validate-webhook-signature
+
+Verify a webhook against the `X-SignalWire-SHA256-Signature` header. SignalWire sends it alongside
+the SHA-1 `X-SignalWire-Signature` header on signed webhooks. The signature is the hex HMAC-SHA256 of
+the full URL followed by the raw request body, keyed with your Signing Key. Prefer it when the header
+is present.
+
+cXML webhooks also carry this header, but it's computed over the URL and the sorted form
+parameters rather than the raw body, and this function doesn't verify it. Validate cXML webhooks
+with [`validate_webhook_signature`][validate-webhook-signature].
+
+## Parameters
+
+<ParamField path="signing_key" type="str" required={true} toc={true}>
+  Your Signing Key from the Dashboard. A `None` or empty value raises `ValueError`, since it's a
+  programming error rather than a validation failure.
+</ParamField>
+
+<ParamField path="signature" type="str" required={true} toc={true}>
+  The `X-SignalWire-SHA256-Signature` header value, a 64-character lowercase hex string. A missing or
+  empty value returns `False` without raising.
+</ParamField>
+
+<ParamField path="url" type="str" required={true} toc={true}>
+  The full public URL SignalWire POSTed to, exactly as the platform saw it when it computed the
+  signature.
+</ParamField>
+
+<ParamField path="raw_body" type="str" required={true} toc={true}>
+  The raw request body as a UTF-8 string, before any JSON or form parsing. Passing a parsed dict
+  raises `TypeError`.
+</ParamField>
+
+## Returns
+
+`bool` — `True` when the SHA-256 signature matches, `False` otherwise. The comparison is
+constant-time.
+
+## Examples
+
+Check the SHA-256 header when it is present, and fall back to the SHA-1 header when it is missing or
+doesn't match:
+
+```python {16-19}
+from fastapi import FastAPI, Request, Response, status
+from signalwire.core.security import (
+    validate_webhook_signature,
+    validate_webhook_signature_sha256,
+)
+
+app = FastAPI()
+SIGNING_KEY = "swpsk_0123456789ab0123456789ab0123456789ab"
+
+@app.post("/webhook")
+async def webhook(request: Request):
+    raw_body = (await request.body()).decode("utf-8")
+    url = str(request.url)
+    sha256 = request.headers.get("x-signalwire-sha256-signature")
+    sha1 = request.headers.get("x-signalwire-signature", "")
+    valid = (
+        sha256 is not None
+        and validate_webhook_signature_sha256(SIGNING_KEY, sha256, url, raw_body)
+    ) or validate_webhook_signature(SIGNING_KEY, sha1, url, raw_body)
+    if not valid:
+        return Response(status_code=status.HTTP_403_FORBIDDEN)
+
+    return {"ok": True}
+```
+
+To see the check in isolation, sign a body yourself:
+
+```python {9}
+import hashlib
+import hmac
+
+from signalwire.core.security import validate_webhook_signature_sha256
+
+key = "PSK_example"
+url = "https://dispatch.example.com/webhook"
+body = '{"event":"call.state","state":"ended"}'
+header = hmac.new(key.encode(), (url + body).encode(), hashlib.sha256).hexdigest()
+
+print(validate_webhook_signature_sha256(key, header, url, body))        # True
+print(validate_webhook_signature_sha256(key, header, url, body + " "))  # False
+print(validate_webhook_signature_sha256(key, "", url, body))            # False
+```
+
+Part of [webhook signature validation][security-overview]. `SIGNALWIRE_SHA256_SIGNATURE_HEADER` holds
+the lowercase header name.

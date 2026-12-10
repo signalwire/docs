@@ -1,8 +1,8 @@
 ---
 title: Verify SWML request signatures
-subtitle: Confirm that a request for a SWML document, or from an AI agent, really came from SignalWire.
+subtitle: Confirm that a request for a SWML document, a status callback, or a request from an AI agent really came from SignalWire.
 slug: guides/webhook-security
-description: Verify the HMAC signature SignalWire sends with requests for a SWML document and with AI agent webhooks, so your server can reject forged requests.
+description: Verify the HMAC signature SignalWire sends with requests for a SWML document, status callbacks, and AI agent webhooks, so your server can reject forged requests.
 max-toc-depth: 3
 ---
 
@@ -14,7 +14,8 @@ To let you check the caller, SignalWire signs every request for a SWML document 
 signature derived from your project's signing key. Verifying that signature proves the request came
 from SignalWire and that neither the URL nor the body was altered in transit. The requests an AI
 agent sends to your server, such as SWAIG function calls and the post-prompt summary, carry the
-same signature.
+same signature, and so do status callbacks, such as the recording updates
+[`record_call`](/docs/swml/reference/calling/record-call) sends to its `status_url`.
 
 There is no setting to enable signing. Every project has a signing key, and SignalWire signs these
 requests with it automatically. Your server decides whether to check the signature. In the rare
@@ -43,7 +44,15 @@ includes:
   [`transfer`](/docs/swml/reference/calling/transfer) pointing at an external URL.
 - The same fetches on the messaging side, when a number handles inbound SMS and MMS with
   [Messaging SWML](/docs/swml/reference/messaging).
-- Every request an [AI agent](/docs/swml/reference/calling/ai) makes during a call: the POST to each
+- The test request the Dashboard sends to a URL you enter, to check that it answers with a SWML
+  document.
+- Status callbacks: the updates sent to the `status_url` of
+  [`record_call`](/docs/swml/reference/calling/record-call) and the `call_state_url` of
+  [`connect`](/docs/swml/reference/calling/connect), and the call, conference, queue, and message
+  status callbacks of Relay Applications and the SignalWire REST API.
+- [10DLC status callbacks](/docs/apis/rest/webhooks/ten-dlc-status-callback) about your Brands and
+  Campaigns.
+- Every request an [AI agent](/docs/swml/reference/calling/ai) makes: the POST to each
   [SWAIG function's](/docs/swml/reference/calling/ai/swaig/functions) `web_hook_url`, including one
   set in [`SWAIG.defaults`](/docs/swml/reference/calling/ai/swaig), the webhooks in a function's
   [`data_map`](/docs/swml/reference/calling/ai/swaig/functions/data-map), the function-definition
@@ -54,13 +63,17 @@ includes:
 - Function webhooks from [`ai_sidecar`](/docs/swml/reference/calling/ai-sidecar/swaig) and
   [`amazon_bedrock`](/docs/swml/reference/calling/amazon-bedrock).
 
-Requests during a call, AI agent requests included, carry two headers. Requests for a messaging
-document carry the SHA-1 header alone, so verify that one if your endpoint serves both.
+Compatibility API (cXML) callbacks are form-encoded and signed a different way, described in
+[cXML webhook security](/docs/compatibility-api/guides/webhook-security).
+
+Every signed request carries two headers, computed with the same key over the same string. Verify
+`X-Signalwire-SHA256-Signature`, the stronger of the two, and fall back to `X-Signalwire-Signature`
+when a request doesn't carry it, as the Server SDKs do.
 
 | Header | Algorithm | Sent on |
 | :--- | :--- | :--- |
+| `X-Signalwire-SHA256-Signature` | HMAC-SHA256, hex encoded | Every signed request |
 | `X-Signalwire-Signature` | HMAC-SHA1, hex encoded | Every signed request |
-| `X-Signalwire-SHA256-Signature` | HMAC-SHA256, hex encoded | Call requests |
 
 Both are computed over the same string: the request URL concatenated directly with the raw request
 body, with no separator.
@@ -99,8 +112,8 @@ rejects them, so protect these endpoints with basic auth or a shared secret inst
 
 The [`request`](/docs/swml/reference/calling/request) method is unsigned when a call runs it. Use
 basic auth in its URL, or send a shared secret in a custom `X-` header through the method's
-`headers` parameter. Its [messaging counterpart](/docs/swml/reference/messaging/request) does carry
-the SHA-1 header.
+`headers` parameter. Its [messaging counterpart](/docs/swml/reference/messaging/request) is signed
+with both headers.
 
 An [`amazon_bedrock`](/docs/swml/reference/calling/amazon-bedrock) agent signs its function
 webhooks, but not the summary it sends to `post_prompt_url` or the request for its
@@ -227,6 +240,9 @@ The `validateRequest` helper in `@signalwire/web-api` implements the check for y
 npm install @signalwire/web-api
 ```
 
+`validateRequest` checks the SHA-1 `X-Signalwire-Signature` header. To check the SHA-256 header,
+use the code in [Verify the signature in any language](#verify-the-signature-in-any-language).
+
 `validateRequest` needs the **raw** request body, so capture it before your JSON parser consumes
 it. Re-serializing the parsed object is not reliable — key order and whitespace change, and the
 hash changes with them.
@@ -296,7 +312,7 @@ def signature_is_valid(url, raw_body, header):
     expected = hmac.new(
         os.environ["SIGNALWIRE_SIGNING_KEY"].encode(),
         (url + raw_body).encode(),
-        hashlib.sha1,  # hashlib.sha256 for X-Signalwire-SHA256-Signature
+        hashlib.sha256,  # hashlib.sha1 for X-Signalwire-Signature
     ).hexdigest()
 
     return hmac.compare_digest(expected, header or "")
@@ -305,7 +321,7 @@ def signature_is_valid(url, raw_body, header):
 @app.route("/start", methods=["POST"])
 def start():
     raw_body = request.get_data(as_text=True)
-    header = request.headers.get("X-Signalwire-Signature")
+    header = request.headers.get("X-Signalwire-SHA256-Signature")
 
     if not signature_is_valid(WEBHOOK_URL, raw_body, header):
         return Response("Invalid signature", status=403)
@@ -331,7 +347,7 @@ WEBHOOK_URL = "https://example.ngrok.io/start"
 
 def signature_is_valid?(url, raw_body, header)
   expected = OpenSSL::HMAC.hexdigest(
-    "SHA1", # "SHA256" for X-Signalwire-SHA256-Signature
+    "SHA256", # "SHA1" for X-Signalwire-Signature
     ENV.fetch("SIGNALWIRE_SIGNING_KEY"),
     url + raw_body
   )
@@ -342,7 +358,7 @@ end
 post "/start" do
   raw_body = request.body.read
 
-  unless signature_is_valid?(WEBHOOK_URL, raw_body, env["HTTP_X_SIGNALWIRE_SIGNATURE"])
+  unless signature_is_valid?(WEBHOOK_URL, raw_body, env["HTTP_X_SIGNALWIRE_SHA256_SIGNATURE"])
     halt 403, "Invalid signature"
   end
 
@@ -357,8 +373,8 @@ end
 </CodeBlock>
 </CodeBlocks>
 
-To verify the stronger header on a call request, hash the same `url + raw_body` string with SHA-256
-and compare it against `X-Signalwire-SHA256-Signature`.
+To verify the SHA-1 header instead, hash the same `url + raw_body` string with SHA-1 and compare it
+against `X-Signalwire-Signature`.
 
 ## Confirm your endpoint rejects forgeries
 
