@@ -5,11 +5,19 @@ using Types;
 
 @doc("SIP profile model.")
 model SipProfile {
-  @doc("A string representation of the fully qualified domain name for this profile.")
-  @example("your-space-example.sip.signalwire.com")
+  @doc("""
+    The fully qualified domain name for this profile: your Space name, two hyphens (`--`), the
+    `domain_identifier`, and `.sip.signalwire.com`. Projects created before November 30, 2026 use a
+    single hyphen until their `domain_identifier` changes. Read the domain from this field instead of
+    building it.
+    """)
+  @example("your-space--example.sip.signalwire.com")
   domain?: string;
 
-  @doc("String representing the domain_identifier portion of the profile. Must be unique across your project.")
+  @doc("""
+    The part of `domain` after your Space name and separator: 1 to 20 letters and digits, plus single
+    hyphens when `domain` uses `--`. Unique across the projects in your Space.
+    """)
   @example("example")
   domain_identifier?: string;
 
