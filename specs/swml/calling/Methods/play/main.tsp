@@ -76,9 +76,9 @@ model PlayWithURL is PlayBase {
     Required if `urls` is not present.
     Allowed URLs are:
         - http:// or https:// - audio file to GET
-        - ring:[duration:]<ringtone> - ring tone to play, named by country code or `bong`. For example: ring:us to play single ring or ring:20.0:us to play ring for 20 seconds. A duration, when given, must be at least 1 second.
+        - ring:[duration:]<ringtone> - ring tone to play, such as `us`, `ko` (Korea), `uk` (United Kingdom), or `bong`. Write it without spaces; `ring: us` is rejected. For example: ring:us to play single ring or ring:20.0:us to play ring for 20 seconds. A duration, when given, must be at least 1 second.
         - say:<text to speak> - Sentence to say
-        - silence: <duration> - seconds of silence to play, at least 1
+        - silence:<duration> - seconds of silence to play, at least 1
     """)
   @example("https://example.com/welcome.mp3")
   url: play_url | SWMLVar;
@@ -92,9 +92,9 @@ model PlayWithURLS is PlayBase {
     Each entry can be a playable URL or a SWML variable that resolves to one.
     Allowed URLs are:
         - http:// or https:// - audio file to GET
-        - ring:[duration:]<ringtone> - ring tone to play, named by country code or `bong`. For example: ring:us to play single ring or ring:20.0:us to play ring for 20 seconds. A duration, when given, must be at least 1 second.
+        - ring:[duration:]<ringtone> - ring tone to play, such as `us`, `ko` (Korea), `uk` (United Kingdom), or `bong`. Write it without spaces; `ring: us` is rejected. For example: ring:us to play single ring or ring:20.0:us to play ring for 20 seconds. A duration, when given, must be at least 1 second.
         - say:<text to speak> - Sentence to say
-        - silence: <duration> - seconds of silence to play, at least 1
+        - silence:<duration> - seconds of silence to play, at least 1
     """)
   @example(#[
     "https://example.com/intro.mp3",
