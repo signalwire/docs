@@ -71,11 +71,11 @@ namespace SignalWireAPI.Fabric.Subscribers.SipEndpoints {
 
       ${anyTokenPermissions<"_Calling_, _Messaging_, _Fax_, or _Video_">}
       """)
-    @patch(#{ implicitOptionality: true })
+    @patch
     update(
       ...SIPEndpointID,
       ...FabricSubscriberID,
-      @body body: SubscriberSipEndpointRequest,
+      @body body: SubscriberSipEndpointRequestUpdate,
     ):
       | {
           @statusCode statusCode: 200;
