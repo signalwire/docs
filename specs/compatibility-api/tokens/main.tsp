@@ -50,7 +50,7 @@ namespace CompatibilityAPI.Tokens {
       
       ${tokenPermissions<"_Management_">}
       """)
-    @patch(#{ implicitOptionality: true })
+    @patch
     @route("/{token_id}")
     update(
       ...TokensAccountSidPath,
