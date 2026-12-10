@@ -141,106 +141,165 @@ class GreetingSkill extends SkillBase {
 
 <Tab title="Go">
 ```go
+// greeting/skill.go
+
 package greeting
 
 import (
     "fmt"
-    "github.com/signalwire/signalwire-agents-go/pkg/agent"
-    "github.com/signalwire/signalwire-agents-go/pkg/skills"
+
+    "github.com/signalwire/signalwire-go/v3/pkg/skills"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
+// GreetingSkill provides personalized greetings.
 type GreetingSkill struct {
-    skills.SkillBase
+    skills.BaseSkill
     greetingStyle string
 }
 
-func (s *GreetingSkill) Name() string        { return "greeting" }
-func (s *GreetingSkill) Description() string  { return "Provides personalized greetings" }
-func (s *GreetingSkill) Version() string      { return "1.0.0" }
+func NewGreetingSkill(params map[string]any) skills.SkillBase {
+    return &GreetingSkill{
+        BaseSkill: skills.BaseSkill{
+            SkillName: "greeting",
+            SkillDesc: "Provides personalized greetings",
+            SkillVer:  "1.0.0",
+            Params:    params,
+        },
+    }
+}
 
-func (s *GreetingSkill) Setup(a *agent.AgentBase) bool {
-    s.greetingStyle = s.ParamString("style", "friendly")
+// Setup initializes the skill. Return true if successful.
+func (s *GreetingSkill) Setup() bool {
+    // Get configuration parameter with default
+    s.greetingStyle = s.GetParamString("style", "friendly")
     return true
 }
 
-func (s *GreetingSkill) RegisterTools() {
-    s.DefineTool(skills.ToolDef{
+// RegisterTools returns the SWAIG tools the skill adds to the agent.
+func (s *GreetingSkill) RegisterTools() []skills.ToolRegistration {
+    return []skills.ToolRegistration{{
         Name:        "greet_user",
         Description: "Generate a personalized greeting",
         Parameters: map[string]any{
-            "name": map[string]any{"type": "string", "description": "Name of the person to greet"},
+            "name": map[string]any{
+                "type":        "string",
+                "description": "Name of the person to greet",
+            },
         },
         Handler: s.greetHandler,
-    })
+    }}
 }
 
-func (s *GreetingSkill) greetHandler(args map[string]any, rawData map[string]any) *agent.FunctionResult {
+func (s *GreetingSkill) greetHandler(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
     name, _ := args["name"].(string)
-    if name == "" { name = "friend" }
+    if name == "" {
+        name = "friend"
+    }
+
     var greeting string
     if s.greetingStyle == "formal" {
         greeting = fmt.Sprintf("Good day, %s. How may I assist you?", name)
     } else {
         greeting = fmt.Sprintf("Hey %s! Great to hear from you!", name)
     }
-    return agent.NewFunctionResult(greeting)
+
+    return swaig.NewFunctionResult(greeting)
 }
 ```
 </Tab>
 <Tab title="Ruby">
 ```ruby
+# my_custom_skill/skill.rb
 require 'signalwire'
 
-class GreetingSkill < SignalWireAgents::SkillBase
+# A skill that provides personalized greetings
+class GreetingSkill < SignalWire::Skills::SkillBase
+  # Required skill metadata
   SKILL_NAME = 'greeting'
-  SKILL_DESCRIPTION = 'Provides personalized greetings'
-  SKILL_VERSION = '1.0.0'
 
-  def setup(agent)
-    @greeting_style = params.fetch('style', 'friendly')
+  def name = SKILL_NAME
+  def description = 'Provides personalized greetings'
+  def version = '1.0.0'
+
+  # Optional requirements
+  def required_packages = []
+  def required_env_vars = []
+
+  # Initialize the skill. Return true if successful.
+  def setup
+    # Get configuration parameter with default
+    @greeting_style = get_param('style', default: 'friendly')
     true
   end
 
+  # Return the SWAIG tools this skill adds to the agent.
   def register_tools
-    define_tool(
-      name: 'greet_user',
-      description: 'Generate a personalized greeting',
-      parameters: { name: { type: 'string', description: 'Name of the person to greet' } },
-      handler: method(:greet_handler)
-    )
+    [
+      {
+        name:        'greet_user',
+        description: 'Generate a personalized greeting',
+        parameters:  {
+          'name' => { 'type' => 'string', 'description' => 'Name of the person to greet' }
+        },
+        handler:     method(:greet_handler)
+      }
+    ]
   end
 
-  def greet_handler(args, raw_data)
+  # Handle greeting requests.
+  def greet_handler(args, _raw_data)
     name = args.fetch('name', 'friend')
-    greeting = @greeting_style == 'formal' ?
-      "Good day, #{name}. How may I assist you?" :
-      "Hey #{name}! Great to hear from you!"
-    FunctionResult.new(greeting)
+
+    greeting = if @greeting_style == 'formal'
+                 "Good day, #{name}. How may I assist you?"
+               else
+                 "Hey #{name}! Great to hear from you!"
+               end
+
+    SignalWire::Swaig::FunctionResult.new(greeting)
   end
 end
 ```
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.skills.SkillBase;
-import com.signalwire.agents.AgentBase;
-import com.signalwire.agents.FunctionResult;
+import com.signalwire.sdk.skills.SkillBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import com.signalwire.sdk.swaig.ToolDefinition;
+import java.util.List;
 import java.util.Map;
 
-public class GreetingSkill extends SkillBase {
+public class GreetingSkill implements SkillBase {
     private String greetingStyle = "friendly";
 
     @Override
-    public boolean setup(AgentBase agent) {
-        greetingStyle = getParam("style", "friendly");
+    public String getName() {
+        return "greeting";
+    }
+
+    @Override
+    public String getDescription() {
+        return "Provides personalized greetings";
+    }
+
+    @Override
+    public String getVersion() {
+        return "1.0.0";
+    }
+
+    @Override
+    public boolean setup(Map<String, Object> params) {
+        // Get configuration parameter with default
+        greetingStyle = (String) params.getOrDefault("style", "friendly");
         return true;
     }
 
     @Override
-    public void registerTools() {
-        defineTool("greet_user", "Generate a personalized greeting",
+    public List<ToolDefinition> registerTools() {
+        return List.of(defineTool("greet_user", "Generate a personalized greeting",
             Map.of("name", Map.of("type", "string", "description", "Name of the person to greet")),
-            this::greetHandler);
+            this::greetHandler));
     }
 
     private FunctionResult greetHandler(Map<String, Object> args, Map<String, Object> rawData) {
@@ -255,61 +314,139 @@ public class GreetingSkill extends SkillBase {
 </Tab>
 <Tab title="Perl">
 ```perl
-package GreetingSkill;
-use parent 'SignalWire::Agents::SkillBase';
+# GreetingSkill.pm
 
+package GreetingSkill;
+use strict;
+use warnings;
+use Moo;
+use SignalWire::SWAIG::FunctionResult;
+extends 'SignalWire::Skills::SkillBase';
+
+# A skill that provides personalized greetings
+
+# Required skill metadata
+has '+skill_name'        => (default => sub { 'greeting' });
+has '+skill_description' => (default => sub { 'Provides personalized greetings' });
+has '+skill_version'     => (default => sub { '1.0.0' });
+
+# Optional requirements
+has '+required_packages' => (default => sub { [] });
+has '+required_env_vars' => (default => sub { [] });
+
+has greeting_style => (is => 'rw');
+
+# Initialize the skill. Return true if successful.
 sub setup {
-    my ($self, $agent) = @_;
-    $self->{greeting_style} = $self->param('style') // 'friendly';
+    my ($self) = @_;
+    # Get configuration parameter with default
+    $self->greeting_style($self->params->{style} // 'friendly');
     return 1;
 }
 
+# Register SWAIG tools with the agent.
 sub register_tools {
     my ($self) = @_;
     $self->define_tool(
-        name => 'greet_user', description => 'Generate a personalized greeting',
-        parameters => { name => { type => 'string', description => 'Name of the person to greet' } },
+        name        => 'greet_user',
+        description => 'Generate a personalized greeting',
+        parameters  => {
+            name => {
+                type        => 'string',
+                description => 'Name of the person to greet',
+            },
+        },
         handler => sub { $self->greet_handler(@_) },
     );
 }
 
+# Handle greeting requests.
 sub greet_handler {
     my ($self, $args, $raw_data) = @_;
     my $name = $args->{name} // 'friend';
-    my $greeting = $self->{greeting_style} eq 'formal'
-        ? "Good day, $name. How may I assist you?"
-        : "Hey $name! Great to hear from you!";
-    return SignalWire::Agents::FunctionResult->new($greeting);
+
+    my $greeting;
+    if ($self->greeting_style eq 'formal') {
+        $greeting = "Good day, $name. How may I assist you?";
+    }
+    else {
+        $greeting = "Hey $name! Great to hear from you!";
+    }
+
+    return SignalWire::SWAIG::FunctionResult->new($greeting);
 }
+
 1;
 ```
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/agents/skills/skill_base.h>
-#include <signalwire/agents/swaig_function_result.h>
+// my_custom_skill/greeting_skill.cpp
 
-class GreetingSkill : public signalwire::agents::skills::SkillBase {
+#include <signalwire/skills/skill_base.hpp>
+#include <signalwire/skills/skill_registry.hpp>
+#include <signalwire/swaig/function_result.hpp>
+
+using namespace signalwire;
+using json = nlohmann::json;
+
+// A skill that provides personalized greetings
+class GreetingSkill : public skills::SkillBase {
 public:
-    bool setup(signalwire::agents::AgentBase& agent) override {
-        greeting_style_ = param_string("style", "friendly");
+    // Required skill metadata
+    std::string skill_name() const override { return "greeting"; }
+    std::string skill_description() const override { return "Provides personalized greetings"; }
+    std::string skill_version() const override { return "1.0.0"; }
+
+    // Optional requirements
+    std::vector<std::string> required_packages() const override { return {}; }
+    std::vector<std::string> required_env_vars() const override { return {}; }
+
+    // Initialize the skill. Return true if successful.
+    bool setup(const json& params) override {
+        // Get configuration parameter with default
+        greeting_style_ = get_param<std::string>(params, "style", "friendly");
         return true;
     }
-    void register_tools() override {
-        define_tool({ .name = "greet_user", .description = "Generate a personalized greeting",
-            .parameters = {{"name", {{"type", "string"}, {"description", "Name of the person to greet"}}}},
-            .handler = [this](auto& args, auto& raw) { return greet_handler(args, raw); } });
+
+    // Register SWAIG tools with the agent.
+    std::vector<swaig::ToolDefinition> register_tools() override {
+        // The agent keeps the handler, not the skill object,
+        // so capture configuration by value.
+        std::string style = greeting_style_;
+        return {define_tool(
+            "greet_user",
+            "Generate a personalized greeting",
+            {{"type", "object"},
+             {"properties", {
+                 {"name", {
+                     {"type", "string"},
+                     {"description", "Name of the person to greet"}}}}}},
+            [style](const json& args, const json& raw_data) {
+                return greet_handler(style, args, raw_data);
+            })};
     }
+
 private:
     std::string greeting_style_ = "friendly";
-    signalwire::agents::FunctionResult greet_handler(const nlohmann::json& args, const nlohmann::json& raw) {
+
+    // Handle greeting requests.
+    static swaig::FunctionResult greet_handler(const std::string& greeting_style,
+                                               const json& args, const json&) {
         std::string name = args.value("name", "friend");
-        std::string greeting = (greeting_style_ == "formal")
-            ? "Good day, " + name + ". How may I assist you?"
-            : "Hey " + name + "! Great to hear from you!";
-        return signalwire::agents::FunctionResult(greeting);
+
+        std::string greeting;
+        if (greeting_style == "formal") {
+            greeting = "Good day, " + name + ". How may I assist you?";
+        } else {
+            greeting = "Hey " + name + "! Great to hear from you!";
+        }
+
+        return swaig::FunctionResult(greeting);
     }
 };
+
+REGISTER_SKILL(GreetingSkill)
 ```
 </Tab>
 <Tab title="PHP">
@@ -550,8 +687,8 @@ Register the skill directory and use the custom skill in your agent:
 | Go | `skills.AddSkillDirectory("/path/to/skills")` then `a.AddSkill("product_search", map[string]any{...})` |
 | Ruby | `SkillRegistry.add_skill_directory('/path/to/skills')` then `agent.add_skill('product_search', ...)` |
 | Java | `SkillRegistry.addSkillDirectory("/path/to/skills")` then `agent.addSkill("product_search", Map.of(...))` |
-| Perl | `$registry->add_skill_directory('/path/to/skills')` then `$agent->add_skill('product_search', {...})` |
-| C++ | `skill_registry.add_skill_directory("/path/to/skills")` then `agent.add_skill("product_search", {...})` |
+| Perl | `SignalWire::Skills::SkillRegistry->register_skill('product_search', 'ProductSearchSkill')` then `$agent->add_skill('product_search', {...})` |
+| C++ | `skills::SkillRegistry::instance().add_skill_directory("/path/to/skills")` then `agent.add_skill("product_search", {...})` |
 | PHP | `SkillRegistry::addSkillDirectory('/path/to/skills')` then `$agent->addSkill('product_search', [...])` |
 | C# | `SkillRegistry.AddSkillDirectory("/path/to/skills")` then `agent.AddSkill("product_search", ...)` |
 
