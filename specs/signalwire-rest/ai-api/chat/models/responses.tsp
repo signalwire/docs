@@ -116,7 +116,7 @@ model ChatConversationDeletedResponse {
 // from AICallLogEntry: the voice log's per-turn recognition, latency, and interruption fields don't
 // apply to chat. Diverges from the core on `tool_calls` only: the chat service returns
 // `tool_calls: null` on a turn without tool calls (live response, issue #850), while the voice
-// agent's webhook call_log omits the key (mod_openai only stores it when it is an array).
+// agent's webhook call_log omits the key (the AI engine only stores it when it is an array).
 @doc("""
   One entry in the conversation. Beyond `role` and `content`, an entry carries whatever per-turn
   detail applies to it.
