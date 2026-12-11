@@ -6,7 +6,7 @@ using SignalWire.AsyncAPI;
 
 namespace Relay.Fabric;
 
-@doc("The result of `call.member.list`: the standard `FabricResult` fields plus the room's members.")
+@doc("The result of `call.member.list`: the standard result fields (`code`, `message`) plus the room's members.")
 @summary("Member list result")
 model FabricMemberListResult {
   ...FabricResult;
