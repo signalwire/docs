@@ -135,16 +135,13 @@ class ResilientVoiceAgent(AgentBase):
 | Cartesia | `cartesia` | `cartesia.a167e0f3-df7e-4d52-a9c3-f949145efdab` | [Voice IDs](/docs/platform/voice/tts/cartesia#usage) |
 | Deepgram | `deepgram` | `deepgram.aura-asteria-en` | [Voice IDs](/docs/platform/voice/tts/deepgram#usage) |
 | ElevenLabs | `elevenlabs` | `elevenlabs.thomas` | [Voice IDs](/docs/platform/voice/tts/elevenlabs#usage) |
-| Fish Audio | `fish` | `fish.802e3bc2b27e49c2995d23ef70e6ac89:s2.1-pro` | [Voice IDs](/docs/platform/voice/tts/fish#usage) |
 | Google Cloud | `gcloud` | `gcloud.en-US-Casual-K` | [Voice IDs](/docs/platform/voice/tts/gcloud#usage) |
 | Grok | `grok` | `grok.eve` | [Voice IDs](/docs/platform/voice/tts/grok#usage) |
 | Groq | `groq-tts` | `groq-tts.autumn` | [Voice IDs](/docs/platform/voice/tts/groq-tts#usage) |
 | Inworld | `inworld` | `inworld.Lauren:inworld-tts-1.5-mini` | [Voice IDs](/docs/platform/voice/tts/inworld#voices) |
 | Microsoft Azure | `azure` | `azure.en-US-AvaNeural` | [Voice IDs](/docs/platform/voice/tts/azure#usage) |
-| Mistral | `mistral` | `mistral.<voiceId>` | [Voice IDs](/docs/platform/voice/tts/mistral#usage) |
 | OpenAI | `openai` | `openai.alloy` | [Voice IDs](/docs/platform/voice/tts/openai#usage) |
 | Rime | `rime` | `rime.luna:coda` | [Voice IDs](/docs/platform/voice/tts/rime#voices) |
-| Smallest.ai | `smallest` | `smallest.sophia:lightning_v3.1` | [Voice IDs](/docs/platform/voice/tts/smallest#usage) |
 
 ## Filler phrases
 
@@ -176,9 +173,9 @@ self.add_language(
 
 ## Multi-language support
 
-Set the language code to `multi` to have speech recognition transcribe whichever of its supported languages the caller speaks. The agent still answers in that entry's single voice, so choose a voice that can speak the languages you expect. To answer each caller in their own language with a voice per language, use [multilingual configuration](/docs/swml/reference/calling/ai/multilingual) instead.
+Set the language code to `multi` to have speech recognition transcribe whichever of its supported languages the caller speaks. The agent still answers in that entry's single voice, so choose a voice that can speak the languages you expect. To give each language its own voice, use a [multilingual configuration](#switch-voices-as-the-caller-switches-languages) instead.
 
-Speech recognition hints are not used with multilingual configuration, or with `multi` on Deepgram speech recognition, the only engine where `multi` switches languages. Pattern hints still rewrite what the agent hears, so use them for terms the recognizer gets wrong. See [`ai.hints`](/docs/swml/reference/calling/ai#aihints) for how each kind of hint works.
+Speech recognition hints are not used with a multilingual configuration, or with `multi` on Deepgram speech recognition, the only engine where `multi` switches languages. Pattern hints still rewrite what the agent hears, so use them for terms the recognizer gets wrong. See [`ai.hints`](/docs/swml/reference/calling/ai#aihints) for how each kind of hint works.
 
 ```python
 class MultilingualAgent(AgentBase):
@@ -236,6 +233,55 @@ class CustomMultilingualAgent(AgentBase):
             "prompting or asking them to verify."
         )
 ```
+
+### Switch voices as the caller switches languages
+
+With `multi`, one voice answers in every language. To give each language its own voice, set a multilingual configuration instead of adding languages. Speech recognition runs in the same code-switching mode, and the agent answers in the language the caller just spoke, in that language's voice. The entry whose `language` is `default` opens the call and speaks any language that has no entry of its own.
+
+<CodeBlocks>
+<CodeBlock title="Python — Server SDK">
+```python
+from signalwire import AgentBase
+
+class PerLanguageVoiceAgent(AgentBase):
+    def __init__(self):
+        super().__init__(name="per-language-voices")
+
+        self.set_multilingual({
+            "languages": [
+                {"language": "default", "voice": "rime.spore:coda"},
+                {"language": "es", "voice": "azure.es-ES-ElviraNeural"},
+            ],
+        })
+
+        self.prompt_add_section("Role", "You are a friendly customer service agent.")
+```
+</CodeBlock>
+<CodeBlock title="TypeScript — Server SDK">
+```typescript
+import { AgentBase } from '@signalwire/sdk';
+
+const agent = new AgentBase({ name: 'per-language-voices' });
+
+agent.setMultilingual({
+  languages: [
+    { language: 'default', voice: 'rime.spore:coda' },
+    { language: 'es', voice: 'azure.es-ES-ElviraNeural' },
+  ],
+});
+
+agent.promptAddSection('Role', { body: 'You are a friendly customer service agent.' });
+```
+</CodeBlock>
+</CodeBlocks>
+
+Use a multilingual configuration or added languages, not both. If both are set, the platform uses the multilingual configuration and ignores every added language.
+
+If speech recognition doesn't support a language code you list, multilingual mode doesn't start. The caller hears no error: the agent listens and answers in English, in a single voice.
+
+A detected language doesn't always switch the agent. By default a turn needs at least two words, a turn that speech recognition isn't confident about doesn't count, and an `allowed` list limits the languages the agent switches into.
+
+[Build multilingual voice applications](/docs/platform/ai/multilingual) covers every option, including when the agent switches languages and how to translate fillers.
 
 ## Pronunciation rules
 
