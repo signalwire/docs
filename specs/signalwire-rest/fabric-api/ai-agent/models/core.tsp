@@ -18,8 +18,8 @@ model AIAgentPathID {
   See the [SWML `ai` method reference](/docs/swml/reference/calling/ai) for the complete configuration contract.
   """)
 model AIAgent {
-  // TODO(https://github.com/signalwire/cloud-product/issues/20538): Re-enable
-  // when the Fabric AI Agent API persists this SWML property.
+  // TODO(#1074): Re-enable. Left out because the Fabric AI Agent API used to drop
+  // this SWML property; the API now stores it.
   /*
   @doc("""
     ${SWML.Calling.aiGlobalDataDescription}
@@ -36,8 +36,8 @@ model AIAgent {
     See [`ai.hints` in the SWML reference](/docs/swml/reference/calling/ai#aihints).
     """)
   @example(#["pizza", "pepperoni"])
-  // TODO(https://github.com/signalwire/cloud-product/issues/20539): Restore
-  // `(string | TypeSpec.Record<unknown>)[]` when structured hints are accepted.
+  // TODO(#1074): Restore `(string | TypeSpec.Record<unknown>)[]`. Narrowed because the
+  // Fabric AI Agent API used to reject structured hints; the API now accepts them.
   hints?: string[];
 
   @doc("""
@@ -48,8 +48,8 @@ model AIAgent {
   @example(#[#{ name: "English", code: "en-US", voice: "rime.spore" }])
   languages?: TypeSpec.Record<unknown>[];
 
-  // TODO(https://github.com/signalwire/cloud-product/issues/20538): Re-enable
-  // when the Fabric AI Agent API persists this SWML property.
+  // TODO(#1074): Re-enable. Left out because the Fabric AI Agent API used to drop
+  // this SWML property; the API now stores it.
   /*
   @doc("""
     ${SWML.Calling.aiMultilingualDescription}
@@ -84,8 +84,8 @@ model AIAgent {
   })
   post_prompt?: TypeSpec.Record<unknown>;
 
-  // TODO(https://github.com/signalwire/cloud-product/issues/20538): Re-enable
-  // when the Fabric AI Agent API persists this SWML property.
+  // TODO(#1074): Re-enable. Left out because the Fabric AI Agent API used to drop
+  // this SWML property; the API now stores it.
   /*
   @doc("""
     ${SWML.Calling.aiPostPromptUrlDescription}
