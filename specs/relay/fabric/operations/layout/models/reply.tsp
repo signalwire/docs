@@ -5,7 +5,7 @@ using SignalWire.AsyncAPI;
 
 namespace Relay.Fabric;
 
-@doc("The result of `call.layout.list`: the standard `FabricResult` fields plus the available layout names.")
+@doc("The result of `call.layout.list`: the standard result fields (`code`, `message`) plus the available layout names.")
 @summary("Layout list result")
 model FabricLayoutListResult {
   ...FabricResult;

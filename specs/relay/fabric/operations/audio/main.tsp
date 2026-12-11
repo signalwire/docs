@@ -18,7 +18,7 @@ model MuteResult { ...FabricResult; }
 model MuteReply is JsonRpcResponse<MuteResult>;
 
 @doc("""
-  Mutes a member's audio and/or video in a Call Fabric conference. Set `target` equal to
+  Mutes a member's audio and/or video in a conference. Set `target` equal to
   `self` to mute yourself, or to another member to mute them. Choose the streams with
   `channels`. A `member.updated` event follows for the affected member.
 
