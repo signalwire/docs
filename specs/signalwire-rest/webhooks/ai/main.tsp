@@ -64,7 +64,7 @@ op aiSwaigToolWebhook(@body payload: AiSwaigToolWebhookPayload): WebhookAck;
   This is not the payload a function call sends. It goes to the `includes` entry's `url`, using
   `auth_user` and `auth_password` when set. Your endpoint can also receive it outside of a call, as a
   check that it answers, so answer it the same way. When your project has a signing key, the request
-  carries an `X-SignalWire-Signature` header you can verify.
+  carries `X-SignalWire-SHA256-Signature` and `X-SignalWire-Signature` headers you can verify.
   """)
 @webhook
 @operationId("swaig_signature_request")
