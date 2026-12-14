@@ -78,8 +78,7 @@ model AIParams {
   @doc("""
     The model for the conversation, used when `prompt.model` isn't set. Name a model on the supported list:
     `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`,
-    `gpt-6-luna`, `gpt-oss-120b`, or `gpt-oss-20b`, optionally as `model@provider` with the provider `openai`,
-    `azure-openai`, or `anthropic`. Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error`
+    or `gpt-6-luna`. Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error`
     whose `error` is `model_substituted`. **Default:** `gpt-4o-mini`.
     """)
   @example("gpt-4o-mini")
@@ -402,7 +401,7 @@ model AIParams {
   redact_prompt?: string;
 
   @doc("""
-    The model that answers a turn the agent's model couldn't: a model name, or `model@provider`. When
+    The model that answers a turn the agent's model couldn't: a model name. When
     the agent's model gives unusable replies (degenerate output twice in one request, a tool call written
     as text twice in one request, or provider refusals), the turn goes once to the rescue model, with the
     same conversation, tools, and step. The next turn goes back to the agent's model. There is no rescue
@@ -473,29 +472,30 @@ model AIParams {
   @example(true)
   hold_on_process?: boolean = false;
 
-  @doc("""
-    HeyGen API key used by HeyGen Voice (`heygen.<voice>` voices). Without it, the platform's key is
-    used. The key can contain only letters, digits, `-`, `_`, and `.`; a key with other characters
-    doesn't open. It needs HeyGen's `voices:write` scope.
-    """)
-  @example("YOUR_HEYGEN_KEY")
-  heygen_key?: string;
-
-  @doc("""
-    The HeyGen Voice model, used when the voice string doesn't name one (`heygen.<voice>:<model>`).
-    `heygen-voice-1-turbo` has lower latency; `heygen-voice-1` has higher latency, especially on short
-    phrases. Any other value uses the default. **Default:** `heygen-voice-1-turbo`.
-    """)
-  @example("heygen-voice-1")
-  heygen_model?: "heygen-voice-1-turbo" | "heygen-voice-1" | string = "heygen-voice-1-turbo";
-
-  @doc("""
-    Whether a HeyGen voice streams each reply's first sentence, so playback starts at its first audio
-    while the rest is generated in the background. Set it to `false` to turn that streaming off.
-    **Default:** `true`.
-    """)
-  @example(false)
-  heygen_stream_first?: boolean = true;
+  // hidden 2026-12-03: HeyGen is an unreleased engine.
+  // @doc("""
+  //   HeyGen API key used by HeyGen Voice (`heygen.<voice>` voices). Without it, the platform's key is
+  //   used. The key can contain only letters, digits, `-`, `_`, and `.`; a key with other characters
+  //   doesn't open. It needs HeyGen's `voices:write` scope.
+  //   """)
+  // @example("YOUR_HEYGEN_KEY")
+  // heygen_key?: string;
+  //
+  // @doc("""
+  //   The HeyGen Voice model, used when the voice string doesn't name one (`heygen.<voice>:<model>`).
+  //   `heygen-voice-1-turbo` has lower latency; `heygen-voice-1` has higher latency, especially on short
+  //   phrases. Any other value uses the default. **Default:** `heygen-voice-1-turbo`.
+  //   """)
+  // @example("heygen-voice-1")
+  // heygen_model?: "heygen-voice-1-turbo" | "heygen-voice-1" | string = "heygen-voice-1-turbo";
+  //
+  // @doc("""
+  //   Whether a HeyGen voice streams each reply's first sentence, so playback starts at its first audio
+  //   while the rest is generated in the background. Set it to `false` to turn that streaming off.
+  //   **Default:** `true`.
+  //   """)
+  // @example(false)
+  // heygen_stream_first?: boolean = true;
 
   @doc("""
     Ignores a bare acknowledgement that the caller says over the agent's speech, such as "mm-hmm",
