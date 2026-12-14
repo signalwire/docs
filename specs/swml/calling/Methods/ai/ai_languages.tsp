@@ -51,11 +51,13 @@ model LanguagesBase {
   //   """)
   // Optional since the `default_voice` SWML variable can fill it. A `languages[]` entry with
   // neither is skipped; a `multilingual.languages[]` entry with neither uses the catch-all voice.
+  // hidden 2026-12-03: `mistral`, `smallest`, `fish`, and `heygen` are unreleased engines. The
+  // previous list read: `inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.
   @doc("""
     Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional
     `:<model id>` suffix for engines that offer a choice of model.
     Select engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,
-    `inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.
+    `inworld`, `groq-tts`, or `grok`.
     For example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.
     Always name the engine: a bare voice id resolves against a default engine that can change.
     Supply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,
@@ -99,13 +101,13 @@ model LanguagesBase {
   //   [`Rime`](/docs/platform/voice/tts/rime), [`Inworld`](/docs/platform/voice/tts/inworld),
   //   [`Smallest`](/docs/platform/voice/tts/smallest), and [`Fish`](/docs/platform/voice/tts/fish) TTS engines.
   //   """)
+  // hidden 2026-12-03: Smallest and Fish are unreleased engines; restore them to this list at launch.
   @doc("""
     Lets the AI vary its speaking speed during the conversation. The speed behavior can be defined
     in the prompt of the AI.
     IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia),
     [`ElevenLabs`](/docs/platform/voice/tts/elevenlabs),
-    [`Rime`](/docs/platform/voice/tts/rime), [`Inworld`](/docs/platform/voice/tts/inworld),
-    [`Smallest`](/docs/platform/voice/tts/smallest), and [`Fish`](/docs/platform/voice/tts/fish) TTS engines.
+    [`Rime`](/docs/platform/voice/tts/rime), and [`Inworld`](/docs/platform/voice/tts/inworld) TTS engines.
     """)
   @example(true)
   auto_speed?: boolean = false;
@@ -145,16 +147,17 @@ model LanguageParams {
   @maxValue(2.0)
   temperature?: float | SWMLVar = 1.0;
 
-  // HeyGen's own default (1) applies when this is unset or invalid, so no default here.
-  @doc("""
-    How expressive the voice is, from `0` to `1`. HeyGen suggests `0.5` to keep a voice's character.
-    A string that holds only a number is also accepted. A value out of range or not a number isn't sent,
-    and HeyGen's default applies. IMPORTANT: Only works with the HeyGen TTS engine.
-    """)
-  @minValue(0.0)
-  @maxValue(1.0)
-  @example(0.5)
-  expressiveness_boost?: float | string;
+  // hidden 2026-12-03: HeyGen is an unreleased engine.
+  // // HeyGen's own default (1) applies when this is unset or invalid, so no default here.
+  // @doc("""
+  //   How expressive the voice is, from `0` to `1`. HeyGen suggests `0.5` to keep a voice's character.
+  //   A string that holds only a number is also accepted. A value out of range or not a number isn't sent,
+  //   and HeyGen's default applies. IMPORTANT: Only works with the HeyGen TTS engine.
+  //   """)
+  // @minValue(0.0)
+  // @maxValue(1.0)
+  // @example(0.5)
+  // expressiveness_boost?: float | string;
 
   // hidden 2026-10-05
   // @doc("How quickly the voice speaks. Values below `1.0` slow the voice down; values above `1.0` speed it up. IMPORTANT: Only works with the MiniMax TTS engine.")

@@ -18,7 +18,7 @@ model RaisehandResult { ...FabricResult; }
 model RaisehandReply is JsonRpcResponse<RaisehandResult>;
 
 @doc("""
-  Raises your hand in a Call Fabric conference. Set `target` equal to `self`. A
+  Raises your hand in a conference. Set `target` equal to `self`. A
   `member.updated` event follows.
 
   Returns code `"403"` when `target` is another member, unless your token grants that
