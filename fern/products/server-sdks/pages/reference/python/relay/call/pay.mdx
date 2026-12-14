@@ -13,7 +13,8 @@ max-toc-depth: 3
 Start a payment collection session on the call. Collects credit card or other
 payment information from the caller via DTMF. Returns a
 [`PayAction`][payaction] that you can use to stop
-the payment flow or wait for it to complete.
+the payment flow. The payment's outcome arrives as `result` on the final
+[`calling.call.pay`][calling-call-pay] event.
 
 For a walkthrough that takes a payment end to end, see the [take payments on a call guide][take-payments].
 
@@ -119,7 +120,13 @@ This method emits [`calling.call.pay`][calling-call-pay] events. See [Call Event
 
 ## **Example**
 
-```python {14}
+`call.pay()` returns as soon as SignalWire starts collecting. The final
+[`calling.call.pay`][calling-call-pay] event carries `result`, so the example waits
+for the event that has one, and starts that wait before it sends `pay` so the event
+can't arrive first.
+
+```python {15-17,25}
+import asyncio
 from signalwire.relay import RelayClient
 
 client = RelayClient(
@@ -131,24 +138,29 @@ client = RelayClient(
 @client.on_call
 async def handle_call(call):
     await call.answer()
-    await call.play([{"type": "tts", "params": {"text": "We will now collect your payment."}}])
 
-    action = await call.pay(
+    # The payment's last calling.call.pay event is the one that carries a result.
+    finished = asyncio.create_task(
+        call.wait_for("calling.call.pay", predicate=lambda event: "result" in event.params)
+    )
+    await call.pay(
         payment_connector_url="https://example.com/payment-connector",
         charge_amount="29.99",
         currency="USD",
         security_code="true",
         postal_code="true",
     )
-    event = await action.wait()
+    event = await finished
 
-    state = event.params.get("state", "")
-    if state == "finished":
-        await call.play([{"type": "tts", "params": {"text": "Payment processed successfully."}}])
+    if event.params["result"] == "success":
+        message = "Payment processed successfully."
     else:
-        await call.play([{"type": "tts", "params": {"text": "Payment failed. Please try again later."}}])
+        message = "Payment failed. Please try again later."
 
-    await call.hangup()
+    playback = await call.play([{"type": "tts", "params": {"text": message}}])
+    await playback.wait()
+    if call.state != "ended":
+        await call.hangup()
 
 client.run()
 ```
