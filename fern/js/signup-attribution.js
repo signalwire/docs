@@ -1,9 +1,13 @@
 /*
  * Signup attribution for signalwire.com/docs, loaded through `js` in fern/docs.yml.
  * The first statement is this site's configuration. Everything after it is the
- * unmodified attribution build, the same one the marketing site, /landing and
- * /developers/demos run. To update, replace the build below with a new copy; do not
- * edit it here. To turn the script off, set rollout to "off".
+ * attribution build, the same one the marketing site, /landing and /developers/demos
+ * run. To update, replace the build below with a new copy; do not edit it here. To turn
+ * the script off, set rollout to "off".
+ *
+ * One local change: the comment on maxClickIdLength is reworded so that it cites no
+ * internal issue tracker. Until the upstream build carries the same wording, reapply
+ * that change whenever you replace the build. The code is unchanged.
  *
  * consent "termly": ad click ids (gclid and the like) are kept only for visitors whose
  * Termly advertising consent is granted. The docs do not run Termly, so the script reads
@@ -59,7 +63,7 @@ window.SW_ATTR_CONFIG = {"consent":"termly","rollout":"on"};
     maxSignupUrlLength: 4000,
     maxFieldLength: 300,
     maxCampaignValueLength: 150,   // utm_* values
-    maxClickIdLength: 512,         // gclid, fbclid, ...; a truncated click id is useless (cloud-product #21839 cap)
+    maxClickIdLength: 512,         // gclid, fbclid, ...; the platform keeps at most 512 chars, and a truncated click id is useless
     redactPathPatterns: [],
     rollout: 'canary',          // 'off' | 'canary' | 'on'
     canaryFlag: 'sw_attr_canary',
