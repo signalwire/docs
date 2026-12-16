@@ -720,16 +720,16 @@ model AIParams {
   @doc("""
     Lets the AI direct how its replies are spoken. With speech markup on, the model can write a
     direction in square brackets, such as `[cheerful]`, before the words it shapes, and sounds such as
-    `[laughs]`, `[sigh]`, or `[whispers]`. A direction holds until the next one. Each voice performs,
-    translates, or removes the markup, and the transcripts SignalWire sends you, such as the call log
-    and post-prompt data, show each reply without it.
+    `[laughs]`, `[sigh]`, or `[whispers]`. A direction holds until the next one or the end of the
+    reply. Each voice performs, translates, or removes the markup, and the transcripts SignalWire
+    sends you, such as the call log and post-prompt data, show each reply without it.
 
-    The platform doesn't teach the model the markup: your prompt must say which directions and
-    sounds to use, and when.
+    The platform tells the model only that bracketed directions and sounds are performed, not read
+    aloud. Your prompt must say which ones to use, and when.
 
     - Performed as written: ElevenLabs voices on the `eleven_v3`, `eleven_v4`, or `eleven_v4_turbo` model.
-    - Translated: Cartesia voices turn a direction into the closest Cartesia emotion and a laugh into
-      Cartesia laughter, and drop other sounds.
+    - Translated: Cartesia voices turn a direction into the closest Cartesia emotion, or drop it when
+      none is close. They turn a laugh into Cartesia laughter and drop other sounds.
     - Removed before speaking: every other voice, including ElevenLabs voices on any other model.
 
     Text from a SWAIG `say` action and fillers is handled the same way. With speech markup off,
