@@ -15,19 +15,25 @@ model SIPReferOptions {
   password?: string;
 }
 
+// A SIP REFER target, as the platform accepts it: a value starting with `sip:` or `sips:` (any
+// case). The platform skips this check for a value containing a SWML variable, so any value with
+// a `${...}` or `%{...}` expression passes here, as in ConnectTo.
 @doc("""
-  The SIP URI to send the REFER to.
+  The SIP URI to send the REFER to. Must start with `sip:` or `sips:`.
   At least one of `to_uri` or `to` is required. When both are set, `to_uri` takes precedence
   unless it is empty after variable expansion.
   """)
 @example("sip:user@example.com")
+@pattern("^[sS][iI][pP][sS]?:|[$%]\\{.*\\}")
 scalar SIPReferToUri extends string;
 
+// Same check as SIPReferToUri: the platform validates `to` the same way.
 @doc("""
-  Alias for `to_uri`: the SIP URI to send the REFER to.
+  Alias for `to_uri`: the SIP URI to send the REFER to. Must start with `sip:` or `sips:`.
   Used when `to_uri` is not set or is empty after variable expansion.
   """)
 @example("sip:user@example.com")
+@pattern("^[sS][iI][pP][sS]?:|[$%]\\{.*\\}")
 scalar SIPReferTo extends string;
 
 @summary("sip_refer with to_uri")
