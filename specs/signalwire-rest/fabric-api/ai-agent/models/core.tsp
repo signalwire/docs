@@ -27,6 +27,7 @@ model AIAgentPostPromptAuth {
   @doc("""
     ${SWML.Calling.aiPostPromptAuthUserDescription}
     Write-only: never included in responses.
+    Not sent with the post-prompt request when **Enable Conversation Transcriptions** is on for the agent in the Dashboard.
     """)
   @example("username")
   post_prompt_auth_user?: string;
@@ -34,6 +35,7 @@ model AIAgentPostPromptAuth {
   @doc("""
     ${SWML.Calling.aiPostPromptAuthPasswordDescription}
     Write-only: never included in responses.
+    Not sent with the post-prompt request when **Enable Conversation Transcriptions** is on for the agent in the Dashboard.
     """)
   @example("password")
   post_prompt_auth_password?: string;
@@ -110,7 +112,8 @@ model AIAgent {
   // `http://` or `https://`, so the SWML `username:password@url` form is rejected here.
   @doc("""
     The URL to which to send status callbacks and reports. Must start with `http://` or `https://`.
-    To authenticate the request, set `post_prompt_auth_user` and `post_prompt_auth_password`.
+    To authenticate the request, set `post_prompt_auth_user` and `post_prompt_auth_password`. They aren't sent
+    when **Enable Conversation Transcriptions** is on for the agent in the Dashboard.
     Included in responses only when set.
 
     See [`ai.post_prompt_url` in the SWML reference](/docs/swml/reference/calling/ai#aipost_prompt_url).
