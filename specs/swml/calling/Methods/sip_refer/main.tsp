@@ -16,8 +16,9 @@ model SIPReferOptions {
 }
 
 // A SIP REFER target, as the platform accepts it: a value starting with `sip:` or `sips:` (any
-// case). The platform checks the value after variable expansion, when the REFER runs, so a value
-// with a `${...}` or `%{...}` expression can't be checked here and passes.
+// case). The platform skips this check for a value containing a SWML variable and checks the
+// expanded value when the REFER runs, so any value with a `${...}` or `%{...}` expression passes
+// here.
 @doc("""
   The SIP URI to send the REFER to. Must start with `sip:` or `sips:`.
   At least one of `to_uri` or `to` is required. When both are set, `to_uri` takes precedence
