@@ -19,7 +19,22 @@ max-toc-depth: 3           # always exactly 3
 ---
 ```
 
-Optional when needed: `subtitle`, `sidebar-title`, `position` (only to force order, e.g. a getting-started sequence; default is alphabetical), `hidden`. Never fabricate `id:` (legacy import marker); don't add `headline`, `keywords`, or `x-custom`.
+Optional when needed: `subtitle`, `sidebar-title`, `position` (only to force order, e.g. a getting-started sequence; default is alphabetical), `hidden`. Never fabricate `id:` (legacy import marker); don't add `headline` or `x-custom`.
+
+### Search discoverability and SEO
+
+When you create or update a major guide or section overview, add or review its `keywords` frontmatter. Include 3–8 phrases of at least two words each, one per YAML list entry. Use customer questions, symptoms, and alternate names for tasks the page answers directly. Reference pages can use the same pattern when readers search by use case.
+
+```yaml
+keywords:
+  - build a phone menu where callers press 1 for sales
+  - collect DTMF digits from a caller
+  - handle silence in an IVR
+```
+
+For docs search, put each phrase on the page that best answers it. Avoid generic labels like “AI agent” and repeated phrases across related pages. On an overview, focus on the choices it explains. Save specific how-to queries for the guide that walks through the task.
+
+For SEO, describe the main use case in the page's `description` and use the reader's terminology naturally in the title, headings, and prose. Explain the use case in the body so readers who find the page get an answer.
 
 ## Structure
 

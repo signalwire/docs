@@ -19,6 +19,10 @@ paths:
 
 Generated artifacts — `specs/**/tsp-output/**` and the OpenAPI files it emits (`fern/apis/signalwire-rest/openapi.yaml`, `fern/apis/compatibility/openapi.yaml`) — are never hand-edited; the next build overwrites them. Not all of `fern/apis/` is generated: `calling-rpc/openrpc.yaml` has no generator and is hand-maintained (currently commented out of `fern/products/apis/apis.yml`). TypeSpec conventions live in `spec-conventions`.
 
+## Search discoverability and SEO
+
+Add or review `keywords` when writing or revising major guides and section overviews. Follow the [search phrase and SEO guidance](mdx-mechanics.md#search-discoverability-and-seo) for frontmatter and page copy.
+
 ## Applying audit findings
 
 Apply only what the source supports:

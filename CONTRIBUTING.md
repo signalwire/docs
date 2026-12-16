@@ -65,7 +65,7 @@ Page structure, required frontmatter, navigation, components,
 and the strict MDX v3 syntax rules are all documented in the repo's authoring guides:
 
 - [`.claude/rules/mdx-style.md`](.claude/rules/mdx-style.md) — page types (Diátaxis) and writing voice.
-- [`.claude/rules/mdx-mechanics.md`](.claude/rules/mdx-mechanics.md) — frontmatter, structure, links, the LLM view, and MDX rules that break the build.
+- [`.claude/rules/mdx-mechanics.md`](.claude/rules/mdx-mechanics.md) — frontmatter, [keywords for search discoverability and SEO](.claude/rules/mdx-mechanics.md#search-discoverability-and-seo), structure, links, the LLM view, and MDX rules that break the build.
 - [`.claude/rules/mdx-components.md`](.claude/rules/mdx-components.md) — the component catalog (house set, custom components, what not to use).
 - [`.claude/rules/mdx-reference-pages.md`](.claude/rules/mdx-reference-pages.md) — reference-page patterns (`ParamField`, section names, examples).
 - [`.claude/rules/mdx-capability-guides.md`](.claude/rules/mdx-capability-guides.md) — guide template and SDK-first examples, with cURL after the SDKs.
