@@ -22,8 +22,8 @@ model CxmlApplicationCreateStatusCode422 is StatusCode422;
     #{
       type: "validation_error",
       code: "invalid_parameter_value",
-      message: "voice_url must be a valid URL",
-      attribute: "voice_url",
+      message: "call_request_url must be a valid URL",
+      attribute: "call_request_url",
       url: "https://signalwire.com/docs/apis/error-codes",
     }
   ],
