@@ -243,6 +243,7 @@ model LanguageFillerMap<Entry> {
 
 @doc("""
   A wait script: phrases spoken one after another, in order, for as long as the function runs.
+  On realtime models, only the first phrase is spoken.
   Every element has to be a non-empty string. A list with any other element is ignored.
   """)
 @minItems(1)
@@ -261,7 +262,8 @@ model FillerWaitScript is string[];
   once, when the function is called. A wait script covers a long-running function: its first
   phrase is said when the function is called, and each later one once the call has been quiet
   for `params.function_filler_sequence_gap_ms`. The script stops after its last phrase, or
-  sooner when the function returns.
+  sooner when the function returns. On realtime models, only the first phrase of a wait script
+  is spoken.
 
   The agent looks for an entry matching the language being spoken, then `auto`, then
   `default` (`auto` is skipped while the code is `multi`), and plays nothing when none of the three is set. Under `ai.multilingual` the
