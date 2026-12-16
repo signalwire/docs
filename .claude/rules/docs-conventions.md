@@ -21,7 +21,7 @@ Generated artifacts — `specs/**/tsp-output/**` and the OpenAPI files it emits 
 
 ## Search discoverability and SEO
 
-Add or review `keywords` when writing or revising major guides and section overviews. Follow the [search phrase and SEO guidance](mdx-mechanics.md#search-discoverability-and-seo) for frontmatter and page copy.
+Add or review `keywords` when writing or revising major guides and section overviews. Pair customer search phrases with [standalone terms](mdx-mechanics.md#search-discoverability-and-seo) when an acronym, synonym, or error code points directly to the page.
 
 ## Applying audit findings
 
