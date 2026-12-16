@@ -771,7 +771,7 @@ enum TtsGender {
   female,
 }
 
-@doc("Ringtone name. Two-letter country code selects a country-specific ringtone cadence.")
+@doc("Ringtone name. Most names are the country's two-letter code and select its ringtone cadence; Korea is `ko` and the United Kingdom is `uk`.")
 enum PlayRingtoneName {
   au,
   be,
