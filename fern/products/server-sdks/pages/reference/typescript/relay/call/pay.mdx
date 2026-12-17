@@ -9,11 +9,13 @@ max-toc-depth: 3
 [calling-call-pay]: /docs/server-sdks/reference/typescript/relay/call#events
 [call-events]: /docs/server-sdks/reference/typescript/relay/call#events
 [take-payments]: /docs/platform/voice/take-payments
+[wait-for]: /docs/server-sdks/reference/typescript/relay/call/wait-for
 
 Start a payment collection session on the call. Collects credit card or other
 payment information from the caller via DTMF. Returns a
 [`PayAction`][payaction] that you can use to stop
-the payment flow or wait for it to complete.
+the payment flow. The payment's outcome arrives as `result` on the final
+[`calling.call.pay`][calling-call-pay] event.
 
 For a walkthrough that takes a payment end to end, see the [take payments on a call guide][take-payments].
 
@@ -102,17 +104,28 @@ This method emits [`calling.call.pay`][calling-call-pay] events. See [Call Event
 </ParamField>
 
 <ParamField path="onCompleted" type="(event: RelayEvent) => void | Promise<void>" toc={true}>
-  Callback invoked when the payment operation completes.
+  Callback for when the pay action completes. The pay action waits for a `state` that
+  [`calling.call.pay`][calling-call-pay] events don't carry, so this callback doesn't
+  fire. To act on the outcome, wait for the final `calling.call.pay` event, the one
+  that carries `result`, as the example below does.
 </ParamField>
 
 ## **Returns**
 
 `Promise<`[`PayAction`][payaction]`>` -- An action handle with
-`stop()` and `wait()` methods.
+`stop()` and `wait()` methods. Use `stop()` to end the payment flow early.
+`wait()` doesn't return for `pay`, because the action waits for a `state` that
+`calling.call.pay` events don't carry. Use [`call.waitFor()`][wait-for] for the final
+event that carries `result` instead.
 
 ## **Example**
 
-```typescript {13}
+`call.pay()` resolves as soon as SignalWire starts collecting. The final
+[`calling.call.pay`][calling-call-pay] event carries `result`, so the example waits
+for the event that has one, and starts that wait before it sends `pay` so the event
+can't arrive first.
+
+```typescript {13,20}
 import { RelayClient } from '@signalwire/sdk';
 
 const client = new RelayClient({
@@ -123,24 +136,26 @@ const client = new RelayClient({
 
 client.onCall(async (call) => {
   await call.answer();
-  await call.play([{ type: 'tts', text: 'We will now collect your payment.' }]);
 
-  const action = await call.pay('https://example.com/payment-connector', {
+  // The payment's last calling.call.pay event is the one that carries a result.
+  const finished = call.waitFor('calling.call.pay', (event) => event.params.result !== undefined);
+  await call.pay('https://example.com/payment-connector', {
     chargeAmount: '29.99',
     currency: 'USD',
     securityCode: 'true',
     postalCode: 'true',
   });
-  const event = await action.wait();
+  const event = await finished;
 
-  const state = (event.params.state ?? '') as string;
-  if (state === 'finished') {
-    await call.play([{ type: 'tts', text: 'Payment processed successfully.' }]);
-  } else {
-    await call.play([{ type: 'tts', text: 'Payment failed. Please try again later.' }]);
+  const message = event.params.result === 'success'
+    ? 'Payment processed successfully.'
+    : 'Payment failed. Please try again later.';
+
+  const playback = await call.play([{ type: 'tts', text: message }]);
+  await playback.wait();
+  if (call.state !== 'ended') {
+    await call.hangup();
   }
-
-  await call.hangup();
 });
 
 await client.run();
