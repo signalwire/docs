@@ -578,7 +578,7 @@
                             ],
                             "minimum": 1,
                             "maximum": 100,
-                            "description": "The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.\nThe jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,\nand each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method."
+                            "description": "The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.\nThe jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,\nand each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method.\n\nA call also has a jump budget that every goto and transfer draws on: 32 jumps in total, and 8 in a row with no caller\ninteraction between them, such as a prompt that collects digits or speech, a record that saves a recording, or a connect\nthat connects. A jump that would exceed either limit hangs up the call instead of continuing, with the error\n`relay_script_too_many_transfers`. A jump skipped because of `max` doesn't count."
                         }
                     },
                     "required": [
@@ -2349,7 +2349,7 @@
                     "unevaluatedProperties": {
                         "not": {}
                     },
-                    "description": "Transfer the execution of the script to a different SWML section or URL.\nOnce the transfer is complete, the script will continue executing SWML from the new location.",
+                    "description": "Transfer the execution of the script to a different SWML section or URL.\nOnce the transfer is complete, the script will continue executing SWML from the new location.\nEvery transfer draws on a per-call jump budget that it shares with goto: 32 jumps in total,\nand 8 in a row with no caller interaction between them, such as a prompt that collects digits\nor speech, a record that saves a recording, or a connect that connects. A transfer that would\nexceed either limit hangs up the call instead of continuing, with the error\n`relay_script_too_many_transfers`.",
                     "title": "transfer"
                 }
             },
@@ -3415,7 +3415,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -3790,7 +3790,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4095,7 +4095,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4400,7 +4400,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4871,13 +4871,13 @@
                             "$ref": "#/$defs/SWMLVar"
                         }
                     ],
-                    "default": 250,
+                    "default": 100000,
                     "examples": [
                         50
                     ],
                     "minimum": 2,
-                    "maximum": 250,
-                    "description": "The maximum number of participants allowed in the conference. If the limit is reached, new participants will not be able to join. Maximum `250`. Default `250`."
+                    "maximum": 100000,
+                    "description": "The maximum number of participants allowed in the conference, from `2` to `100000`. If the limit is reached,\nnew participants will not be able to join. A value of `1`, or a number above `100000`, is replaced by `100000`.\nDefault `100000`."
                 },
                 "min_participants": {
                     "anyOf": [
@@ -4893,7 +4893,7 @@
                         1
                     ],
                     "minimum": 1,
-                    "maximum": 250,
+                    "maximum": 100000,
                     "description": "The number of participants that must join before the conference starts. Set it to `1` to let a single\nparticipant with `start_on_enter` start the conference. Use a value from 1 up to `max_participants`.\nWhen both are set, a `min_participants` larger than `max_participants` is rejected. An invalid number written\ndirectly in the document makes the document invalid, so it doesn't run. An invalid value that comes from a\nvariable, such as `0` or a number larger than `max_participants`, makes the join fail and sets\n`join_conference_result` to `failed`.\nLike `max_participants`, it is set when the conference is created; joining an existing conference doesn't change it.\nDefault `2`."
                 },
                 "record": {
