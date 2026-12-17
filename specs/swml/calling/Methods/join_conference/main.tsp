@@ -79,11 +79,15 @@ model JoinConferenceObject {
   @example("https://example.com/hold-music.mp3")
   wait_url?: url | "" | SWMLVar;
 
-  @doc("The maximum number of participants allowed in the conference. If the limit is reached, new participants will not be able to join. Maximum `250`. Default `250`.")
+  @doc("""
+    The maximum number of participants allowed in the conference, from `2` to `100000`. If the limit is reached,
+    new participants will not be able to join. A value of `1`, or a number above `100000`, is replaced by `100000`.
+    Default `100000`.
+    """)
   @minValue(2)
-  @maxValue(250)
+  @maxValue(100000)
   @example(50)
-  max_participants?: integer | SWMLVar = 250;
+  max_participants?: integer | SWMLVar = 100000;
 
   @doc("""
     The number of participants that must join before the conference starts. Set it to `1` to let a single
@@ -96,7 +100,7 @@ model JoinConferenceObject {
     Default `2`.
     """)
   @minValue(1)
-  @maxValue(250)
+  @maxValue(100000)
   @example(1)
   min_participants?: integer | SWMLVar = 2;
 
