@@ -26,7 +26,7 @@ model UpdateTokenRequest {
   @doc("The name representing the project API token.")
   @example("John Doe's Token")
   @minLength(1)
-  name: string;
+  name?: string;
 
   @doc("""
     The permissions you would like to enable for this project API token. If not provided, existing permissions are kept. Valid permissions are: calling, chat, datasphere, fax, management, messaging, numbers, pubsub, storage, tasking, and video.

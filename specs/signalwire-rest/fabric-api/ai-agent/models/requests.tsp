@@ -5,5 +5,6 @@ model AIAgentCreateRequest {
 
 model AIAgentUpdateRequest {
   // agent_id is server-generated and ignored when supplied by clients.
-  ...OmitProperties<AIAgent, "agent_id">;
+  // Partial update: every property is optional.
+  ...OptionalProperties<OmitProperties<AIAgent, "agent_id">>;
 }
