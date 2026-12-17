@@ -46,7 +46,7 @@ model CXMLWebhookUpdateRequest {
 
   @doc("Whether this CXML Webhook handles calls, messages, or faxes.")
   @example(CXMLWebhookScriptType.calling)
-  script_type?: CXMLWebhookScriptType = CXMLWebhookScriptType.calling;
+  script_type?: CXMLWebhookScriptType;
 
   #deprecated "Use script_type instead."
   @doc("Deprecated. Use `script_type`. Read only when `script_type` is not sent.")
@@ -59,7 +59,7 @@ model CXMLWebhookUpdateRequest {
 
   @doc("Primary request method of the CXML Webhook.")
   @example(RequestUrlMethodType.Get)
-  primary_request_method?: RequestUrlMethodType = RequestUrlMethodType.Post;
+  primary_request_method?: RequestUrlMethodType;
 
   @doc("Fallback request url of the CXML Webhook.")
   @example("https://fallback.com")
@@ -67,7 +67,7 @@ model CXMLWebhookUpdateRequest {
 
   @doc("Fallback request method of the CXML Webhook.")
   @example(RequestUrlMethodType.Get)
-  fallback_request_method?: RequestUrlMethodType = RequestUrlMethodType.Post;
+  fallback_request_method?: RequestUrlMethodType;
 
   @doc("Status callback url of the CXML Webhook.")
   @example("https://callback.com")
@@ -75,5 +75,5 @@ model CXMLWebhookUpdateRequest {
 
   @doc("Status callback method of the CXML Webhook.")
   @example(RequestUrlMethodType.Post)
-  status_callback_method?: RequestUrlMethodType = RequestUrlMethodType.Post;
+  status_callback_method?: RequestUrlMethodType;
 }

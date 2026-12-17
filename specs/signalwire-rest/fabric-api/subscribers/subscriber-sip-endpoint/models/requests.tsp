@@ -30,3 +30,13 @@ model SubscriberSipEndpointRequest {
   @example(Encryption.Optional)
   encryption?: Encryption = Encryption.Default;
 }
+
+// Partial update. `encryption` is redeclared without the create default:
+// an omitted field keeps its stored value on update.
+model SubscriberSipEndpointRequestUpdate {
+  ...OptionalProperties<OmitProperties<SubscriberSipEndpointRequest, "encryption">>;
+
+  @doc("Encryption requirement of the Sip Endpoint.")
+  @example(Encryption.Optional)
+  encryption?: Encryption;
+}

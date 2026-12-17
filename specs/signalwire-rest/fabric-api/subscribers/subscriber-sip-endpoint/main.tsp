@@ -75,7 +75,7 @@ namespace SignalWireAPI.Fabric.Subscribers.SipEndpoints {
     update(
       ...SIPEndpointID,
       ...FabricSubscriberID,
-      @body body: SubscriberSipEndpointRequest,
+      @body body: SubscriberSipEndpointRequestUpdate,
     ):
       | {
           @statusCode statusCode: 200;
