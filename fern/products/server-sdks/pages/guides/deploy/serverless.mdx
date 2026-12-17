@@ -130,30 +130,47 @@ export const handler = async (event: ServerlessEvent, context: unknown) => {
 package main
 
 import (
-    "github.com/aws/aws-lambda-go/lambda"
-    "github.com/signalwire/signalwire-agents-go/pkg/agent"
+    "fmt"
+
+    awslambda "github.com/aws/aws-lambda-go/lambda"
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/lambda"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
-var a *agent.AgentBase
+// Create agent instance outside handler for warm starts
+var a = newAgent()
 
-func init() {
-    a = agent.NewAgentBase(agent.WithName("my-agent"))
-    a.AddLanguage("English", "en-US", "rime.spore")
-    a.PromptAddSection("Role", "You are a helpful assistant.")
+func newAgent() *agent.AgentBase {
+    a := agent.NewAgentBase(agent.WithName("my-agent"))
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
+    a.PromptAddSection("Role", "You are a helpful assistant.", nil)
 
-    a.DefineTool("say_hello", "Say hello to a user", agent.ToolHandler(
-        func(args map[string]interface{}) *agent.FunctionResult {
+    a.DefineTool(agent.ToolDefinition{
+        Name:        "say_hello",
+        Description: "Say hello to a user",
+        Parameters: map[string]any{
+            "name": map[string]any{
+                "type":        "string",
+                "description": "Name of the person to greet",
+            },
+        },
+        Required: []string{"name"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
             name, _ := args["name"].(string)
             if name == "" {
                 name = "World"
             }
-            return agent.NewFunctionResult("Hello " + name + "!")
+            return swaig.NewFunctionResult(fmt.Sprintf("Hello %s!", name))
         },
-    ))
+    })
+
+    return a
 }
 
+// AWS Lambda entry point.
 func main() {
-    lambda.Start(a.LambdaHandler)
+    awslambda.Start(lambda.NewHandler(a.AsRouter()).HandleFunctionURL)
 }
 ```
 </Tab>
@@ -161,28 +178,45 @@ func main() {
 `Handler.java`:
 
 ```java
-import com.signalwire.agents.agent.AgentBase;
-import com.signalwire.agents.agent.FunctionResult;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.runtime.lambda.LambdaAgentHandler;
+import com.signalwire.sdk.swaig.FunctionResult;
 
-public class Handler implements RequestHandler<Object, Object> {
-    private static final AgentBase agent = AgentBase.builder()
-        .name("my-agent")
-        .build();
+import java.util.List;
+import java.util.Map;
 
-    static {
+public class Handler implements RequestHandler<Map<String, Object>, Map<String, Object>> {
+    // Create agent instance outside handler for warm starts
+    private static final LambdaAgentHandler HANDLER = new LambdaAgentHandler(buildAgent());
+
+    private static AgentBase buildAgent() {
+        var agent = AgentBase.builder()
+            .name("my-agent")
+            .build();
         agent.addLanguage("English", "en-US", "rime.spore");
         agent.promptAddSection("Role", "You are a helpful assistant.");
-        agent.defineTool("say_hello", "Say hello to a user", (args, rawData) -> {
-            String name = args.getOrDefault("name", "World").toString();
-            return new FunctionResult("Hello " + name + "!");
-        });
+
+        agent.defineTool("say_hello", "Say hello to a user",
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "name", Map.of(
+                        "type", "string",
+                        "description", "Name of the person to greet")),
+                "required", List.of("name")),
+            (toolArgs, rawData) -> {
+                String name = (String) toolArgs.getOrDefault("name", "World");
+                return new FunctionResult("Hello " + name + "!");
+            });
+        return agent;
     }
 
+    // AWS Lambda entry point
     @Override
-    public Object handleRequest(Object event, Context context) {
-        return agent.handleRequest(event, context);
+    public Map<String, Object> handleRequest(Map<String, Object> event, Context context) {
+        return HANDLER.handle(event).toMap();
     }
 }
 ```
@@ -353,21 +387,61 @@ export const main: HttpFunction = ServerlessAdapter.createGcfHandler(agent.getAp
 import com.google.cloud.functions.HttpFunction;
 import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
-import com.signalwire.agents.agent.AgentBase;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.runtime.ServerlessAdapter;
+import com.signalwire.sdk.swaig.FunctionResult;
+
+import java.io.BufferedReader;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 public class AgentFunction implements HttpFunction {
-    private static final AgentBase agent = AgentBase.builder()
-        .name("my-agent")
-        .build();
+    // Create agent instance outside handler for warm starts
+    private static final AgentBase AGENT = buildAgent();
 
-    static {
+    private static AgentBase buildAgent() {
+        var agent = AgentBase.builder()
+            .name("my-agent")
+            .build();
         agent.addLanguage("English", "en-US", "rime.spore");
         agent.promptAddSection("Role", "You are a helpful assistant.");
+
+        agent.defineTool("say_hello", "Say hello to a user",
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "name", Map.of(
+                        "type", "string",
+                        "description", "Name of the person to greet")),
+                "required", List.of("name")),
+            (toolArgs, rawData) -> {
+                String name = (String) toolArgs.getOrDefault("name", "World");
+                return new FunctionResult("Hello " + name + "!");
+            });
+        return agent;
     }
 
+    // Google Cloud Functions entry point
     @Override
-    public void service(HttpRequest request, HttpResponse response) {
-        agent.handleRequest(request, response);
+    public void service(HttpRequest request, HttpResponse response) throws Exception {
+        Map<String, String> headers = new LinkedHashMap<>();
+        request.getHeaders().forEach((k, v) -> headers.put(k, String.join(",", v)));
+
+        String body;
+        try (BufferedReader reader = request.getReader()) {
+            body = reader.lines().collect(Collectors.joining("\n"));
+        }
+
+        ServerlessAdapter.Response result = ServerlessAdapter.handleGcf(
+            AGENT, request.getMethod(), request.getPath(), headers, body);
+
+        response.setStatusCode(result.status());
+        result.headers().forEach(response::appendHeader);
+        try (var writer = response.getWriter()) {
+            writer.write(result.body());
+        }
     }
 }
 ```
@@ -512,27 +586,65 @@ export default ServerlessAdapter.createAzureHandler(agent.getApp());
 
 <Tab title="Java">
 ```java
-import com.microsoft.azure.functions.*;
-import com.microsoft.azure.functions.annotation.*;
-import com.signalwire.agents.agent.AgentBase;
+import com.microsoft.azure.functions.ExecutionContext;
+import com.microsoft.azure.functions.HttpMethod;
+import com.microsoft.azure.functions.HttpRequestMessage;
+import com.microsoft.azure.functions.HttpResponseMessage;
+import com.microsoft.azure.functions.HttpStatus;
+import com.microsoft.azure.functions.annotation.AuthorizationLevel;
+import com.microsoft.azure.functions.annotation.FunctionName;
+import com.microsoft.azure.functions.annotation.HttpTrigger;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.runtime.ServerlessAdapter;
+import com.signalwire.sdk.swaig.FunctionResult;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 public class AgentFunction {
-    private static final AgentBase agent = AgentBase.builder()
-        .name("my-agent")
-        .build();
+    // Create agent instance outside handler for warm starts
+    private static final AgentBase AGENT = buildAgent();
 
-    static {
+    private static AgentBase buildAgent() {
+        var agent = AgentBase.builder()
+            .name("my-agent")
+            .build();
         agent.addLanguage("English", "en-US", "rime.spore");
         agent.promptAddSection("Role", "You are a helpful assistant.");
+
+        agent.defineTool("say_hello", "Say hello to a user",
+            Map.of(
+                "type", "object",
+                "properties", Map.of(
+                    "name", Map.of(
+                        "type", "string",
+                        "description", "Name of the person to greet")),
+                "required", List.of("name")),
+            (toolArgs, rawData) -> {
+                String name = (String) toolArgs.getOrDefault("name", "World");
+                return new FunctionResult("Hello " + name + "!");
+            });
+        return agent;
     }
 
+    // Azure Functions entry point
     @FunctionName("agent")
     public HttpResponseMessage run(
         @HttpTrigger(name = "req", methods = {HttpMethod.GET, HttpMethod.POST},
-                     authLevel = AuthorizationLevel.ANONYMOUS, route = "{*path}")
-        HttpRequestMessage<String> request,
+                     authLevel = AuthorizationLevel.ANONYMOUS)
+        HttpRequestMessage<Optional<String>> request,
         ExecutionContext context) {
-        return agent.handleRequest(request, context);
+        Map<String, String> headers = new LinkedHashMap<>(request.getHeaders());
+        String body = request.getBody().orElse(null);
+
+        ServerlessAdapter.Response result = ServerlessAdapter.handleGcf(
+            AGENT, request.getHttpMethod().name(), request.getUri().getPath(), headers, body);
+
+        var builder = request.createResponseBuilder(HttpStatus.valueOf(result.status()));
+        result.headers().forEach(builder::header);
+        return builder.body(result.body()).build();
     }
 }
 ```
