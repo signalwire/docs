@@ -1,0 +1,128 @@
+---
+title: How the AI agent behaves by default
+slug: ai/default-behavior
+description: Learn what a SignalWire AI agent does by default on voice calls, what to put in prompts and tool responses, and what to enforce in code.
+max-toc-depth: 3
+---
+
+[number-format]: /docs/swml/reference/calling/ai/params#paramstts_number_format
+[languages]: /docs/swml/reference/calling/ai/languages
+[multilingual]: /docs/swml/reference/calling/ai/multilingual
+[timezone]: /docs/swml/reference/calling/ai/params#paramslocal_tz
+[hold-on-process]: /docs/swml/reference/calling/ai/params#paramshold_on_process
+[hold-music]: /docs/swml/reference/calling/ai/params#paramshold_music
+[end-call]: /docs/swml/reference/calling/ai/params#paramsenable_end_call
+[steps]: /docs/swml/reference/calling/ai/prompt#step-properties
+[gather]: /docs/swml/reference/calling/ai/prompt#stepsgather_info
+[gather-completion]: /docs/swml/reference/calling/ai/prompt#gather_infocompletion_action
+[global-data]: /docs/swml/reference/calling/ai#aiglobal_data
+[collect-input]: /docs/platform/voice/collect-input
+[detect-machine]: /docs/swml/reference/calling/detect-machine
+[play]: /docs/swml/reference/calling/play
+
+SignalWire AI agents bring these defaults to voice calls without any instructions from your
+application. Use the prompt for your agent's role and task, and use the call flow for rules
+that must run every time.
+
+## Phone numbers
+
+The agent writes phone numbers in E.164 by default. SignalWire reads them aloud digit by digit
+with natural grouping. A caller can give a number as digits, digit words such as "five five
+five," or a mix, with or without spaces or punctuation.
+
+Use E.164 in prompts and tool responses, for example `+12025550123`. Don't spell out the digits
+or add your own read-back format. If you need a different spoken format, set
+[`ai.params.tts_number_format`][number-format].
+
+Treat any phone number the agent can read as something it may say aloud. If a tool needs a
+number that the caller shouldn't hear, have the tool look it up in your backend. Pass a lookup
+key to the agent, not the number.
+
+## Spoken replies
+
+On a voice call, everything in the agent's reply is for the caller to hear. The agent answers
+in plain speech, without stage directions, sound effects, asterisks, or parenthetical asides.
+
+Write tool responses in words that work aloud. Don't ask for Markdown, formatted lists, or emoji
+in spoken replies, and don't use tool responses to pass text that the agent should show but
+not say.
+
+## One question at a time
+
+The agent asks one question per reply. It treats the caller's next reply as an answer to that
+question and follows up if the answer is incomplete. When a tool is available to submit an
+answer, the agent asks aloud, waits for a reply, and submits only what the caller provided.
+
+Ask for a pickup address first and a destination next, not both in the same turn. If you already
+have the destination, pass it through a lookup tool or [`global_data`][global-data] instead of
+expecting the agent to submit it as a new answer from the caller.
+
+## Waiting for the caller
+
+The agent waits by stopping its turn. Asking it to say "please hold" doesn't put the caller on
+hold or schedule another turn.
+
+Add hold audio or a timed check-in in the call flow, not in the prompt. To play music while a
+tool runs, configure [`ai.params.hold_on_process`][hold-on-process] and
+[`ai.params.hold_music`][hold-music].
+
+## Language
+
+The agent starts in its configured default language. With [`ai.languages`][languages], it
+speaks only the configured languages and switches only when the caller asks. Configure the
+languages in your agent settings instead of directing switches in the prompt.
+
+To have the agent follow the language the caller speaks without an explicit request, configure
+[`ai.multilingual`][multilingual] instead. Set its `start_language` and use `allowed` to restrict
+which languages the agent switches to.
+
+## Date, time, and caller
+
+At the start of the call, the agent knows the local date, time, and time zone. Set the time zone
+with [`ai.params.local_tz`][timezone] rather than putting the date or time in your prompt.
+
+The agent knows the caller's phone number. On inbound calls, it also has the caller's name,
+falls back to the number when no name is available, and ignores placeholder names such as
+"unknown." On outbound calls, it knows it placed the call. If the caller should never hear
+their number read back, say so explicitly in the prompt.
+
+## Spelling and counting letters
+
+When a caller asks how to spell a word or how many letters it contains, the agent works through
+the letters one at a time rather than guessing. Ask it to confirm an ambiguous name with the
+caller before using it in a lookup. If a letter count must be exact, have your code count it.
+
+## Ending the call
+
+The agent says a natural closing line and ends the call when the caller asks to end it, says
+goodbye, or when the agent finishes its task and expects no further reply.
+
+If the agent must ask "Is there anything else I can help you with?" before closing, put that
+question in a separate step and make the caller's answer part of the flow. A prompt rule
+alone can be skipped. If your application needs to control when the call ends, use
+[`ai.params.enable_end_call`][end-call] to turn off the agent's ability to end it on its own.
+
+## Steps, tools, and gathering answers
+
+When you use [contexts and steps][steps], the agent keeps its questions on the current step
+and doesn't announce steps or their names to the caller. Finishing a step doesn't by itself
+end the call. After a tool runs, the agent answers from the tool's response in the language
+it's speaking. Write tool responses in plain language that tells the agent what to say or do
+next, without referring to internal step names.
+
+With [`gather_info`][gather], the agent asks the questions in order, checks that each answer
+matches its type (for example, yes or no), asks again when the answer is unclear, and submits
+the answer through the gather submit function. Don't direct the agent to submit through a
+different function. To process the collected answers in your own code, use
+[`gather_info.completion_action`][gather-completion] to advance to a step that can call your tool.
+
+## What belongs in code, not the prompt
+
+Use the call flow or a tool when the result must be exact:
+
+| What to enforce | Example |
+| --- | --- |
+| Attempt limits and counters | Store an off-topic turn count in `global_data`. Increment it in code and use step logic to end the call after three off-topic turns. |
+| Keypress handling | [Collect keypad input][collect-input] in the call flow. Route digit 9 to the opt-out handler. |
+| Voicemail detection | Run [`detect_machine`][detect-machine] on an outbound call and branch on the result before starting the agent. |
+| Exact wording | Use [`play`][play] to speak a disclosure verbatim or play a recorded voicemail message. |
