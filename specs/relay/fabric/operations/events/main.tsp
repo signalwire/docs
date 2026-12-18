@@ -325,18 +325,6 @@ op roomEnded(): RoomEndedEvent;
 @extension("x-fern-display-name", fabricRoomsSubscribed)
 op roomsSubscribed(): RoomsSubscribedEvent;
 
-@doc("Receive-only. Fires on your connection when you are promoted from audience to full member. Delivers your member ID and refreshed authorization; a `signalwire.authorization.state` event follows.")
-@channel(fabricMemberPromoted)
-@summary("Receive member.promoted events")
-@extension("x-fern-display-name", fabricMemberPromoted)
-op memberPromoted(): MemberPromotedEvent;
-
-@doc("Receive-only. Fires on your connection when you are demoted from full member to audience. Delivers your member ID and refreshed authorization; a `signalwire.authorization.state` event follows.")
-@channel(fabricMemberDemoted)
-@summary("Receive member.demoted events")
-@extension("x-fern-display-name", fabricMemberDemoted)
-op memberDemoted(): MemberDemotedEvent;
-
 @doc("Receive-only. Fires when a recording starts in a room.")
 @channel(fabricRecordingStarted)
 @summary("Receive recording.started events")
