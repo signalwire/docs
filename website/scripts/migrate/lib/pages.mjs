@@ -108,6 +108,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
  */
 export function convertChangelog({converter, out, node, log}) {
   const entries = [];
+  const feed = [];
   let overview = null;
   for (const name of fs.readdirSync(node.dir).sort()) {
     const abs = path.join(node.dir, name);
@@ -123,13 +124,28 @@ export function convertChangelog({converter, out, node, log}) {
     const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
     const postSlug = `/${y}/${mo}/${d}`;
     const url = `${node.url}${postSlug}`;
-    const text = converter.convertFile(abs, {
+    const date = `${m[1]}-${m[2]}-${m[3]}`;
+    const converted = converter.convertFile(abs, {
       slug: postSlug,
-      extraData: {title: `${MONTHS[mo - 1]} ${d}, ${y}`, date: `${m[1]}-${m[2]}-${m[3]}`},
+      extraData: {title: `${MONTHS[mo - 1]} ${d}, ${y}`, date},
     });
+    const {text, sections, tags} = splitChangelogSections(converted, date);
     out.write(path.join(OUT.changelog, name.replace(/\.md$/, '.mdx')), text);
     entries.push({source: abs, url});
+    sections.forEach((s, i) => {
+      const file = `${date}-${i}.mdx`;
+      out.write(
+        path.join(OUT.changelog, '_entries', file),
+        `{/* GENERATED from ${repoRel(abs)} by yarn migrate:content. Preview of one entry on the changelog index. */}\n\n` +
+          (s.imports.length ? s.imports.join('\n') + '\n\n' : '') +
+          s.body,
+      );
+      feed.push({date, file, title: s.title, href: i === 0 ? url : `${url}#${s.id}`, tags, text: s.text});
+    });
   }
+  // Newest date first; entries within a date keep their order in the file.
+  feed.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
+  out.write(path.join(OUT.changelog, '_entries', 'index.js'), changelogFeedModule(feed));
   let overviewData = null;
   if (overview) {
     const {data, body} = splitFrontmatter(readText(overview));
@@ -144,6 +160,87 @@ export function convertChangelog({converter, out, node, log}) {
     );
   }
   return {entries, overview, overviewData};
+}
+
+/**
+ * Fern's heading anchor (github-slugger rules): lowercase, drop punctuation other
+ * than '-' and '_', each whitespace character becomes '-'. So "Usage & Billing"
+ * is "usage--billing" and "`<Say>`" is "say", as on the live site.
+ */
+function fernHeadingSlug(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+/** Markdown inline text as plain text: code ticks, links, emphasis and tags removed. */
+function plainText(md) {
+  return md
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/<\/?[A-Za-z][^>]*>/g, ' ')
+    .replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g, '$1')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * One changelog date file holds one entry per `##` heading. Fern gives each
+ * heading the id `<YYYY-MM-DD>-<slug>` and lists every heading as its own card
+ * on the index. Returns the post text with those ids pinned (Docusaurus'
+ * MDX heading-id comment after the title), plus each
+ * section (title, id, body, imports it may need) for the index previews.
+ */
+function splitChangelogSections(converted, date) {
+  const fm = /^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/.exec(converted);
+  const head = fm ? fm[0] : '';
+  const {data} = splitFrontmatter(converted);
+  const tags = Array.isArray(data.tags) ? data.tags.map(String) : [];
+  const lines = converted.slice(head.length).split('\n');
+  const imports = lines.filter((l) => /^import\s/.test(l));
+  const sections = [];
+  let fence = null;
+  let current = null;
+  const out = lines.map((line) => {
+    const f = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (f) {
+      if (!fence) fence = f[1];
+      else if (line.trim().startsWith(fence)) fence = null;
+    }
+    const h = !fence && /^##\s+(.+?)\s*$/.exec(line);
+    if (h && !/\{\/\*\s*#[^*]+\*\/\}$/.test(h[1])) {
+      const title = plainText(h[1]);
+      const id = `${date}-${fernHeadingSlug(title)}`;
+      current = {title, id, lines: []};
+      sections.push(current);
+      return `## ${h[1]} {/* #${id} */}`;
+    }
+    if (current && !/^import\s/.test(line)) current.lines.push(line);
+    return line;
+  });
+  return {
+    text: head + out.join('\n'),
+    tags,
+    sections: sections.map((s) => {
+      const body = s.lines.join('\n').trim() + '\n';
+      return {title: s.title, id: s.id, body, imports, text: plainText(body.replace(/^(`{3,}|~{3,})[\s\S]*?^\1/gm, ''))};
+    }),
+  };
+}
+
+/** ES module the changelog index imports: every entry, newest first, with its preview component. */
+function changelogFeedModule(feed) {
+  const imports = feed.map((e, i) => `import Preview${i} from './${e.file}';`).join('\n');
+  const items = feed
+    .map(
+      (e, i) =>
+        `  {date: ${JSON.stringify(e.date)}, title: ${JSON.stringify(e.title)}, href: ${JSON.stringify(e.href)}, tags: ${JSON.stringify(e.tags)}, text: ${JSON.stringify(e.text)}, Preview: Preview${i}},`,
+    )
+    .join('\n');
+  return `// GENERATED by yarn migrate:content from the Fern changelog. One item per \`##\` entry, newest first.\n${imports}\n\nexport default [\n${items}\n];\n`;
 }
 
 export {urlToSlug};

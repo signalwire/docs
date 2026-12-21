@@ -18,6 +18,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {createRequire} from 'node:module';
 import {FERN_DIR, Log, OUT, OutputSet, REPO_ROOT, SITE_DIR, repoRel, toJson, urlToSlug} from './lib/util.mjs';
 import {NavResolver} from './lib/nav.mjs';
 import {Converter, convertChangelog} from './lib/pages.mjs';
@@ -80,6 +81,21 @@ for (const entry of fs.readdirSync(assetsRoot, {recursive: true, withFileTypes: 
   out.copy(path.join(OUT.staticAssets, path.relative(assetsRoot, abs)), abs);
 }
 
+/** Docs sidebar items (generated/sidebars.js) -> the resolved items DocSidebar renders. Doc ids equal their URL path. */
+function toPropSidebar(items) {
+  const docHref = (id) => (id === 'index' ? '/docs' : `/docs/${id}`);
+  return items.map((item) => {
+    if (item.type === 'doc') {
+      return {type: 'link', label: item.label ?? item.id, href: docHref(item.id), docId: item.id, unlisted: false, ...(item.customProps ? {customProps: item.customProps} : {})};
+    }
+    if (item.type === 'category') {
+      const {link, items: children, ...rest} = item;
+      return {...rest, items: toPropSidebar(children ?? []), ...(link?.type === 'doc' ? {href: docHref(link.id), linkUnlisted: false} : {})};
+    }
+    return item;
+  });
+}
+
 // Generated nav data
 fs.mkdirSync(OUT.generated, {recursive: true});
 const sidebarsJs = nav.sidebarsJs();
@@ -95,6 +111,14 @@ const changelogMeta = changelogs[0]
     }
   : null;
 writeIfChanged(path.join(OUT.generated, 'changelog.json'), toJson(changelogMeta));
+// The changelog pages are blog routes, so the docs plugin gives them no sidebar.
+// Fern shows the product sidebar there, so hand the changelog its sidebar
+// already resolved to the shape the theme's DocSidebar renders.
+if (changelogs[0]) {
+  const sidebars = createRequire(import.meta.url)(path.join(OUT.generated, 'sidebars.js'));
+  const items = sidebars[changelogs[0].node.sidebarId] ?? [];
+  out.write(path.join(OUT.changelog, '_entries', 'sidebar.json'), toJson({name: changelogs[0].node.sidebarId, items: toPropSidebar(items)}));
+}
 
 const stats = out.commit();
 
