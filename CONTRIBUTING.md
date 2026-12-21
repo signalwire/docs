@@ -18,7 +18,7 @@ and the checks a pull request has to pass.
   [Open an issue](https://github.com/signalwire/docs/issues/new/choose).
   A clear description and a link to the affected page is plenty to get started.
 - **Small fixes** — typos, broken links, a clearer sentence.
-  Use the **Edit this page** link at the bottom of any docs page to jump straight to the source and open a PR from the browser.
+  Find the page's source file in [`fern/products`](fern/products) on GitHub and click the pencil icon to edit it and open a PR in your browser.
   No local setup required.
 - **Larger changes** — new pages, reorganizing a section, editing API specs.
   Clone the repo and work locally so you can preview before opening a PR.
@@ -30,7 +30,7 @@ and the checks a pull request has to pass.
    With [Node.js](https://nodejs.org/en) (v22+) and [Yarn](https://classic.yarnpkg.com/) (v1) installed,
    clone your fork and run `yarn install`.
    See [Usage](README.md#usage) in the README for full details.
-   (Skip this if you're using the browser **Edit this page** flow.)
+   (Skip this step if you're editing on GitHub.)
 3. **Make your change.**
    See [What you're editing](#what-youre-editing) for where things live and the conventions to follow.
 4. **Preview locally** with `yarn start:dev` and confirm it renders the way you expect.

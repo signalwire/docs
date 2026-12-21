@@ -98,7 +98,7 @@ namespace SignalWireAPI.Projects {
       
       ${tokenOrPatPermissions<"_Management_">}
       """)
-    @patch(#{ implicitOptionality: true })
+    @patch
     update(...ProjectPathID, @body body: UpdateProjectRequest):
       | {
           @statusCode statusCode: 200;
