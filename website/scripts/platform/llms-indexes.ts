@@ -186,10 +186,17 @@ export class DocCatalogue {
     return !doc.unlisted && fm.noindex !== true && fm.draft !== true && fm.unlisted !== true;
   }
 
-  /** Fern lists a description only when the page sets one in frontmatter. */
+  /** Fern lists a description only when the page sets one: `description`, else `subtitle`. */
+  static description(frontMatter: Record<string, unknown>): string | undefined {
+    for (const key of ['description', 'subtitle']) {
+      const v = frontMatter[key];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    }
+    return undefined;
+  }
+
   static entry(doc: DocLike, isApi: boolean): PageEntry {
-    const description = typeof doc.frontMatter.description === 'string' ? doc.frontMatter.description.trim() : '';
-    return {permalink: doc.permalink, title: doc.title, description: description || undefined, isApi};
+    return {permalink: doc.permalink, title: doc.title, description: DocCatalogue.description(doc.frontMatter), isApi};
   }
 }
 
@@ -278,22 +285,31 @@ function walkSidebars(sidebars: SidebarItemLike[][], ctx: WalkContext): WalkResu
 
   for (const sidebar of sidebars) visit(sidebar, undefined, false);
 
-  // Keep sections that directly hold pages, and give each a unique URL path.
+  // Keep sections that directly hold pages, and give each a unique URL path:
+  // - the category's own page, when it sits at the common prefix of its pages;
+  // - else that common prefix, when no other section shares it;
+  // - else the prefix plus the slugified label. (Fern uses the section's nav
+  //   slug, which the sidebars don't carry; see migration/notes/platform.md.)
   result.sections = result.sections.filter((s) => s.pages.length > 0);
-  for (const s of result.sections) {
-    const linkDoc = s.pages[0] && ctx.catalogue.getByPermalink(s.pages[0].permalink);
+  const prefixes = result.sections.map((s) => commonPathPrefix(s.pages.map((p) => p.permalink)));
+  const prefixCount = new Map<string, number>();
+  for (const p of prefixes) prefixCount.set(p, (prefixCount.get(p) ?? 0) + 1);
+  result.sections.forEach((s, i) => {
+    const prefix = prefixes[i]!;
+    const first = s.pages[0];
+    const ownPage = first !== undefined && stripTrailingSlash(first.permalink) === prefix;
     const labelSlug = slugify(s.label);
+    const lastSegment = prefix.split('/').pop() ?? '';
     let base: string;
-    // A category whose own page sits at the common prefix of its pages uses that page's URL.
-    const prefix = commonPathPrefix(s.pages.map((p) => p.permalink));
-    if (linkDoc && stripTrailingSlash(linkDoc.permalink) === prefix) base = prefix;
-    else base = prefix.endsWith(`/${labelSlug}`) || !labelSlug ? prefix : `${prefix}/${labelSlug}`;
+    if (ownPage || prefixCount.get(prefix) === 1) base = prefix;
+    else if (!labelSlug || lastSegment.replace(/-/g, '') === labelSlug.replace(/-/g, '')) base = prefix;
+    else base = `${prefix}/${labelSlug}`;
     let candidate = base;
-    for (let i = 2; ctx.sectionPaths.has(candidate); i++) candidate = `${base}-${i}`;
+    for (let n = 2; ctx.sectionPaths.has(candidate); n++) candidate = `${base}-${n}`;
     ctx.sectionPaths.add(candidate);
     s.path = candidate;
     s.isApi = s.isApi || s.pages.every((p) => p.isApi);
-  }
+  });
   return result;
 }
 
@@ -417,7 +433,14 @@ export function buildLlmsIndexes(input: BuildIndexesInput): BuildIndexesResult {
   const catalogue = new DocCatalogue(input.docs);
   const files: GeneratedFile[] = [];
   const warnings: string[] = [];
-  const sectionPaths = new Set<string>();
+  // Paths whose llms.txt is already taken: the root, products, versions, changelogs.
+  const sectionPaths = new Set<string>(['/docs']);
+  for (const product of input.nav.products) {
+    if (!product.slug) continue;
+    sectionPaths.add(`/docs/${product.slug}`);
+    for (const v of product.versions ?? []) sectionPaths.add(`/docs/${product.slug}/${v.id}`);
+  }
+  for (const log of input.changelogs) sectionPaths.add(stripTrailingSlash(log.permalink));
 
   const walkScope = (sidebarIds: string[]): WalkResult => {
     const missing = sidebarIds.filter((id) => !input.sidebars[id]);

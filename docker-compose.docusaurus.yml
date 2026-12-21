@@ -1,0 +1,60 @@
+# Local run of the Docusaurus docs image (Dockerfile.docusaurus).
+#
+#   docker compose -f docker-compose.docusaurus.yml up --build
+#   open http://localhost:8080/docs
+#
+# Search (optional): the `search` profile starts an empty local Typesense and
+# a DocSearch scraper that indexes the running docs container with
+# website/deploy/search/typesense-scraper.json, the same pair the legacy
+# Docusaurus site used. Build the docs against it with:
+#
+#   TYPESENSE_HOST=localhost TYPESENSE_PORT=8108 TYPESENSE_PROTOCOL=http \
+#   TYPESENSE_COLLECTION_NAME=signalwire-docs TYPESENSE_API_SEARCH_KEY=local-dev-api-key \
+#   docker compose -f docker-compose.docusaurus.yml --profile search up --build
+
+services:
+  docs:
+    build:
+      context: .
+      dockerfile: Dockerfile.docusaurus
+      args:
+        TYPESENSE_HOST: ${TYPESENSE_HOST:-}
+        TYPESENSE_PORT: ${TYPESENSE_PORT:-}
+        TYPESENSE_PROTOCOL: ${TYPESENSE_PROTOCOL:-https}
+        TYPESENSE_COLLECTION_NAME: ${TYPESENSE_COLLECTION_NAME:-}
+        TYPESENSE_API_SEARCH_KEY: ${TYPESENSE_API_SEARCH_KEY:-}
+    ports:
+      - "8080:80"
+
+  typesense:
+    profiles: [search]
+    image: typesense/typesense:30.2
+    command: "--data-dir /data --api-key=local-dev-api-key --enable-cors"
+    ports:
+      - "8108:8108"
+    volumes:
+      - typesense-data:/data
+
+  docs-scraper:
+    profiles: [search]
+    image: typesense/docsearch-scraper:0.12.2
+    depends_on: [docs, typesense]
+    environment:
+      TYPESENSE_API_KEY: local-dev-api-key
+      TYPESENSE_HOST: typesense
+      TYPESENSE_PORT: "8108"
+      TYPESENSE_PROTOCOL: http
+      CONFIG: /tmp/typesense.local.json
+    volumes:
+      - ./website/deploy/search:/tmp/search:ro
+    entrypoint: []
+    # Point the production config at the local container, wait for it, then scrape.
+    command: >
+      sh -c "
+        sed -e 's|https://signalwire.com/docs|http://docs/docs|g' /tmp/search/typesense-scraper.json > /tmp/typesense.local.json &&
+        until wget --spider --quiet http://docs/docs; do echo 'waiting for docs...'; sleep 3; done &&
+        pipenv run python -m src.index
+      "
+
+volumes:
+  typesense-data:

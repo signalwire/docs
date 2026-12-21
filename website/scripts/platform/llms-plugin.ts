@@ -26,6 +26,7 @@ import type {AllContent, LoadContext, Plugin} from '@docusaurus/types';
 import type {PluginOptions as LlmsTxtPluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
 import {readFernPlatformSettings} from './fern-settings';
 import {
+  DocCatalogue,
   SITE_ORIGIN,
   buildLlmsIndexes,
   decorateMarkdown,
@@ -138,10 +139,7 @@ export default async function signalwireLlmsTxt(
 
       // 2 + 4. Decorate every export and point its HTML page at it.
       const pages = [
-        ...captured.docs.map((d) => ({
-          permalink: d.permalink,
-          description: typeof d.frontMatter.description === 'string' ? d.frontMatter.description : undefined,
-        })),
+        ...captured.docs.map((d) => ({permalink: d.permalink, description: DocCatalogue.description(d.frontMatter)})),
         ...captured.blogPermalinks,
       ];
       let decorated = 0;
