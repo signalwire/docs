@@ -2,10 +2,11 @@
  * Swizzled (eject) from @docusaurus/theme-classic DocSidebarItem/Category.
  *
  * Two Fern renderings of a category:
- * - a top-level Fern `section:` (customProps.fernKind 'section', level 1) is a
- *   heading over its items;
- * - everything else (Fern `folder:`, nested sections, API groups) is a row
- *   with a chevron, its items nested behind a hairline.
+ * - every top-level category (level 1: Fern `section:`, `folder:` or `api:`
+ *   package) is a heading over its items, with a chevron only when the yml
+ *   makes it collapsible;
+ * - nested categories are rows with a chevron, their items nested behind a
+ *   hairline.
  * Expansion behavior is unchanged from the original component.
  */
 import React, {type ComponentProps, type ReactNode, useEffect, useMemo} from 'react';
@@ -129,7 +130,10 @@ function DocSidebarItemCategoryEmpty({item, ...props}: Props): ReactNode {
 function DocSidebarItemCategoryCollapsible({item, onItemClick, activePath, level, index, ...props}: Props): ReactNode {
   const {items, label, collapsible, className, href} = item;
   const customProps = item.customProps as SidebarItemCustomProps | undefined;
-  const isSection = customProps?.fernKind === 'section' && level === 1;
+  // Fern draws every top-level group as a section heading, whether the nav yml
+  // calls it a `section:`, a `folder:` or an `api:` package. Only nested groups
+  // become chevron rows.
+  const isSection = level === 1;
   const {
     docs: {
       sidebar: {autoCollapseCategories},
