@@ -109,6 +109,8 @@ export interface SectionIndex {
   label: string;
   /** URL path of the section, without the trailing /llms.txt (starts with /docs). */
   path: string;
+  /** Fern's own path for the section (nav slugs, skip-slug ignored), when content supplies it. */
+  navPath?: string;
   pages: PageEntry[];
   isApi: boolean;
 }
@@ -272,6 +274,9 @@ function walkSidebars(sidebars: SidebarItemLike[][], ctx: WalkContext): WalkResu
         if (hidden) continue;
         const catApi = inApi || props.fernKind === 'api';
         const child: SectionIndex = {label: item.label ?? 'Section', path: '', pages: [], isApi: catApi};
+        // Fern names a section's index after the section's nav slug path (content writes it to
+        // customProps.fernPath); the derivation below is the fallback for items without it.
+        if (typeof props.fernPath === 'string' && props.fernPath) child.navPath = stripTrailingSlash(props.fernPath);
         // Pre-order: the section appears before its nested sections.
         result.sections.push(child);
         if (item.link?.type === 'doc') {
@@ -301,7 +306,8 @@ function walkSidebars(sidebars: SidebarItemLike[][], ctx: WalkContext): WalkResu
     const labelSlug = slugify(s.label);
     const lastSegment = prefix.split('/').pop() ?? '';
     let base: string;
-    if (ownPage || prefixCount.get(prefix) === 1) base = prefix;
+    if (s.navPath && !ctx.sectionPaths.has(s.navPath)) base = s.navPath;
+    else if (ownPage || prefixCount.get(prefix) === 1) base = prefix;
     else if (!labelSlug || lastSegment.replace(/-/g, '') === labelSlug.replace(/-/g, '')) base = prefix;
     else base = `${prefix}/${labelSlug}`;
     let candidate = base;

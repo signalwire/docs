@@ -7,6 +7,8 @@
 import React, {type ReactNode} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {isPathIcon, useFaIcon} from './useFaIcon';
+import {parseIcon} from '@site/src/components/fern/icons/parse';
+import {useIconRegistry} from '@site/src/components/fern/Icon';
 
 export interface NavIconProps {
   icon?: string;
@@ -24,7 +26,13 @@ function PathIcon({src, className, title}: {src: string; className?: string; tit
 }
 
 function FaIcon({icon, className, title}: {icon: string; className?: string; title?: string}) {
-  const resolved = useFaIcon(icon);
+  const own = useFaIcon(icon);
+  // Pro-only names the free packs lack (fa-planet-ringed, …) fall back to the components
+  // area's registry, which maps them to Free stand-ins (migration/notes/components.md).
+  const registry = useIconRegistry();
+  const parsed = own ? undefined : parseIcon(icon);
+  const fallback = parsed && parsed.kind !== 'file' ? registry.icons[parsed.key] : undefined;
+  const resolved = own ?? (fallback ? {w: fallback.w, h: fallback.h, d: Array.isArray(fallback.d) ? fallback.d : [fallback.d]} : undefined);
   if (!resolved) return null;
   return (
     <svg

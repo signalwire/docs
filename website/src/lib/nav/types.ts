@@ -112,4 +112,7 @@ export interface SidebarItemCustomProps {
   fernKind?: 'page' | 'link' | 'section' | 'folder' | 'api' | 'changelog';
   /** For fernKind 'api': the Fern `api-name` (matches website/generated/api-sidebars/<apiName>.json). */
   apiName?: string;
+  /** Sections and folders: the nav slug path with every slug kept (skip-slug ignored), starting
+   * with /docs. Fern names the section's llms.txt index after it. */
+  fernPath?: string;
 }

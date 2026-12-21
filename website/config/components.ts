@@ -16,6 +16,7 @@ import {DOCS_PATH, IS_FIXTURE_BUILD, SNIPPETS_DIR, fromRepo, fromSite} from './p
 import fernIconsPlugin, {type IconPluginOptions} from '../src/components/fern/icons/plugin';
 import specDataPlugin from '../src/plugins/spec-data';
 import remarkFern from '../src/components/fern/remark';
+import remarkLlmsTags from '../src/components/fern/remark/llmsTags';
 
 function fernComponentAliasPlugin(): Plugin {
   return {
@@ -42,7 +43,7 @@ const components: AreaConfig = {
   // PluginConfig types content as unknown; these plugins type their own content.
   plugins: [fernComponentAliasPlugin, [fernIconsPlugin as PluginModule, iconOptions as unknown as PluginOptions], specDataPlugin as PluginModule],
   mdxPlugins: {
-    beforeDefaultRemarkPlugins: [[remarkFern, {snippetsDir: SNIPPETS_DIR}]],
+    beforeDefaultRemarkPlugins: [[remarkFern, {snippetsDir: SNIPPETS_DIR}], remarkLlmsTags],
     remarkPlugins: [],
     rehypePlugins: [],
   },

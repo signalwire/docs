@@ -83,6 +83,8 @@ function changelogPlugins(): PluginConfig[] {
         blogDescription: meta.description,
         blogListComponent: '@site/src/lib/changelog/ChangelogListPage',
         postsPerPage: 'ALL',
+        // Fern has no archive page; tag pages stay (Docusaurus can't turn them off).
+        archiveBasePath: null,
         blogSidebarCount: 0,
         showReadingTime: false,
         onUntruncatedBlogPosts: 'ignore',

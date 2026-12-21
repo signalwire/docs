@@ -53,6 +53,12 @@ export const DOCS_PATH = (() => {
 /** True when building against the fixture set (DOCS_PATH inside migration/fixtures/). */
 export const IS_FIXTURE_BUILD = fromSite(DOCS_PATH).startsWith(FIXTURES_DIR + path.sep);
 
+/**
+ * True for a build of the full generated site (website/docs from migrate:content), not the
+ * fixtures, the placeholder or a custom DOCS_PATH. Broken links fail only these builds.
+ */
+export const IS_FULL_BUILD = DOCS_PATH === 'docs' && hasDocs(fromSite('docs'));
+
 /** First candidate that exists on disk, else `fallback`. */
 export const firstExisting = (candidates: (string | undefined | false)[], fallback: string): string =>
   (candidates.filter(Boolean) as string[]).find((p) => exists(p)) ?? fallback;

@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import type {PluginConfig} from '@docusaurus/types';
 import type {AreaConfig} from './types';
 import {fromSite} from './paths';
+import remarkRedirectLinks from '../scripts/redirects/remark-redirect-links';
 
 const BASE = '/docs';
 const GENERATED = fromSite('generated/redirects.json');
@@ -78,6 +79,9 @@ const clientRedirectsPlugin: PluginConfig = [
 
 const redirects: AreaConfig = {
   plugins: [clientRedirectsPlugin],
+  // Build-time links (spec descriptions, injected snippets) that point at a
+  // redirect source are rewritten to the destination; see the plugin header.
+  mdxPlugins: {remarkPlugins: [remarkRedirectLinks]},
 };
 
 export default redirects;

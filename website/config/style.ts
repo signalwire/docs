@@ -16,6 +16,7 @@ import type {AreaConfig} from './types';
 import {resolveNavPath, resolveSidebarPath} from './content';
 import {DOCS_PATH, SNIPPETS_DIR, exists, fromSite} from './paths';
 import {PAGE_ACTION_ICONS} from '../src/theme/SignalWire/pageActionsConfig';
+import {readFernPlatformSettings} from '../scripts/platform/fern-settings';
 
 // ---------------------------------------------------------------------------
 // Stylesheets, in cascade order. Infima and the theme CSS sit in cascade
@@ -238,6 +239,8 @@ function readJsonOrModule(file: string): unknown {
  */
 function collectIconRefs(): Set<string> {
   const refs = new Set<string>(PAGE_ACTION_ICONS);
+  // docs.yml page-actions custom entries (platform hands them to the toolbar via customFields).
+  for (const action of readFernPlatformSettings().customPageActions) if (action.icon) refs.add(action.icon);
   collectIconProps(readJsonOrModule(resolveNavPath()), refs);
   collectIconProps(readJsonOrModule(resolveSidebarPath()), refs);
   for (const file of listFiles(fromSite('generated/api-sidebars'), /\.json$/)) {

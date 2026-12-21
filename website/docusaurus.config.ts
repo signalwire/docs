@@ -9,6 +9,7 @@ import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
 import {composeAreas} from './config/compose';
+import {IS_FULL_BUILD} from './config/paths';
 import content from './config/content';
 import components from './config/components';
 import style from './config/style';
@@ -36,9 +37,11 @@ const config: Config = {
   // are emitted as <path>.html; /docs itself is build/index.html.
   trailingSlash: false,
 
-  // Goal: 'throw' for both. Kept at 'warn' while the migration lands content,
-  // API reference, and redirects in parallel. Flip before cutover.
-  onBrokenLinks: 'warn',
+  // Full builds fail on a broken link, Markdown link or image. Fixture and
+  // placeholder builds stay at 'warn': their nav links to pages they don't have.
+  // Anchors stay at 'warn': the remaining broken anchors are broken on the live
+  // Fern site too (source fixes in fern/; see migration/STATUS.md).
+  onBrokenLinks: IS_FULL_BUILD ? 'throw' : 'warn',
   onBrokenAnchors: 'warn',
 
   future: {
@@ -58,9 +61,9 @@ const config: Config = {
     mermaid: true,
     ...areas.markdown,
     hooks: {
-      // Goal: 'throw'. See onBrokenLinks above.
-      onBrokenMarkdownLinks: 'warn',
-      onBrokenMarkdownImages: 'warn',
+      // See onBrokenLinks above.
+      onBrokenMarkdownLinks: IS_FULL_BUILD ? 'throw' : 'warn',
+      onBrokenMarkdownImages: IS_FULL_BUILD ? 'throw' : 'warn',
       ...((areas.markdown.hooks as object | undefined) ?? {}),
     },
   },

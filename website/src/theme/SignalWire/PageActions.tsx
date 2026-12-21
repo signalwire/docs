@@ -192,13 +192,45 @@ function MenuAction({
   );
 }
 
+interface CustomPageAction {
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  url: string;
+}
+
+/**
+ * The docs.yml `page-actions.options.custom` entries come from the platform area
+ * (customFields.platform.pageActions, read from fern/docs.yml at build time).
+ * They replace the static `link` entries in place, so docs.yml stays the single
+ * source; the static entries are the fallback when platform supplies none.
+ */
+function usePageActions(): PageActionDef[] {
+  const {siteConfig} = useDocusaurusContext();
+  const custom = (siteConfig.customFields?.platform as {pageActions?: CustomPageAction[]} | undefined)?.pageActions;
+  if (!custom?.length) return PAGE_ACTIONS;
+  const links: PageActionDef[] = custom.map((c) => ({
+    id: `custom-${c.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    kind: 'link',
+    label: c.title,
+    subtitle: c.subtitle,
+    icon: c.icon,
+    url: c.url,
+  }));
+  const first = PAGE_ACTIONS.findIndex((a) => a.kind === 'link');
+  const rest = PAGE_ACTIONS.filter((a) => a.kind !== 'link');
+  if (first < 0) return [...rest, ...links];
+  return [...rest.slice(0, first), ...links, ...rest.slice(first)];
+}
+
 export default function PageActions(): ReactNode {
+  const actions = usePageActions();
   const urls = useMarkdownUrls();
   const {state, copy} = useCopyPage(urls.relative);
   const run = useRunAction(copy);
   const {open, toggle, close, rootRef, triggerRef} = useDropdown();
-  const inline = PAGE_ACTIONS.slice(0, INLINE_COUNT);
-  const more = PAGE_ACTIONS.slice(INLINE_COUNT);
+  const inline = actions.slice(0, INLINE_COUNT);
+  const more = actions.slice(INLINE_COUNT);
   return (
     <div className="sw-page-actions" role="toolbar" aria-label="Page actions">
       {inline.map((action, i) => (

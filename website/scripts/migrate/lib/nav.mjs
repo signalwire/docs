@@ -163,7 +163,7 @@ export class NavResolver {
     if (!usesTabs) {
       const sidebarId = ctx.sidebarPrefix;
       this.sidebarLocations[sidebarId] = {product: ctx.productId, version: ctx.versionId};
-      this.sidebars[sidebarId] = this.walkItems(nav, {...ctx, sidebarId, segments: [...ctx.base], depth: 0});
+      this.sidebars[sidebarId] = this.walkItems(nav, {...ctx, sidebarId, segments: [...ctx.base], slugSegments: [...ctx.base], depth: 0});
       return {sidebarId};
     }
     const tabs = [];
@@ -178,6 +178,8 @@ export class NavResolver {
       };
       if (def['skip-slug']) tab.skipSlug = true;
       const tabSegments = def['skip-slug'] ? [...ctx.base] : [...ctx.base, def.slug ?? slugify(tab.displayName)];
+      // Same path with every slug kept, skip-slug or not: Fern names section llms.txt indexes after it.
+      const tabSlugSegments = [...ctx.base, def.slug ?? slugify(tab.displayName)];
       if (def.href || (!entry.layout && !entry.variants)) {
         // Link-only tab (Fern `href`), e.g. Home's Platform tab or v4's Click-to-Call.
         tab.href = def.href;
@@ -192,7 +194,8 @@ export class NavResolver {
           const sidebarId = `${ctx.sidebarPrefix}-${key}-${vid}`;
           this.sidebarLocations[sidebarId] = {product: ctx.productId, version: ctx.versionId, tab: key, variant: vid};
           const segments = v['skip-slug'] ? tabSegments : [...tabSegments, v.slug ?? vid];
-          this.sidebars[sidebarId] = this.walkItems(v.layout ?? [], {...ctx, sidebarId, segments, depth: 0});
+          const slugSegments = [...tabSlugSegments, v.slug ?? vid];
+          this.sidebars[sidebarId] = this.walkItems(v.layout ?? [], {...ctx, sidebarId, segments, slugSegments, depth: 0});
           return {
             id: vid,
             displayName: v.title,
@@ -214,7 +217,7 @@ export class NavResolver {
       } else {
         const sidebarId = `${ctx.sidebarPrefix}-${key}`;
         this.sidebarLocations[sidebarId] = {product: ctx.productId, version: ctx.versionId, tab: key};
-        this.sidebars[sidebarId] = this.walkItems(entry.layout, {...ctx, sidebarId, segments: tabSegments, depth: 0});
+        this.sidebars[sidebarId] = this.walkItems(entry.layout, {...ctx, sidebarId, segments: tabSegments, slugSegments: tabSlugSegments, depth: 0});
         tab.sidebarId = sidebarId;
         tab.href = firstItemHref(this.sidebars[sidebarId]);
       }
@@ -337,7 +340,8 @@ export class NavResolver {
 
   sectionItem(item, ctx) {
     const segments = item['skip-slug'] ? ctx.segments : [...ctx.segments, item.slug ?? slugify(item.section)];
-    const sub = {...ctx, segments, depth: ctx.depth + 1};
+    const slugSegments = [...(ctx.slugSegments ?? ctx.segments), item.slug ?? slugify(item.section)];
+    const sub = {...ctx, segments, slugSegments, depth: ctx.depth + 1};
     let link;
     if (item.path) {
       const res = this.registerPage(path.resolve(ctx.ymlDir, item.path), {label: item.section, segments: ctx.segments, ctx});
@@ -354,6 +358,7 @@ export class NavResolver {
         availability: item.availability,
         hidden: item.hidden === true || undefined,
         fernKind: 'section',
+        fernPath: joinUrl(slugSegments),
       }),
     };
     if (link) cat.link = link;
@@ -370,10 +375,12 @@ export class NavResolver {
     const indexFm = fs.existsSync(indexFile) ? readFrontmatter(indexFile) : null;
     const title = item.title ?? (indexFm ? pageTitle(indexFm, indexFile) : dirTitle(path.basename(dir)));
     const segments = item['skip-slug'] ? ctx.segments : [...ctx.segments, item.slug ?? slugify(title)];
+    const slugSegments = [...(ctx.slugSegments ?? ctx.segments), item.slug ?? slugify(title)];
     const behaviour = this.categoryBehaviour(item, ctx.depth);
     return this.expandFolder(dir, {
       ...ctx,
       segments,
+      slugSegments,
       depth: ctx.depth + 1,
     }, {title, behaviour, icon: item.icon, hidden: item.hidden, availability: item.availability});
   }
@@ -417,7 +424,8 @@ export class NavResolver {
         if (res) items.push(res);
       } else {
         const segs = [...ctx.segments, slugify(e.title)];
-        const sub = this.expandFolder(e.abs, {...ctx, segments: segs, depth: ctx.depth + 1}, {
+        const slugSegs = [...(ctx.slugSegments ?? ctx.segments), slugify(e.title)];
+        const sub = this.expandFolder(e.abs, {...ctx, segments: segs, slugSegments: slugSegs, depth: ctx.depth + 1}, {
           title: e.title,
           behaviour: {collapsible: true, collapsed: true},
         });
@@ -436,6 +444,7 @@ export class NavResolver {
         availability: availability ?? indexFm.availability,
         hidden: hidden === true || indexFm.hidden === true || undefined,
         fernKind: 'folder',
+        fernPath: joinUrl(ctx.slugSegments ?? ctx.segments),
       }),
     };
     if (link) cat.link = link;

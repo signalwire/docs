@@ -70,8 +70,19 @@ function capture(allContent: AllContent): Captured {
   const changelogs: ChangelogLike[] = [];
   const blogPermalinks: Captured['blogPermalinks'] = [];
   for (const blog of Object.values((allContent['docusaurus-plugin-content-blog'] ?? {}) as AnyRecord)) {
-    const first = (blog?.blogListPaginated ?? [])[0]?.metadata as AnyRecord | undefined;
-    if (!first) continue;
+    // Docusaurus 3.10's blog content no longer carries blogListPaginated (routes compute it), so
+    // fall back to the content's own title/description and derive the list permalink from the
+    // tags list path (<routeBasePath>/tags).
+    const paginated = (blog?.blogListPaginated ?? [])[0]?.metadata as AnyRecord | undefined;
+    const listPermalink =
+      paginated?.permalink ??
+      (typeof blog?.blogTagsListPath === 'string' ? (blog.blogTagsListPath as string).replace(/\/tags\/?$/, '') : undefined);
+    if (!listPermalink) continue;
+    const first = {
+      permalink: listPermalink,
+      blogTitle: paginated?.blogTitle ?? blog.blogTitle,
+      blogDescription: paginated?.blogDescription ?? blog.blogDescription,
+    } as AnyRecord;
     const posts = ((blog.blogPosts ?? []) as AnyRecord[]).map((p) => p.metadata as AnyRecord);
     changelogs.push({
       permalink: first.permalink,

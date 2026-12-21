@@ -107,8 +107,15 @@ function main() {
   const files = walk(B);
   const pages = files.filter((f) => f.endsWith('.html')).map((f) => path.relative(B, f).replace(/\.html$/, ''));
   let exported = 0;
+  let redirectStubs = 0;
   for (const page of pages) {
     if (NO_EXPORT.some((re) => re.test(page))) continue;
+    // Client redirect pages (@docusaurus/plugin-client-redirects) are not pages: no export.
+    const htmlHead = fs.readFileSync(path.join(B, `${page}.html`), 'utf8').slice(0, 1500);
+    if (/http-equiv=["']?refresh/i.test(htmlHead)) {
+      redirectStubs++;
+      continue;
+    }
     const md = path.join(B, `${page}.md`);
     if (!fs.existsSync(md)) {
       errors.push(`no Markdown export for /docs/${page === 'index' ? '' : page}`);
