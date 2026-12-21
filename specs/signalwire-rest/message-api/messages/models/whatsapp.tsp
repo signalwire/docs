@@ -256,6 +256,13 @@ model WhatsAppInteractiveCtaMessageRequest {
   body: WhatsAppInteractiveBody;
 }
 
+@doc("Send a Flow interactive message. The `body.type` is `flow` and `action` carries the Flow parameters.")
+model WhatsAppInteractiveFlowMessageRequest {
+  ...WhatsAppSendBase;
+  message_type: "whatsapp_interactive_flow";
+  body: WhatsAppInteractiveBody;
+}
+
 @doc("Send a list interactive message (up to 10 items).")
 model WhatsAppInteractiveListMessageRequest {
   ...WhatsAppSendBase;
@@ -290,6 +297,7 @@ union WhatsAppContentMessageRequest {
   whatsapp_media_contacts: WhatsAppContactsMessageRequest,
   whatsapp_media_reaction: WhatsAppReactionMessageRequest,
   whatsapp_interactive_cta: WhatsAppInteractiveCtaMessageRequest,
+  whatsapp_interactive_flow: WhatsAppInteractiveFlowMessageRequest,
   whatsapp_interactive_list: WhatsAppInteractiveListMessageRequest,
   whatsapp_interactive_reply_button: WhatsAppInteractiveReplyButtonMessageRequest,
   whatsapp_interactive_location_request_message: WhatsAppInteractiveLocationRequestMessageRequest,

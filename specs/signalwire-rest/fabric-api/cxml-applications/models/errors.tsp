@@ -21,8 +21,8 @@ model CxmlApplicationCreateStatusCode422 is StatusCode422;
   errors: #[
     #{
       type: "validation_error",
-      code: "invalid_parameter_value",
-      message: "call_request_url must be a valid URL",
+      code: "http_url_required",
+      message: "must be an HTTP or HTTPS URL",
       attribute: "call_request_url",
       url: "https://signalwire.com/docs/apis/error-codes",
     }
