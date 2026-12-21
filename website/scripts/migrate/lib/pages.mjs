@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {FERN_DIR, OUT, readText, repoRel, splitFrontmatter, urlToSlug} from './util.mjs';
 import {convertBody, extractImports} from './mdx.mjs';
-import {mapFrontmatter, stringifyFrontmatter} from './frontmatter.mjs';
+import {mapFrontmatter, orderKeys, stringifyFrontmatter} from './frontmatter.mjs';
 
 export class Converter {
   constructor({log, out, links}) {
@@ -58,9 +58,9 @@ export class Converter {
     const {data: fm, body} = splitFrontmatter(readText(abs));
     const {data, head} = mapFrontmatter(fm, {slug, source, warn: this.warn});
     for (const k of omitKeys) delete data[k];
-    Object.assign(data, extraData);
+    const ordered = orderKeys({...data, ...extraData});
     const conv = convertBody(body, this.bodyOpts(source));
-    return assemble(data, head, conv);
+    return assemble(ordered, head, conv);
   }
 
   /** Write every converted snippet to website/snippets (a mirror of fern/snippets, per MIGRATION.md). */
@@ -75,19 +75,25 @@ export class Converter {
         const res = this.resolveSnippet('/snippets/' + rel.split(path.sep).join('/'), '(mirror)');
         this.snippetUsers.get(abs)?.delete('(mirror)');
         const imports = res.imports.length ? res.imports.join('\n') + '\n\n' : '';
-        this.out.write(dest, `{/* GENERATED from ${repoRel(abs)} by yarn migrate:content. Do not edit. */}\n\n${imports}${res.body.replace(/^\n+/, '')}`);
+        const note = `GENERATED from ${repoRel(abs)} by yarn migrate:content. Do not edit.`;
+        const header = entry.name.endsWith('.md') ? `<!-- ${note} -->` : `{/* ${note} */}`;
+        this.out.write(dest, `${header}\n\n${imports}${res.body.replace(/^\n+/, '')}`);
       } else this.out.copy(dest, abs);
     }
   }
 }
 
 function assemble(data, head, conv) {
-  let body = conv.body;
+  let body = conv.body.replace(/^\s*\n/, '');
+  // Keep the page's own leading import lines first, then hoisted snippet imports, then <head>.
+  const own = /^(?:import\s[^\n]*\n)+\n*/.exec(body);
+  const ownImports = own ? own[0].trimEnd() : '';
+  if (own) body = body.slice(own[0].length);
+  const hoisted = [...new Set(conv.imports)].filter((imp) => !ownImports.includes(imp) && !body.includes(imp));
   const lead = [];
-  const imports = [...new Set(conv.imports)].filter((imp) => !body.includes(imp));
-  if (imports.length) lead.push(imports.join('\n'));
+  const imports = [ownImports, ...hoisted].filter(Boolean).join('\n');
+  if (imports) lead.push(imports);
   if (head.length) lead.push(`<head>\n${head.map((h) => '  ' + h).join('\n')}\n</head>`);
-  body = body.replace(/^\s*\n/, '');
   return stringifyFrontmatter(data) + '\n' + (lead.length ? lead.join('\n\n') + '\n\n' : '') + body;
 }
 

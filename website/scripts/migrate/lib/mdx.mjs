@@ -22,6 +22,7 @@
  *  5. Expressions that are a bare undefined identifier ({query}, ${VAR}) are
  *     escaped to literal text. They are prose placeholders; MDX would throw a
  *     ReferenceError at render time.
+ *  7. Fern custom heading ids ("## Title [#id]") become the Docusaurus comment form ({/ * #id * /, without the spaces}).
  *  6. Internal /docs links (markdown links, reference definitions, JSX `href`)
  *     that point at a URL Fern answers without a page of its own (default
  *     version alias, a fern/redirects.yml rule, a product/tab root) are
@@ -218,6 +219,20 @@ export function convertBody(body, opts) {
           edits.push({start: start + off, end: start + off + node.url.length, text: to});
           count('link-rewritten');
         } else warn('link', `${file}: could not locate link target ${node.url}`);
+      }
+      return;
+    }
+
+    // 7. Fern custom heading ids: "## Title [#my-id]" -> "## Title {/* #my-id */}", the
+    //    Docusaurus syntax that works without MDX 1 compat (future.v4 turns that off).
+    if (node.type === 'heading' && node.position) {
+      const start = node.position.start.offset;
+      const end = node.position.end.offset;
+      const raw = body.slice(start, end);
+      const m = /\[#([A-Za-z0-9_-]+)\]\s*$/.exec(raw);
+      if (m) {
+        edits.push({start: start + m.index, end: start + m.index + m[0].trimEnd().length, text: `{/* #${m[1]} */}`});
+        count('heading-id');
       }
       return;
     }

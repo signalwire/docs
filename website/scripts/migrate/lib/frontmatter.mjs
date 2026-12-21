@@ -102,7 +102,7 @@ export function mapFrontmatter(fm, {slug, source, warn}) {
   return {data: orderKeys(data), head};
 }
 
-function orderKeys(data) {
+export function orderKeys(data) {
   const out = {};
   for (const k of ORDER) if (k in data) out[k] = data[k];
   for (const k of Object.keys(data)) if (!(k in out)) out[k] = data[k];
