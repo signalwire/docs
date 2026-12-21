@@ -33,6 +33,7 @@ export type JsonSchema = {
   minItems?: number;
   maxItems?: number;
   pattern?: string;
+  discriminator?: {propertyName: string; mapping?: Record<string, string>};
   [key: string]: unknown;
 };
 

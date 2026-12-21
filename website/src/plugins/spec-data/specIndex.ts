@@ -108,20 +108,27 @@ export class SpecIndex {
   }
 
   /**
-   * Live URL of the operation's API reference page. The API reference slugs come from Fern's
-   * navigation (tag and sub-package names), so rather than recomputing them this finds the live
-   * page whose last segment is the slug of the operation summary, preferring one under the tag.
+   * Live URL of the operation's API reference page. Fern builds the page slug from the
+   * operationId (kebab-cased) under tag and sub-package segments, so rather than recomputing the
+   * navigation this finds the live page whose last segment matches, preferring one under the tag.
+   * The operation summary slug is a fallback for operations without an operationId.
    */
   referenceUrl(match: EndpointMatch, slug: (s: string) => string): string | undefined {
-    const summary = match.operation.summary;
-    if (!summary) return undefined;
-    const leaf = '/' + slug(summary);
+    const {operationId, summary} = match.operation;
+    const leaves = [
+      operationId ? slug(operationId.replace(/_/g, '-').replace(/([a-z0-9])([A-Z])/g, '$1-$2')) : '',
+      summary ? slug(summary) : '',
+    ].filter(Boolean);
     const base = match.api.referenceBase + '/';
-    const candidates = this.liveUrls.filter((u) => u.startsWith(base) && u.endsWith(leaf));
-    if (candidates.length <= 1) return candidates[0];
     const tag = match.operation.tags?.[0];
     const tagSlug = tag ? '/' + slug(tag) + '/' : '';
-    return candidates.find((u) => tagSlug && u.includes(tagSlug)) ?? undefined;
+    for (const leaf of leaves) {
+      const candidates = this.liveUrls.filter((u) => u.startsWith(base) && u.endsWith('/' + leaf));
+      if (candidates.length === 1) return candidates[0];
+      const underTag = candidates.find((u) => tagSlug && u.includes(tagSlug));
+      if (underTag) return underTag;
+    }
+    return undefined;
   }
 }
 

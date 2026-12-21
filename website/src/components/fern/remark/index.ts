@@ -172,14 +172,12 @@ function inlineSnippets(tree: Node, filePath: string, snippetsDir: string, parse
 }
 
 /** A paragraph whose only meaningful child is the inline JSX element `name`. */
-function singleInlineChild(node: Node, name?: string): Node | null {
+function singleInlineChild(node: Node, name: string): Node | null {
   if (node.type !== 'paragraph' || !node.children) return null;
   const meaningful = node.children.filter((c) => !(c.type === 'text' && !String(c.value).trim()));
   if (meaningful.length !== 1) return null;
   const only = meaningful[0];
-  if (only.type !== 'mdxJsxTextElement' || !only.name) return null;
-  if (name ? only.name !== name : !BLOCK_COMPONENTS.has(only.name) && !BLOCK_HTML.has(only.name)) return null;
-  return only;
+  return only.type === 'mdxJsxTextElement' && only.name === name ? only : null;
 }
 
 // --- 2. block components written inline ------------------------------------------------------
@@ -189,16 +187,51 @@ const PHRASING_HTML = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'figcapt
 
 function liftInlineBlocks(tree: Node): void {
   walk(tree, (node) => {
+    // <img src="/assets/…"> is a Fern site path: FernImg resolves it against baseUrl.
+    if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name === 'img') {
+      const src = getAttr(node, 'src').value;
+      if (typeof src === 'string' && src.startsWith('/') && !src.startsWith('//')) node.name = 'FernImg';
+    }
     // <p class="x">\n  text\n</p> in MDX wraps the text in a second paragraph: <p><p>text</p></p>.
     if (node.type === 'mdxJsxFlowElement' && node.name && PHRASING_HTML.has(node.name)) {
       const kids = node.children ?? [];
       if (kids.length === 1 && kids[0].type === 'paragraph') node.children = kids[0].children;
     }
-    const only = singleInlineChild(node);
-    if (!only) return;
-    only.type = 'mdxJsxFlowElement';
-    return {replace: [only]};
+    const parts = splitParagraph(node);
+    if (parts) return {replace: parts};
   });
+}
+
+const isBlockElement = (n: Node): boolean =>
+  n.type === 'mdxJsxTextElement' && !!n.name && (BLOCK_COMPONENTS.has(n.name) || BLOCK_HTML.has(n.name));
+
+/**
+ * A paragraph holding block components (a callout on the line after text, Cards with no blank
+ * lines between them) would put a <div> inside a <p>. Split it: each block element becomes a flow
+ * element, and the phrasing runs around them stay paragraphs (dropped when only whitespace).
+ */
+function splitParagraph(node: Node): Node[] | null {
+  if (node.type !== 'paragraph' || !node.children?.some(isBlockElement)) return null;
+  const out: Node[] = [];
+  let run: Node[] = [];
+  const flush = () => {
+    if (run.length && run.at(-1)!.type === 'text') run.at(-1)!.value = String(run.at(-1)!.value).trimEnd();
+    if (run.length && run[0].type === 'text') run[0].value = String(run[0].value).trimStart();
+    const kept = run.filter((c) => !(c.type === 'text' && !String(c.value)));
+    if (kept.length) out.push({type: 'paragraph', children: kept});
+    run = [];
+  };
+  for (const child of node.children) {
+    if (isBlockElement(child)) {
+      flush();
+      child.type = 'mdxJsxFlowElement';
+      out.push(child);
+    } else {
+      run.push(child);
+    }
+  }
+  flush();
+  return out;
 }
 
 // --- 3. spec components ---------------------------------------------------------------------
@@ -354,7 +387,15 @@ function normalizeCode(tree: Node): void {
 // --- 5. ParamField TOC entries --------------------------------------------------------------
 
 function paramFieldToc(tree: Node): void {
-  let lastDepth = 1;
+  // Fern nests a field under the heading before it. Fields before the first heading sit at the
+  // page's top TOC level (the shallowest heading), not above it, so headings never end up
+  // nested under a field.
+  let minDepth = 6;
+  walk(tree, (node) => {
+    if (node.type === 'heading' && (node.depth ?? 6) >= 2) minDepth = Math.min(minDepth, node.depth ?? 6);
+  });
+  if (minDepth === 6) minDepth = 2;
+  let lastDepth = minDepth - 1;
   const slugger = new Slugger();
   walk(tree, (node) => {
     if (node.type === 'heading' && !node.data?.fernParamKey) {

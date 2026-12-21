@@ -10,7 +10,7 @@
  *   the TOC): inlines <Markdown src> snippets, fills in spec components, normalizes Fern code
  *   fence meta and CodeBlocks, and adds <ParamField toc> entries to the TOC.
  */
-import type {Plugin} from '@docusaurus/types';
+import type {Plugin, PluginModule, PluginOptions} from '@docusaurus/types';
 import type {AreaConfig} from './types';
 import {DOCS_PATH, IS_FIXTURE_BUILD, SNIPPETS_DIR, fromRepo, fromSite} from './paths';
 import fernIconsPlugin, {type IconPluginOptions} from '../src/components/fern/icons/plugin';
@@ -39,7 +39,8 @@ const iconOptions: IconPluginOptions = {
 };
 
 const components: AreaConfig = {
-  plugins: [fernComponentAliasPlugin, [fernIconsPlugin, iconOptions], specDataPlugin],
+  // PluginConfig types content as unknown; these plugins type their own content.
+  plugins: [fernComponentAliasPlugin, [fernIconsPlugin as PluginModule, iconOptions as unknown as PluginOptions], specDataPlugin as PluginModule],
   mdxPlugins: {
     beforeDefaultRemarkPlugins: [[remarkFern, {snippetsDir: SNIPPETS_DIR}]],
     remarkPlugins: [],

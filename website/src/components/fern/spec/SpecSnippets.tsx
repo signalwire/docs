@@ -72,9 +72,33 @@ export function EndpointSchemaSnippet(props: {endpoint?: string; selector?: stri
   return <div className={clsx('fern-endpoint-schema-snippet', styles.schemaSnippet, props.className)}>{props.children}</div>;
 }
 
-export function Schema(props: {type?: string; api?: string; status?: Status; className?: string; children?: ReactNode}) {
+export function Schema(props: {type?: string; api?: string; anchorId?: string; status?: Status; className?: string; children?: ReactNode}) {
+  useAnchor(props.status === 'missing' ? undefined : props.anchorId);
   if (isMissing(props.status, `Schema "${props.type}"`)) return null;
-  return <div className={clsx('fern-schema-snippet', styles.schemaSnippet, props.className)}>{props.children}</div>;
+  return (
+    <div className={clsx('fern-schema-snippet', styles.schemaSnippet, props.className)} id={props.anchorId}>
+      {props.children}
+    </div>
+  );
+}
+
+/** The branches of a top-level union <Schema>, with Fern's "OR" divider between them. */
+export function FernSchemaVariants({children}: {children?: ReactNode}) {
+  const items = React.Children.toArray(children);
+  return (
+    <div className={clsx('fern-schema-variants', styles.schemaVariants)}>
+      {items.map((child, i) => (
+        <React.Fragment key={i}>
+          {i > 0 ? (
+            <div className={clsx('fern-schema-variant-divider', styles.schemaVariantDivider)} role="separator">
+              <span>OR</span>
+            </div>
+          ) : null}
+          {child}
+        </React.Fragment>
+      ))}
+    </div>
+  );
 }
 
 function SnippetFrame({kind, header, className, children}: {kind: string; header: ReactNode; className?: string; children?: ReactNode}) {

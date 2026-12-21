@@ -34,7 +34,7 @@ export interface ExpandContext {
 }
 
 export interface ExpandResult {
-  attributes: Record<string, string | null>;
+  attributes: Record<string, string | null | undefined>;
   children: Node[];
 }
 
@@ -84,7 +84,8 @@ function field(
 ): JsxNode {
   const r = resolve(api, schema);
   const s = r.schema;
-  const id = `${opts.prefix}.${name}`;
+  // Fern anchors a field at `<prefix>.<name>`, with spaces (union variant titles) as dashes.
+  const id = `${opts.prefix}.${name.replace(/\s+/g, '-')}`;
   const children: Node[] = [...describe(ctx, extra.description ?? s.description)];
   const nested = nestedFields(ctx, api, r, {...opts, prefix: id, depth: opts.depth + 1, exclude: undefined, include: undefined});
   if (nested) children.push(nested);
@@ -117,18 +118,35 @@ function nestedFields(ctx: ExpandContext, api: LoadedApi, r: ReturnType<typeof r
 
   const variants = unionVariants(target);
   if (variants) {
-    const items = variants
-      .map((v, i) => {
-        const vr = resolve(api, v);
-        if (!vr.schema.properties) return null;
-        const title = vr.schema.title ?? vr.refName ?? `Variant ${i + 1}`;
-        return field(ctx, api, title, v, false, {...opts, stack: innerStack, prefix: opts.prefix});
-      })
-      .filter(Boolean) as JsxNode[];
+    const items = variantFields(ctx, api, target.schema, variants, false, {...opts, stack: innerStack});
     return items.length ? jsx('FernSchemaProperties', {count: String(items.length), label: 'variants'}, items) : null;
   }
   const props = objectFields(ctx, api, target.schema, {...opts, stack: innerStack});
   return props.length ? jsx('FernSchemaProperties', {count: String(props.length)}, props) : null;
+}
+
+/**
+ * One field per object branch of a union. Fern names a branch by its discriminator mapping key
+ * when the union has one (`reply`, `url`), else by the branch title (`Call Leg`).
+ */
+function variantFields(
+  ctx: ExpandContext,
+  api: LoadedApi,
+  union: JsonSchema,
+  variants: JsonSchema[],
+  required: boolean,
+  opts: FieldOpts,
+): JsxNode[] {
+  const mapping = Object.entries(union.discriminator?.mapping ?? {});
+  return variants
+    .map((v, i) => {
+      const vr = resolve(api, v);
+      if (!vr.schema.properties) return null;
+      const key = v.$ref ? mapping.find(([, ref]) => ref === v.$ref)?.[0] : undefined;
+      const name = key ?? vr.schema.title ?? vr.refName ?? `Variant ${i + 1}`;
+      return field(ctx, api, name, v, required, opts);
+    })
+    .filter(Boolean) as JsxNode[];
 }
 
 export function objectFields(ctx: ExpandContext, api: LoadedApi, schema: JsonSchema, opts: FieldOpts): JsxNode[] {
@@ -331,17 +349,23 @@ export function expandSchema(
   const hit = ctx.index.findSchema(type, opts.api);
   if (!hit) return null;
   const r = resolve(hit.api, hit.schema);
+  // Fern anchors <Schema> fields at `<type>.<field>`, the type name verbatim.
+  const fieldOpts: FieldOpts = {
+    prefix: type,
+    depth: 0,
+    stack: r.refName ? [r.refName] : [type],
+    exclude: opts.exclude ? new Set(opts.exclude) : undefined,
+    include: opts.include ? new Set(opts.include) : undefined,
+  };
+  const variants = unionVariants(r);
+  if (variants) {
+    // A union lists its branches, each marked Required, separated by "OR". Fern shows no
+    // description here even with showDescription.
+    const items = variantFields(ctx, hit.api, r.schema, variants, true, fieldOpts);
+    return {attributes: {status: 'ok', anchorId: type}, children: [jsx('FernSchemaVariants', {}, items)]};
+  }
   const children: Node[] = [];
   if (opts.description && r.schema.description) children.push(...describe(ctx, r.schema.description));
-  children.push(
-    ...objectFields(ctx, hit.api, hit.schema, {
-      prefix: ctx.slugify(type),
-      depth: 0,
-      stack: r.refName ? [r.refName] : [type],
-      exclude: opts.exclude ? new Set(opts.exclude) : undefined,
-      include: opts.include ? new Set(opts.include) : undefined,
-    }),
-  );
-  return {attributes: {status: 'ok'}, children};
+  children.push(...objectFields(ctx, hit.api, hit.schema, fieldOpts));
+  return {attributes: {status: 'ok', anchorId: type}, children};
 }
-

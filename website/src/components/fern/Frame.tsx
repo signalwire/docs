@@ -10,6 +10,7 @@
  */
 import React, {useCallback, useRef, useState, type MouseEvent, type ReactNode} from 'react';
 import clsx from 'clsx';
+import InlineMarkdown from './utils/InlineMarkdown';
 import styles from './styles.module.css';
 
 export interface FrameProps {
@@ -42,7 +43,12 @@ export function Frame({caption, background, className, children}: FrameProps) {
       <div className={clsx('fern-frame-content', styles.frameContent)} onClick={onClick}>
         {children}
       </div>
-      {caption ? <figcaption className={clsx('fern-frame-caption', styles.frameCaption)}>{caption}</figcaption> : null}
+      {caption ? (
+        <figcaption className={clsx('fern-frame-caption', styles.frameCaption)}>
+          {/* Fern renders a string caption as Markdown (`code`, links). */}
+          <InlineMarkdown text={caption} />
+        </figcaption>
+      ) : null}
       <dialog
         ref={dialog}
         className={clsx('fern-image-zoom', styles.zoomDialog)}
