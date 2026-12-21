@@ -421,6 +421,18 @@ function paramFieldToc(tree: Node): void {
   });
 }
 
+// --- 6. accordion ids -------------------------------------------------------------------------
+
+/** Fern dedupes accordion ids on a page: a second "Properties" accordion is `properties-1`. */
+function accordionIds(tree: Node): void {
+  const slugger = new Slugger();
+  walk(tree, (node) => {
+    if (!isJsx(node) || node.name !== 'Accordion' || getAttr(node, 'id').present) return;
+    const title = str(node, 'title');
+    if (title) setAttr(node, 'id', slugger.slug(title));
+  });
+}
+
 // --- plugin ---------------------------------------------------------------------------------
 
 export default function remarkFern(options: FernRemarkOptions) {
@@ -465,5 +477,6 @@ export default function remarkFern(options: FernRemarkOptions) {
     if (options.specs !== false) expandSpecs(tree, ctx!, filePath);
     normalizeCode(tree);
     paramFieldToc(tree);
+    accordionIds(tree);
   };
 }
