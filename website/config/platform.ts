@@ -22,6 +22,7 @@ import signalwireLlmsTxt, {type SignalWireLlmsOptions} from '../scripts/platform
 import {readFernPlatformSettings} from '../scripts/platform/fern-settings';
 import {sitemapOptions} from '../scripts/platform/sitemap';
 import {typesenseThemeConfig, typesenseThemes} from '../scripts/platform/typesense';
+import rehypeLlmsTags from '../scripts/platform/rehype-llms-tags';
 import rehypeStripHashLinks from '../scripts/platform/rehype-strip-hash-links';
 
 /** fern/docs.yml: analytics.gtm.container-id ("Corpweb container: marketing GA4, Ads, Clarity, HubSpot"). */
@@ -47,7 +48,7 @@ const llmsTxtPluginOptions: LlmsTxtPluginOptions = {
     includePages: false,
     includeGeneratedIndex: false,
     excludeRoutes: NO_EXPORT_ROUTES,
-    beforeDefaultRehypePlugins: [rehypeStripHashLinks],
+    beforeDefaultRehypePlugins: [rehypeLlmsTags, rehypeStripHashLinks],
   },
   // The plugin's own llms.txt is replaced by fern/llms.txt in postBuild, and the
   // per-product indexes come from scripts/platform/llms-indexes.ts.
