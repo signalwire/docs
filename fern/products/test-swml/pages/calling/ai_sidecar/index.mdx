@@ -1,0 +1,245 @@
+---
+title: ai_sidecar
+slug: reference/calling/ai-sidecar
+description: Attach a real-time AI observer that listens to a live call and streams agent-facing advice to your application as webhook callbacks.
+---
+
+## **Properties**
+
+<ParamField path="ai_sidecar" type="object" required={true} toc={true}>
+  Attach a real-time AI observer that listens to a live call and streams agent-facing advice to your application as webhook callbacks.
+</ParamField>
+
+Choose exactly one object form. Required fields apply within the selected form.
+
+<Tabs>
+
+<Tab title="lang">
+
+<ParamField path="ai_sidecar.lang" type="string" required={true} toc={true}>
+  Required and nonempty for start. Summarize does not use this field.
+</ParamField>
+
+<ParamField path="ai_sidecar.model" type="string" default="gpt-4o-mini" toc={true}>
+  The model used for the sidecar's advice and its end-of-call summaries.
+</ParamField>
+
+<ParamField path="ai_sidecar.prompt" type="string | object" toc={true}>
+  Use inline prompt text or a prompt object. The default is “Be helpful.” The module ignores prompt.file. Put tunables under params. Integer settings also parse decimal integer strings. Boolean validators accept text, while debug requires a JSON boolean. Zero for speech_timeout, vad_silence_ms or vad_thresh delegates to transcription.
+
+  See [prompt](/docs/test-swml/reference/calling/ai-sidecar/prompt) for its properties.
+</ParamField>
+
+<ParamField path="ai_sidecar.url" type="string" default="relay_only" toc={true}>
+  The webhook URL the sidecar POSTs its callbacks to. Receives both transcription events and sidecar callbacks. When unset, callbacks are published only on the relay topic and no webhook POST is made. Basic auth can be embedded in the URL in the format `username:password@url`. See the [sidecar callback payload](/docs/test-rest/rest/webhooks/ai-sidecar-callback).
+</ParamField>
+
+<ParamField path="ai_sidecar.customer_role" type={"\"remote-caller\" | \"local-caller\""} default="remote-caller" toc={true}>
+  Which leg is the customer, used as the turn-end trigger source.
+</ParamField>
+
+<ParamField path="ai_sidecar.direction" type={"\"remote-caller\"[] | \"local-caller\"[]"} toc={true}>
+  Start with a nonempty lang. Omit direction to use both legs, or include both remote-caller and local-caller.
+
+  Include both legs when direction is supplied.
+</ParamField>
+
+<ParamField path="ai_sidecar.hints" type="string[]" toc={true}>
+  Hints that improve speech recognition of specific terms, such as product names, competitor names, jargon, or customer names. Strongly recommended.
+</ParamField>
+
+<ParamField path="ai_sidecar.global_data" type="object" toc={true}>
+  A key-value object of data that is available throughout the sidecar session. You can reference it in the prompt with variable expansion, and it is included in the requests sent to your tools. It also persists across sessions on the same call leg.
+</ParamField>
+
+<ParamField path="ai_sidecar.SWAIG" type="object" toc={true}>
+  Supply function parameters as JSON Schema. The sidecar forwards the schema to the provider. A function without a local or default webhook URL returns an error when called.
+
+  See [SWAIG](/docs/test-swml/reference/calling/ai-sidecar/swaig) for its properties.
+</ParamField>
+
+<ParamField path="ai_sidecar.permissions" type="object" toc={true}>
+  SWAIG permission overrides.
+</ParamField>
+
+<Indent>
+
+<ParamField path="permissions.swaig_allow_swml" type="boolean" default="true" toc={true}>
+  Whether SWAIG tools may run SWML on the call.
+</ParamField>
+
+<ParamField path="permissions.swaig_allow_settings" type="boolean" default="true" toc={true}>
+  Whether the sidecar accepts a `settings` action returned by a SWAIG tool.
+</ParamField>
+
+<ParamField path="permissions.swaig_set_global_data" type="boolean" default="true" toc={true}>
+  Has no effect: SWAIG tools can set and unset the sidecar's global data whatever this is set to.
+</ParamField>
+
+</Indent>
+
+<ParamField path="ai_sidecar.params" type="object" toc={true}>
+  Tuning options for the sidecar.
+
+  See [params](/docs/test-swml/reference/calling/ai-sidecar/params) for its properties.
+</ParamField>
+
+</Tab>
+
+<Tab title="action">
+
+<ParamField path="ai_sidecar.action" type="object" required={true} toc={true}>
+  To request a summary, send action.summarize with optional webhook and prompt. Relay forwards just that object. Start fields are ignored in this branch.
+</ParamField>
+
+<Indent>
+
+<ParamField path="action.summarize" type="object" required={true} toc={true}>
+  Send an object, even when there is no custom prompt or webhook.
+</ParamField>
+
+<Indent>
+
+<ParamField path="summarize.webhook" type="string" toc={true}>
+  The webhook URL the summary is sent to.
+</ParamField>
+
+<ParamField path="summarize.prompt" type="string" toc={true}>
+  The prompt used to write the summary.
+</ParamField>
+
+</Indent>
+
+</Indent>
+
+</Tab>
+
+</Tabs>
+
+## **Variables**
+
+### Read by the method
+
+<ParamField path="ai_agents_global_data" type="object" toc={true}>
+  Agent data shared through the call when global data persistence is enabled.
+</ParamField>
+
+### Set by the method
+
+<ParamField path="ai_agents_global_data" type="object" toc={true}>
+  Agent data shared through the call when global data persistence is enabled.
+</ParamField>
+
+### Other variables this step can update
+
+<ParamField path="answer_result" type={"\"success\" | \"failed\""} toc={true}>
+  Result of answering the call if this step invokes the answer operation.
+</ParamField>
+
+## Examples
+
+### Offer live advice while a sales agent speaks to a customer
+
+<CodeBlocks>
+
+<CodeBlock title="YAML">
+
+```yaml
+version: 1.0.0
+sections:
+  main:
+    - answer: {}
+    - ai_sidecar:
+        prompt: You are a real-time sales copilot. After each customer turn, give the
+          agent one concise piece of advice or call sidecar_skip if no advice is
+          needed.
+        lang: en-US
+        url: https://your-app.example.com/sidecar/events
+        hints:
+          - ACME
+          - Globex
+          - FedRAMP
+          - SOC 2
+        SWAIG:
+          defaults:
+            web_hook_url: https://your-app.example.com/sidecar/swaig
+          functions:
+            - function: lookup_account
+              description: Look up an account record.
+              parameters:
+                type: object
+                properties:
+                  customer_id:
+                    type: string
+                required:
+                  - customer_id
+    - connect:
+        from: "+12025550101"
+        to: "+12025550199"
+    - hangup: {}
+```
+
+</CodeBlock>
+
+<CodeBlock title="JSON">
+
+```json
+{
+  "version": "1.0.0",
+  "sections": {
+    "main": [
+      {
+        "answer": {}
+      },
+      {
+        "ai_sidecar": {
+          "prompt": "You are a real-time sales copilot. After each customer turn, give the agent one concise piece of advice or call sidecar_skip if no advice is needed.",
+          "lang": "en-US",
+          "url": "https://your-app.example.com/sidecar/events",
+          "hints": [
+            "ACME",
+            "Globex",
+            "FedRAMP",
+            "SOC 2"
+          ],
+          "SWAIG": {
+            "defaults": {
+              "web_hook_url": "https://your-app.example.com/sidecar/swaig"
+            },
+            "functions": [
+              {
+                "function": "lookup_account",
+                "description": "Look up an account record.",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "customer_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "customer_id"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "connect": {
+          "from": "+12025550101",
+          "to": "+12025550199"
+        }
+      },
+      {
+        "hangup": {}
+      }
+    ]
+  }
+}
+```
+
+</CodeBlock>
+
+</CodeBlocks>
