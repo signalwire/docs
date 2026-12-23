@@ -113,14 +113,14 @@ model SipDeviceParams {
   confirm_timeout?: int32;
 }
 
-@doc("Parameters for connecting a Call Fabric resource-address leg with `calling.connect`. `calling.dial` does not support this device type.")
-@summary("Call Fabric device parameters")
+@doc("Parameters for connecting a leg to a Resource Address with `calling.connect`. `calling.dial` does not support this device type.")
+@summary("Resource Address device parameters")
 model FabricDeviceParams {
-  @doc("Origination — E.164 or a resource address. When omitted, SignalWire fills in a caller ID.")
+  @doc("Origination — E.164 or a Resource Address. When omitted, SignalWire fills in a caller ID.")
   @example("+15551230001")
   from?: string;
 
-  @doc("Destination Call Fabric resource address, for example `/private/support`.")
+  @doc("Destination Resource Address, for example `/private/support`.")
   @example("/private/support")
   to: string;
 
@@ -269,7 +269,7 @@ model ConnectSipDevice extends ConnectDevice {
   params: SipDeviceParams;
 }
 
-@doc("Connect to a Call Fabric resource address.")
+@doc("Connect to a Resource Address. The device `type` is `fabric`.")
 model ConnectFabricDevice extends ConnectDevice {
   @example("fabric")
   type: "fabric";

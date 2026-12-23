@@ -34,7 +34,8 @@ using SignalWire.AsyncAPI;
   version the server SDKs use. Calling events, `messaging.send`, `signalwire.provision`,
   and `signalwire.receive` all require a `major` below `4`: on a connection at `4.0.0`,
   Calling events are not delivered as documented here and those methods are rejected
-  with `-32001`. Version `4.0.0` is for browser and Call Fabric clients.
+  with `-32001`. Version `4.0.0` is for browser clients and clients that sign in as a
+  Subscriber.
 
   Building a browser or mobile client instead? See the **Client** reference for the
   Call Fabric (`call.*`, `subscriber.*`) and WebRTC (`webrtc.*`) surface.

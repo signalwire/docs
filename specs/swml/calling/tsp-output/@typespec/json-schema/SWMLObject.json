@@ -578,7 +578,7 @@
                             ],
                             "minimum": 1,
                             "maximum": 100,
-                            "description": "The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.\nThe jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,\nand each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method."
+                            "description": "The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.\nThe jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,\nand each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method.\n\nA call also has a jump budget that every goto and transfer draws on: 32 jumps in total, and 8 in a row with no caller\ninteraction between them, such as a prompt that collects digits or speech, a record that saves a recording, or a connect\nthat connects. A jump that would exceed either limit hangs up the call instead of continuing, with the error\n`relay_script_too_many_transfers`. A jump skipped because of `max` doesn't count."
                         }
                     },
                     "required": [
@@ -2349,7 +2349,7 @@
                     "unevaluatedProperties": {
                         "not": {}
                     },
-                    "description": "Transfer the execution of the script to a different SWML section or URL.\nOnce the transfer is complete, the script will continue executing SWML from the new location.",
+                    "description": "Transfer the execution of the script to a different SWML section or URL.\nOnce the transfer is complete, the script will continue executing SWML from the new location.\nEvery transfer draws on a per-call jump budget that it shares with goto: 32 jumps in total,\nand 8 in a row with no caller interaction between them, such as a prompt that collects digits\nor speech, a record that saves a recording, or a connect that connects. A transfer that would\nexceed either limit hangs up the call instead of continuing, with the error\n`relay_script_too_many_transfers`.",
                     "title": "transfer"
                 }
             },
@@ -2457,6 +2457,9 @@
                                     "type": "integer"
                                 },
                                 {
+                                    "$ref": "#/$defs/PayNumericString"
+                                },
+                                {
                                     "$ref": "#/$defs/SWMLVar"
                                 }
                             ],
@@ -2464,12 +2467,15 @@
                             "examples": [
                                 3
                             ],
-                            "description": "Number of attempts the caller gets to enter each payment detail, such as the card number or expiration date.\nEach detail is counted separately. Set a value from `1` to `3`.\nValues outside that range are ignored, and the default `1` is used instead.\nWith the default `1`, the caller gets no retry after a failed entry."
+                            "description": "Number of attempts the caller gets to enter each payment detail, such as the card number or expiration date.\nEach detail is counted separately. Set a value from `1` to `3`.\nValues outside that range are ignored, and the default `1` is used instead.\nWith the default `1`, the caller gets no retry after a failed entry.\nAccepts an integer, a numeric string such as `\"3\"`, or a SWML variable."
                         },
                         "min_postal_code_length": {
                             "anyOf": [
                                 {
                                     "type": "integer"
+                                },
+                                {
+                                    "$ref": "#/$defs/PayNumericString"
                                 },
                                 {
                                     "$ref": "#/$defs/SWMLVar"
@@ -2479,7 +2485,7 @@
                             "examples": [
                                 5
                             ],
-                            "description": "The minimum length of the postal code the user must enter."
+                            "description": "The minimum length of the postal code the user must enter.\nAccepts an integer, a numeric string such as `\"5\"`, or a SWML variable."
                         },
                         "parameters": {
                             "type": "array",
@@ -2570,6 +2576,9 @@
                                     "type": "integer"
                                 },
                                 {
+                                    "$ref": "#/$defs/PayNumericString"
+                                },
+                                {
                                     "$ref": "#/$defs/SWMLVar"
                                 }
                             ],
@@ -2577,7 +2586,7 @@
                             "examples": [
                                 5
                             ],
-                            "description": "Limit in seconds that pay method waits for the caller to press another digit before moving on to validate the digits captured.\nValues below `3` are ignored, and the default `5` is used instead."
+                            "description": "Limit in seconds that pay method waits for the caller to press another digit before moving on to validate the digits captured.\nValues below `3` are ignored, and the default `5` is used instead.\nAccepts an integer, a numeric string such as `\"5\"`, or a SWML variable."
                         },
                         "token_type": {
                             "anyOf": [
@@ -3089,14 +3098,6 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
@@ -3414,7 +3415,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -3789,7 +3790,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4094,7 +4095,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4399,7 +4400,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4870,13 +4871,13 @@
                             "$ref": "#/$defs/SWMLVar"
                         }
                     ],
-                    "default": 250,
+                    "default": 100000,
                     "examples": [
                         50
                     ],
                     "minimum": 2,
-                    "maximum": 250,
-                    "description": "The maximum number of participants allowed in the conference. If the limit is reached, new participants will not be able to join. Maximum `250`. Default `250`."
+                    "maximum": 100000,
+                    "description": "The maximum number of participants allowed in the conference, from `2` to `100000`. If the limit is reached,\nnew participants will not be able to join. A value of `1`, or a number above `100000`, is replaced by `100000`.\nDefault `100000`."
                 },
                 "min_participants": {
                     "anyOf": [
@@ -4892,7 +4893,7 @@
                         1
                     ],
                     "minimum": 1,
-                    "maximum": 250,
+                    "maximum": 100000,
                     "description": "The number of participants that must join before the conference starts. Set it to `1` to let a single\nparticipant with `start_on_enter` start the conference. Use a value from 1 up to `max_participants`.\nWhen both are set, a `min_participants` larger than `max_participants` is rejected. An invalid number written\ndirectly in the document makes the document invalid, so it doesn't run. An invalid value that comes from a\nvariable, such as `0` or a number larger than `max_participants`, makes the join fail and sets\n`join_conference_result` to `failed`.\nLike `max_participants`, it is set when the conference is created; joining an existing conference doesn't change it.\nDefault `2`."
                 },
                 "record": {
@@ -5658,6 +5659,12 @@
             "format": "uri",
             "pattern": "^https://"
         },
+        "PayNumericString": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "A whole number written as a string, such as `\"5\"`.",
+            "title": "Numeric string"
+        },
         "PayParameters": {
             "type": "object",
             "properties": {
@@ -5861,7 +5868,7 @@
                         "gcloud.fr-FR-Neural2-B"
                     ],
                     "maxItems": 8,
-                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
+                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, or `grok`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
                 },
                 "model": {
                     "type": "string",
@@ -5884,7 +5891,7 @@
                     "examples": [
                         true
                     ],
-                    "description": "Lets the AI vary its speaking speed during the conversation. The speed behavior can be defined\nin the prompt of the AI.\nIMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia),\n[`ElevenLabs`](/docs/platform/voice/tts/elevenlabs),\n[`Rime`](/docs/platform/voice/tts/rime), [`Inworld`](/docs/platform/voice/tts/inworld),\n[`Smallest`](/docs/platform/voice/tts/smallest), and [`Fish`](/docs/platform/voice/tts/fish) TTS engines."
+                    "description": "Lets the AI vary its speaking speed during the conversation. The speed behavior can be defined\nin the prompt of the AI.\nIMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia),\n[`ElevenLabs`](/docs/platform/voice/tts/elevenlabs),\n[`Rime`](/docs/platform/voice/tts/rime), and [`Inworld`](/docs/platform/voice/tts/inworld) TTS engines."
                 },
                 "engine": {
                     "type": "string",
@@ -6156,14 +6163,6 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
@@ -6171,7 +6170,7 @@
                     "examples": [
                         "gpt-4o-mini"
                     ],
-                    "description": "The model for the conversation, used when `prompt.model` isn't set. Name a model on the supported list:\n`gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`,\n`gpt-6-luna`, `gpt-oss-120b`, or `gpt-oss-20b`, optionally as `model@provider` with the provider `openai`,\n`azure-openai`, or `anthropic`. Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error`\nwhose `error` is `model_substituted`. **Default:** `gpt-4o-mini`."
+                    "description": "The model for the conversation, used when `prompt.model` isn't set. Name a model on the supported list:\n`gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5.6-luna`,\nor `gpt-6-luna`. Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error`\nwhose `error` is `model_substituted`. **Default:** `gpt-4o-mini`."
                 },
                 "ai_name": {
                     "type": "string",
@@ -6651,14 +6650,6 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
@@ -6666,7 +6657,7 @@
                     "examples": [
                         "gpt-4o-mini"
                     ],
-                    "description": "The model that answers a turn the agent's model couldn't: a model name, or `model@provider`. When\nthe agent's model gives unusable replies (degenerate output twice in one request, a tool call written\nas text twice in one request, or provider refusals), the turn goes once to the rescue model, with the\nsame conversation, tools, and step. The next turn goes back to the agent's model. There is no rescue\nwhen the agent's model is the rescue model, when the name isn't a configured model, when the call\nisn't allowed to use the named model, or for HTTP errors and timeouts. To turn rescue off, set this to the agent's own model.\n**Default:** `gpt-6-luna`."
+                    "description": "The model that answers a turn the agent's model couldn't: a model name. When\nthe agent's model gives unusable replies (degenerate output twice in one request, a tool call written\nas text twice in one request, or provider refusals), the turn goes once to the rescue model, with the\nsame conversation, tools, and step. The next turn goes back to the agent's model. There is no rescue\nwhen the agent's model is the rescue model, when the name isn't a configured model, when the call\nisn't allowed to use the named model, or for HTTP errors and timeouts. To turn rescue off, set this to the agent's own model.\n**Default:** `gpt-6-luna`."
                 },
                 "enable_vision": {
                     "type": "boolean",
@@ -6750,41 +6741,6 @@
                     ],
                     "description": "Enables hold music during SWAIG processing."
                 },
-                "heygen_key": {
-                    "type": "string",
-                    "examples": [
-                        "YOUR_HEYGEN_KEY"
-                    ],
-                    "description": "HeyGen API key used by HeyGen Voice (`heygen.<voice>` voices). Without it, the platform's key is\nused. The key can contain only letters, digits, `-`, `_`, and `.`; a key with other characters\ndoesn't open. It needs HeyGen's `voices:write` scope."
-                },
-                "heygen_model": {
-                    "anyOf": [
-                        {
-                            "type": "string",
-                            "const": "heygen-voice-1-turbo"
-                        },
-                        {
-                            "type": "string",
-                            "const": "heygen-voice-1"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
-                    "default": "heygen-voice-1-turbo",
-                    "examples": [
-                        "heygen-voice-1"
-                    ],
-                    "description": "The HeyGen Voice model, used when the voice string doesn't name one (`heygen.<voice>:<model>`).\n`heygen-voice-1-turbo` has lower latency; `heygen-voice-1` has higher latency, especially on short\nphrases. Any other value uses the default. **Default:** `heygen-voice-1-turbo`."
-                },
-                "heygen_stream_first": {
-                    "type": "boolean",
-                    "default": true,
-                    "examples": [
-                        false
-                    ],
-                    "description": "Whether a HeyGen voice streams each reply's first sentence, so playback starts at its first audio\nwhile the rest is generated in the background. Set it to `false` to turn that streaming off.\n**Default:** `true`."
-                },
                 "ignore_backchannels": {
                     "type": "boolean",
                     "default": true,
@@ -6845,14 +6801,6 @@
                         {
                             "type": "string",
                             "const": "gpt-6-luna"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
                         },
                         {
                             "type": "string"
@@ -7325,14 +7273,6 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
@@ -7374,14 +7314,6 @@
                         {
                             "type": "string",
                             "const": "gpt-6-luna"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
                         },
                         {
                             "type": "string"
@@ -7622,14 +7554,6 @@
                         {
                             "type": "string",
                             "const": "gpt-6-luna"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
                         },
                         {
                             "type": "string"
@@ -8068,14 +7992,6 @@
                         {
                             "type": "string",
                             "const": "gpt-6-luna"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
                         },
                         {
                             "type": "string"
@@ -8990,7 +8906,7 @@
                             "examples": [
                                 "gpt-6-luna"
                             ],
-                            "description": "The model that writes the AI summaries.\nA name containing `gpt-6-luna`, `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-oss-120b`, or `gpt-oss-20b`,\nin any case, selects that model. Any other value uses the default."
+                            "description": "The model that writes the AI summaries.\nA name containing `gpt-6-luna`, `gpt-4o-mini`, or `gpt-4.1-mini`,\nin any case, selects that model. Any other value uses the default."
                         },
                         "hints": {
                             "anyOf": [
@@ -9113,7 +9029,7 @@
                             "examples": [
                                 "gpt-6-luna"
                             ],
-                            "description": "The model that translates each utterance and writes the AI summaries.\nA name containing `gpt-6-luna`, `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-oss-120b`, or `gpt-oss-20b`,\nin any case, selects that model. Any other value uses the default."
+                            "description": "The model that translates each utterance and writes the AI summaries.\nA name containing `gpt-6-luna`, `gpt-4o-mini`, or `gpt-4.1-mini`,\nin any case, selects that model. Any other value uses the default."
                         },
                         "filter_from": {
                             "anyOf": [
@@ -9604,22 +9520,6 @@
                     "minimum": 0,
                     "maximum": 2,
                     "description": "Controls the randomness and expressiveness of the generated speech. Lower values produce a more consistent, predictable delivery; higher values introduce more variation. IMPORTANT: Only works with the Inworld TTS engine."
-                },
-                "expressiveness_boost": {
-                    "anyOf": [
-                        {
-                            "type": "number"
-                        },
-                        {
-                            "type": "string"
-                        }
-                    ],
-                    "examples": [
-                        0.5
-                    ],
-                    "minimum": 0,
-                    "maximum": 1,
-                    "description": "How expressive the voice is, from `0` to `1`. HeyGen suggests `0.5` to keep a voice's character.\nA string that holds only a number is also accepted. A value out of range or not a number isn't sent,\nand HeyGen's default applies. IMPORTANT: Only works with the HeyGen TTS engine."
                 }
             },
             "unevaluatedProperties": {
@@ -9653,7 +9553,7 @@
                         "gcloud.fr-FR-Neural2-B"
                     ],
                     "maxItems": 8,
-                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
+                    "description": "Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional\n`:<model id>` suffix for engines that offer a choice of model.\nSelect engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,\n`inworld`, `groq-tts`, or `grok`.\nFor example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.\nAlways name the engine: a bare voice id resolves against a default engine that can change.\nSupply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,\nand when it fails, the agent goes on with the next voice that opens, then `ai.fallback_voice`.\nSee [voice fallback](/docs/swml/reference/calling/ai#voice-fallback).\nAn entry with no voice takes one from the `default_voice` SWML variable when it is set."
                 },
                 "model": {
                     "type": "string",
@@ -11257,21 +11157,13 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
                     "examples": [
                         "gpt-6-luna"
                     ],
-                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list, optionally with its provider as `model@provider`, where the provider\nis `openai`, `azure-openai`, or `anthropic` (`gpt-6-luna@azure-openai`). Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
+                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list. Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
                 },
                 "reasoning_effort": {
                     "anyOf": [
@@ -11472,21 +11364,13 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
                     "examples": [
                         "gpt-6-luna"
                     ],
-                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list, optionally with its provider as `model@provider`, where the provider\nis `openai`, `azure-openai`, or `anthropic` (`gpt-6-luna@azure-openai`). Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
+                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list. Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
                 },
                 "reasoning_effort": {
                     "anyOf": [
@@ -11688,21 +11572,13 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
                     "examples": [
                         "gpt-6-luna"
                     ],
-                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list, optionally with its provider as `model@provider`, where the provider\nis `openai`, `azure-openai`, or `anthropic` (`gpt-6-luna@azure-openai`). Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
+                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list. Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
                 },
                 "reasoning_effort": {
                     "anyOf": [
@@ -11914,21 +11790,13 @@
                             "const": "gpt-6-luna"
                         },
                         {
-                            "type": "string",
-                            "const": "gpt-oss-120b"
-                        },
-                        {
-                            "type": "string",
-                            "const": "gpt-oss-20b"
-                        },
-                        {
                             "type": "string"
                         }
                     ],
                     "examples": [
                         "gpt-6-luna"
                     ],
-                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list, optionally with its provider as `model@provider`, where the provider\nis `openai`, `azure-openai`, or `anthropic` (`gpt-6-luna@azure-openai`). Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
+                    "description": "The AI model to use for this prompt. On `prompt`, it takes precedence over `params.ai_model`.\nOn `post_prompt`, it selects the model that writes the summary; when omitted, the agent's model is used.\nName a model on the supported list. Any other name runs as `gpt-4o-mini`, and the\ncall gets a non-fatal `calling.error` whose `error` is `model_substituted` (`post_model_substituted` for\n`post_prompt`). If no model is available at all, the agent doesn't start."
                 },
                 "reasoning_effort": {
                     "anyOf": [

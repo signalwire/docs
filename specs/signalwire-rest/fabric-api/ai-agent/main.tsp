@@ -109,7 +109,7 @@ namespace SignalWireAPI.Fabric.AIAgents {
         description: "Replace an AI agent's prompt while leaving its other settings unchanged.",
       }
     )
-    @patch(#{ implicitOptionality: true })
+    @patch
     update(...AIAgentPathID, ...AIAgentUpdateRequest):
       | {
           @statusCode statusCode: 200;
