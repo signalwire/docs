@@ -99,9 +99,20 @@ function isNamedModel(t: Type): t is Model {
   return t.kind === "Model" && !!t.name && t.name !== "Array" && t.name !== "Record" && !t.indexer;
 }
 
+/** A named array model (`model Tags is string[]`): Array's integer indexer under its own name. */
+function isNamedArrayModel(t: Type): t is Model {
+  return (
+    t.kind === "Model" &&
+    !!t.name &&
+    t.name !== "Array" &&
+    t.indexer?.key.name === "integer" &&
+    t.properties.size === 0
+  );
+}
+
 /** True for types that should be emitted as a named component and `$ref`'d. */
 function isRefworthy(t: Type): boolean {
-  return isNamedModel(t) || (t.kind === "Union" && !!t.name);
+  return isNamedModel(t) || isNamedArrayModel(t) || (t.kind === "Union" && !!t.name);
 }
 
 /** JSON-Schema for a set of literal values, inferring `type` from the values. */
@@ -335,6 +346,16 @@ export function typeToSchema(
           additionalProperties: schemaForType(program, type.indexer.value, ref, excluded),
         };
       }
+      // A named array model is still an array, carrying its own constraints and doc.
+      if (isNamedArrayModel(type) && type.indexer) {
+        const arr = applyConstraints(program, type, {
+          type: "array",
+          items: schemaForType(program, type.indexer.value, ref, excluded),
+        });
+        const doc = getDoc(program, type);
+        if (doc) arr.description = doc;
+        return arr;
+      }
       return ownObjectSchema(program, type, ref, excluded);
     }
     case "Union":
@@ -399,6 +420,14 @@ export function createSchemaRegistry(program: Program, serviceNamespace?: Namesp
         // A named union that collapses to a single named survivor resolves to a bare
         // `$ref`; wrap it so the component stays a Schema Object.
         schemas[name] = "$ref" in u ? { allOf: [u] } : u;
+      }
+      return { $ref: `#/components/schemas/${name}` };
+    }
+    if (isNamedArrayModel(t)) {
+      const name = nameFor(t);
+      if (!schemas[name]) {
+        schemas[name] = {}; // cycle guard
+        schemas[name] = typeToSchema(program, t, refFor, excluded) as AsyncAPISchema;
       }
       return { $ref: `#/components/schemas/${name}` };
     }
