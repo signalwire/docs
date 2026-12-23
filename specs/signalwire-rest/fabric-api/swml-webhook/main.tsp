@@ -72,7 +72,7 @@ namespace SignalWireAPI.Fabric.SWMLWebhooks {
       
       ${anyTokenPermissions<"_Calling_, _Messaging_, _Fax_, or _Video_">}
       """)
-    @patch(#{ implicitOptionality: true })
+    @patch
     update(...SWMLWebhookID, ...SWMLWebhookUpdateRequest):
       | {
           @statusCode statusCode: 200;

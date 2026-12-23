@@ -81,7 +81,7 @@ namespace SignalWireAPI.Project.Tokens {
       
       Valid options are: calling, chat, datasphere, fax, management, messaging, numbers, pubsub, storage, tasking, and video
       """)
-    @patch(#{ implicitOptionality: true })
+    @patch
     update(
       @path
       @doc("The unique identifier of the token to update.")
