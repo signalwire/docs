@@ -12,6 +12,13 @@ namespace SWML.Calling;
 @pattern("^https://")
 scalar PayConnectorUrl extends url;
 
+// `timeout`, `max_attempts` and `min_postal_code_length` are read as a number or as a numeric
+// string, which is what the Server SDK `pay()` helpers send.
+@summary("Numeric string")
+@doc("A whole number written as a string, such as `\"5\"`.")
+@pattern("^[0-9]+$")
+scalar PayNumericString extends string;
+
 @summary("pay Method")
 model Pay {
   @doc("""
@@ -54,13 +61,17 @@ model Pay {
       Each detail is counted separately. Set a value from `1` to `3`.
       Values outside that range are ignored, and the default `1` is used instead.
       With the default `1`, the caller gets no retry after a failed entry.
+      Accepts an integer, a numeric string such as `"3"`, or a SWML variable.
       """)
     @example(3)
-    max_attempts?: integer | SWMLVar = 1;
+    max_attempts?: integer | PayNumericString | SWMLVar = 1;
 
-    @doc("The minimum length of the postal code the user must enter.")
+    @doc("""
+      The minimum length of the postal code the user must enter.
+      Accepts an integer, a numeric string such as `"5"`, or a SWML variable.
+      """)
     @example(5)
-    min_postal_code_length?: integer | SWMLVar = 0;
+    min_postal_code_length?: integer | PayNumericString | SWMLVar = 0;
 
     @doc("Array of parameter objects to pass to your payment processor. The parameters are user-defined key-value pairs.")
     parameters?: PayParameters[];
@@ -128,9 +139,10 @@ model Pay {
     @doc("""
       Limit in seconds that pay method waits for the caller to press another digit before moving on to validate the digits captured.
       Values below `3` are ignored, and the default `5` is used instead.
+      Accepts an integer, a numeric string such as `"5"`, or a SWML variable.
       """)
     @example(5)
-    timeout?: integer | SWMLVar = 5;
+    timeout?: integer | PayNumericString | SWMLVar = 5;
 
     @doc("""
       Whether the payment is a one off payment or re-occurring.
