@@ -11,6 +11,9 @@ max-toc-depth: 3
 [functions-fillers]: /docs/swml/reference/calling/ai/swaig/functions
 [ai-languages-params]: /docs/swml/reference/calling/ai/languages#paramssimilarity
 [ai-languages]: /docs/swml/reference/calling/ai/languages
+[ai-languages-auto-emotion]: /docs/swml/reference/calling/ai/languages#languagesauto_emotion
+[cartesia]: /docs/platform/voice/tts/cartesia
+[elevenlabs]: /docs/platform/voice/tts/elevenlabs
 [ai-multilingual]: /docs/swml/reference/calling/ai/multilingual
 [post-prompt-url]: /docs/swml/reference/calling/ai#post_prompt_url
 [get-visual-input]: /docs/swml/reference/calling/ai/swaig#internal_fillersget_visual_input
@@ -30,7 +33,7 @@ Timing parameters take a number or a duration string such as `"1.5s"` or `"20m"`
 <Indent>
 
 <ParamField path="params.ai_model" type="string" default="gpt-4o-mini" toc={true}>
-  The AI model for the conversation, used when [`prompt.model`](/docs/swml/reference/calling/ai/prompt#promptmodel) isn't set. Name a model on the [supported model list](/docs/swml/reference/calling/ai/prompt#supported-models), optionally as `model@provider`. Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error` whose `error` is `model_substituted`.
+  The AI model for the conversation, used when [`prompt.model`](/docs/swml/reference/calling/ai/prompt#promptmodel) isn't set. Name a model on the [supported model list](/docs/swml/reference/calling/ai/prompt#supported-models). Any other name runs as `gpt-4o-mini`, and the call gets a non-fatal `calling.error` whose `error` is `model_substituted`.
 </ParamField>
 
 <ParamField path="params.ai_name" type="string" default="computer" toc={true}>
@@ -168,7 +171,7 @@ Timing parameters take a number or a duration string such as `"1.5s"` or `"20m"`
 
 
 <ParamField path="params.rescue_model" type="string" default="gpt-6-luna" toc={true}>
-  The model that answers a turn the agent's model couldn't. A model name, or `model@provider`. When the agent's model gives unusable replies, the turn goes once to the rescue model instead of the platform retrying the same model until the call fails. The rescue model gets the same conversation, tools, and step, and its reply is spoken and kept like any other. The next turn goes back to the agent's model.
+  The model that answers a turn the agent's model couldn't. A model name. When the agent's model gives unusable replies, the turn goes once to the rescue model instead of the platform retrying the same model until the call fails. The rescue model gets the same conversation, tools, and step, and its reply is spoken and kept like any other. The next turn goes back to the agent's model.
 
   A turn goes to the rescue model when any of these happens:
 
@@ -353,12 +356,31 @@ Customize the AI agent's voice output, including volume control, voice character
 
 
 <ParamField path="params.max_emotion" type="integer" toc={true}>
-  Has no effect and can be omitted. Setting it does not change the voice.
+  Has no effect and can be omitted. Setting it does not change the voice. To direct how the AI speaks, use [`params.speech_markup`](#paramsspeech_markup).
 </ParamField>
 
 
 <ParamField path="params.speech_gen_quick_stops" type="integer" default="3" toc={true}>
   Number of quick stops for speech generation. Allowed values from `0`-`10`.
+</ParamField>
+
+
+<ParamField path="params.speech_markup" type="boolean" default="false" toc={true}>
+  Lets the AI direct how its replies are spoken. With speech markup on, the model can write a direction in square brackets, such as `[cheerful]` or `[speaking slowly]`, before the words it shapes. A direction holds until the next one or the end of the reply. The model can also write sounds, such as `[laughs]`, `[sigh]`, or `[whispers]`. Each voice performs, translates, or removes the markup, and the transcripts SignalWire sends you, such as the call log and post-prompt data, show each reply without it.
+
+  The platform tells the model only that bracketed directions and sounds are performed, not read aloud. Your prompt must say which ones to use, and when: for example, "When the caller shares good news, start your reply with `[cheerful]`."
+
+  How each voice handles the markup:
+
+  - Performed as written: [ElevenLabs][elevenlabs] voices on the `eleven_v3`, `eleven_v4`, or `eleven_v4_turbo` model.
+  - Translated: [Cartesia][cartesia] voices turn a direction into the closest Cartesia emotion, or drop it when none is close. They turn a laugh into Cartesia laughter and drop other sounds.
+  - Removed before speaking: every other voice, including ElevenLabs voices on any other model.
+
+  A sound can also be written in angle brackets or parentheses, such as `<laugh>` or `(laughs)`, when it's one of these: `argh`, `breath`, `heavy breath`, `exhales`, `cackle`, `cheer`, `chuckle`, `cough`, `cry`, `gasp`, `giggle`, `groan`, `growl`, `grunt`, `grr`, `hiss`, `laugh`, `moan`, `pant`, `pff`, `scream`, `shout`, `shriek`, `sigh`, `sneeze`, `snicker`, `snort`, `sob`, `throat-clearing`, `tsk`, `whimper`, `whispers`, `yawn`, `short pause`, or `long pause`. Any capitalization or word form matches, such as `Laughs` or `sighing`. Double brackets (`[[…]]`), an unclosed bracket, and bracketed text over 80 characters aren't markup.
+
+  Text the agent speaks from a SWAIG `say` action or a filler is handled the same way.
+
+  With speech markup off, bracketed text reaches the voice as written and shows in transcripts. [`languages[].auto_emotion`][ai-languages-auto-emotion] also turns speech markup on; setting this param overrides it.
 </ParamField>
 
 
@@ -597,6 +619,10 @@ Configure SignalWire AI Gateway (SWAIG) function capabilities, including permiss
 
 <ParamField path="params.function_wait_for_talking" type="boolean" default="false" toc={true}>
   If `true`, the AI will wait for any [`filler`][functions-fillers] to finish playing before executing a function. If `false`, the AI will asynchronously execute a function while playing a filler.
+</ParamField>
+
+<ParamField path="params.function_filler_sequence_gap_ms" type="integer | string" default="1200" toc={true}>
+  How long the call has to be quiet, in milliseconds, before the next phrase of a function filler's [wait script][functions-fillers] is spoken. It isn't a fixed interval: the wait starts over whenever something plays, such as the previous phrase or the function's `wait_file`, so a long phrase is never talked over. A value of `0` or less keeps the default. Also accepts a duration, such as `"1.5s"`.
 </ParamField>
 
 <ParamField path="params.functions_on_no_response" type="boolean" default="false" toc={true}>

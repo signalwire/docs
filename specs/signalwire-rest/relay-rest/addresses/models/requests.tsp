@@ -56,8 +56,8 @@ model CreateAddressRequest {
   postal_code: string;
 
   @doc("""
-    Applies to US addresses only. When `true` and `country` is `US`, the address is validated against
-    the carrier before it is stored. For any other `country` the flag is ignored and the response
+    Applies to US and Canadian addresses only. When `true` and `country` is `US` or `CA`, the address is
+    validated against the carrier before it is stored. For any other `country` the flag is ignored and the response
     returns `emergency_enabled: false`. Defaults to `false`, which stores the address without carrier
     validation.
     """)
@@ -123,8 +123,8 @@ model UpdateAddressRequest {
   postal_code: string;
 
   @doc("""
-    Applies to US addresses only. When `true` and `country` is `US`, the address is validated against
-    the carrier before it is stored. For any other `country` the flag is ignored and the response
+    Applies to US and Canadian addresses only. When `true` and `country` is `US` or `CA`, the address is
+    validated against the carrier before it is stored. For any other `country` the flag is ignored and the response
     returns `emergency_enabled: false`. Defaults to `false`, which stores the address without carrier
     validation.
     """)
