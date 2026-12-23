@@ -1635,8 +1635,7 @@ model FabricAiTranslateConversationLogEvent
   is SignalwireEvent<typeof fabricAiTranslateConversationLog, FabricAiTranslateConversationLogParams>;
 
 // ===========================================================================
-// Conference events (room.*, rooms.*, member.promoted/demoted, recording.*,
-// playback.*, stream.*)
+// Conference events (room.*, rooms.*, recording.*, playback.*, stream.*)
 // ===========================================================================
 
 // ── room.started ─────────────────────────────────────────────────────────────
@@ -1728,54 +1727,6 @@ const fabricRoomsSubscribed = "rooms.subscribed";
 @extension("x-fern-display-name", fabricRoomsSubscribed)
 model RoomsSubscribedEvent
   is SignalwireEvent<typeof fabricRoomsSubscribed, RoomsSubscribedParams>;
-
-// ── member.promoted ──────────────────────────────────────────────────────────
-@doc("Payload of the `member.promoted` event: the member that was promoted from audience to participant.")
-@summary("Member promoted event payload")
-model MemberPromotedParams {
-  @doc("The room ID.")
-  room_id: string;
-
-  @doc("The room session ID.")
-  room_session_id: string;
-
-  @doc("The ID of the member that was promoted.")
-  member_id: string;
-
-  @doc("Your refreshed authorization for this connection, reflecting the capabilities gained by the promotion. Treat it as opaque. A `signalwire.authorization.state` event with the matching reconnect state follows.")
-  authorization: Record<unknown>;
-}
-
-const fabricMemberPromoted = "member.promoted";
-@doc("Fires on the promoted participant's own connection when it is promoted from audience to full member. Delivers the member ID and the connection's refreshed `authorization`; a `signalwire.authorization.state` event follows.")
-@summary(fabricMemberPromoted)
-@extension("x-fern-display-name", fabricMemberPromoted)
-model MemberPromotedEvent
-  is SignalwireEvent<typeof fabricMemberPromoted, MemberPromotedParams>;
-
-// ── member.demoted ───────────────────────────────────────────────────────────
-@doc("Payload of the `member.demoted` event: the member that was demoted from participant to audience.")
-@summary("Member demoted event payload")
-model MemberDemotedParams {
-  @doc("The room ID.")
-  room_id: string;
-
-  @doc("The room session ID.")
-  room_session_id: string;
-
-  @doc("The ID of the member that was demoted.")
-  member_id: string;
-
-  @doc("Your refreshed authorization for this connection, reflecting the capabilities lost by the demotion. Treat it as opaque. A `signalwire.authorization.state` event with the matching reconnect state follows.")
-  authorization: Record<unknown>;
-}
-
-const fabricMemberDemoted = "member.demoted";
-@doc("Fires on the demoted member's own connection when it is demoted to an audience participant. Delivers the member ID and the connection's refreshed `authorization`; a `signalwire.authorization.state` event follows.")
-@summary(fabricMemberDemoted)
-@extension("x-fern-display-name", fabricMemberDemoted)
-model MemberDemotedEvent
-  is SignalwireEvent<typeof fabricMemberDemoted, MemberDemotedParams>;
 
 // ── recording.started / recording.updated / recording.ended ──────────────────
 @doc("Payload of the `recording.*` events: the room and the recording that changed state.")
