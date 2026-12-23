@@ -5,14 +5,14 @@ using SignalWire.AsyncAPI;
 namespace Relay.Fabric;
 
 @doc("""
-  A member of a Call Fabric conference — one participant's state. Carried on the
+  A member of a conference — one participant's state. Carried on the
   `member.updated`, `member.joined`, and `member.left` events and returned by
   `call.member.list` in a conference. Fields match the Video API's `Member`.
 
   On a 1:1 (non-conference) call, member data uses the `CallMember` shape instead,
   keyed by `member_id` rather than `id`.
   """)
-@summary("Call Fabric member")
+@summary("Fabric member")
 model Member {
   @doc("The member ID.")
   @example("c2a1e9f4-6b3d-4e7a-8f1c-2d3e4f5a6b7c")
@@ -80,13 +80,13 @@ model Member {
 }
 
 @doc("""
-  The member object for a 1:1 (non-conference) Call Fabric call. Carried on
+  The member object for a 1:1 (non-conference) call. Carried on
   `member.joined` and `member.left`, inside `call.joined`'s `room_session.members`, and
   returned by `call.member.list` on a 1:1 call. Unlike the conference `Member`, it is
   keyed by `member_id` (no `id`) and has no volume, sensitivity, or position fields. The
   boolean state fields report their defaults.
   """)
-@summary("Call Fabric 1:1 member")
+@summary("Fabric 1:1 member")
 model CallMember {
   @doc("The member ID. Equals the member's call ID.")
   @example("c2a1e9f4-6b3d-4e7a-8f1c-2d3e4f5a6b7c")
@@ -117,7 +117,7 @@ model CallMember {
   @doc("The call that created this member's call, when there is one.")
   parent_id?: string;
 
-  @doc("The Resource address the call is associated with, when known.")
+  @doc("The Resource Address the call is associated with, when known.")
   address_id?: string;
 
   @doc("The subscriber the call belongs to, when known.")
@@ -168,7 +168,7 @@ model TalkingMember {
   talking: boolean;
 }
 
-@doc("One layer of a Call Fabric video layout — a positioned region that can show a member's video or a played file.")
+@doc("One layer of a video layout — a positioned region that can show a member's video or a played file.")
 @summary("Layout layer")
 model LayoutLayer {
   @doc("The layer's index in the layout.")
@@ -205,7 +205,7 @@ model LayoutLayer {
   height: int32;
 }
 
-@doc("A Call Fabric video layout, as delivered on the `layout.changed` event.")
+@doc("A video layout, as delivered on the `layout.changed` event.")
 @summary("Layout")
 model LayoutInfo {
   @doc("The room ID.")
@@ -223,7 +223,7 @@ model LayoutInfo {
 }
 
 @doc("""
-  The full state of a Call Fabric room session — the shared conference a set of members
+  The full state of a room session — the shared conference a set of members
   are in. Delivered on `room.updated`. Fields match the Video API's Room Session.
   """)
 @summary("Room session")
@@ -327,7 +327,7 @@ model CallRoomSession {
   playbacks?: Record<unknown>[];
 }
 
-@doc("A Call Fabric room recording, as carried on the `recording.*` events and in a room session's `recordings` collection.")
+@doc("A room recording, as carried on the `recording.*` events and in a room session's `recordings` collection.")
 @summary("Recording")
 model RecordingInfo {
   @doc("The recording ID.")
@@ -351,7 +351,7 @@ model RecordingInfo {
   ended_at?: float64;
 }
 
-@doc("A Call Fabric RTMP stream, as carried on the `stream.*` events and in a room session's `streams` collection.")
+@doc("An RTMP stream, as carried on the `stream.*` events and in a room session's `streams` collection.")
 @summary("Stream")
 model StreamInfo {
   @doc("The stream ID.")
@@ -379,7 +379,7 @@ model StreamInfo {
   ended_at?: float64;
 }
 
-@doc("A Call Fabric media playback, as carried on the `playback.*` events and in a room session's `playbacks` collection.")
+@doc("A media playback, as carried on the `playback.*` events and in a room session's `playbacks` collection.")
 @summary("Playback")
 model PlaybackInfo {
   @doc("The playback ID.")

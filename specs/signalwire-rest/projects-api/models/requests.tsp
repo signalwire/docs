@@ -42,7 +42,7 @@ model UpdateProjectRequest {
   @doc("The name of the project.")
   @maxLength(250)
   @example("Acme Staging (EU)")
-  name: string;
+  name?: string;
 
   @doc("When enabled, recordings created within the project require authentication to access.")
   @example(true)

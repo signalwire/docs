@@ -5,11 +5,11 @@ using SignalWire.AsyncAPI;
 namespace Relay.Fabric;
 
 @doc("""
-  The standard result envelope returned by Call Fabric methods: a status `code` and a
-  `message`. Most methods return exactly this; `call.member.list` and
-  `call.layout.list` add a field on top.
+  The standard result envelope returned by the `call.*` and `subscriber.*` methods: a
+  status `code` and a `message`. Most methods return exactly this; `call.member.list`
+  and `call.layout.list` add a field on top.
   """)
-@summary("Call Fabric result (base)")
+@summary("Fabric result (base)")
 model FabricResult {
   @doc("""
     Result code as a string. `"200"` is success. Failures use `"400"` (bad request),
@@ -28,11 +28,11 @@ model FabricResult {
 }
 
 @doc("""
-  Addresses a call leg in a Call Fabric session. Call Fabric identifies legs explicitly
-  with `{node_id, call_id, member_id}`. Capture these from your `call.state` and member
+  Addresses a call leg. The `call.*` methods identify legs explicitly with
+  `{node_id, call_id, member_id}`. Capture these from your `call.state` and member
   events and echo them back on later requests.
   """)
-@summary("Call Fabric target")
+@summary("Fabric target")
 model Target {
   @doc("The node the target's call leg lives on.")
   @example("a3f1c2d4-5e6f-7a8b-9c0d-1e2f3a4b5c6d")
@@ -63,8 +63,8 @@ model TargetPosition {
   position: string;
 }
 
-@doc("The state a Call Fabric call leg has moved into.")
-@summary("Call Fabric call state")
+@doc("The state a call leg has moved into.")
+@summary("Fabric call state")
 union FabricCallState {
   "created",
   "ringing",

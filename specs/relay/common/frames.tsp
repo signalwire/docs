@@ -58,7 +58,7 @@ model JsonRpcResponse<Result> {
   - `-32003` — not allowed (the connection lacks the scope/permission for this request)
   - `-32004` — not available (the service that handles this request could not be reached; retry later)
   - `-32005` — connection limit reached (your project already has the maximum number of open connections; returned on `signalwire.connect`)
-  - `-32600` — invalid request (the request does not apply to this connection — for example, a Call Fabric request on a token that does not identify a subscriber)
+  - `-32600` — invalid request (the request does not apply to this connection — for example, `subscriber.online` on a token that does not identify a Subscriber)
   - `-32601` — method not found
   - `-32602` — invalid params (a required parameter is missing or malformed)
   - `-32603` — internal error
@@ -159,11 +159,11 @@ model SignalwireEvent<EventType extends string, Data> {
     @example(1712345678.842)
     timestamp: float64;
 
-    @doc("Your project ID. Present on Calling events and most Call Fabric events; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
+    @doc("Your project ID. Present on Calling events and on most other events, including `call.state`, `ai.*`, and `user_event`; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
     @example("b1c2d3e4-f5a6-7b8c-9d0e-1f2a3b4c5d6e")
     project_id?: string;
 
-    @doc("Your space ID. Present on Calling events and most Call Fabric events; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
+    @doc("Your space ID. Present on Calling events and on most other events, including `call.state`, `ai.*`, and `user_event`; absent on `call.joined`, `call.left`, `member.joined`, and `member.left`.")
     @example("c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f")
     space_id?: string;
 
@@ -393,13 +393,13 @@ model WebRTCEvent<EventType extends string, Data> {
 }
 
 @doc("""
-  A server-pushed `signalwire.event` frame for Call Fabric Conversation events
+  A server-pushed `signalwire.event` frame for a Subscriber's Conversation events
   (`conversation.message`, `conversation.message.updated`, `conversation.joined`,
-  `conversation.broadcast`). These Call Fabric Conversation events use a different envelope
+  `conversation.broadcast`). These Conversation events use a different envelope
   from the standard `SignalwireEvent`: `timestamp` is delivered as a **string**-encoded
   epoch value (not a numeric `float64`), and the three non-broadcast events carry an
   envelope-level `is_author` flag (supplied via `EnvelopeExtra`). Empty (nothing added) on
-  broadcast. `event_channel` is the subscriber's Conversation stream. `Data` is the
+  broadcast. `event_channel` is the Subscriber's Conversation stream. `Data` is the
   event-specific payload at `params.params`.
   """)
 @summary("Conversation event frame")
