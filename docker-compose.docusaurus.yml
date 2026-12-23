@@ -1,0 +1,69 @@
+# Local run of the Docusaurus docs site. Both services answer on http://localhost:8080/docs.
+#
+# Serve the build you already have in website/build (starts in a second; nothing is built).
+# Restart it after a rebuild, or after a change to nginx.conf or the redirect maps:
+#
+#   docker compose -f docker-compose.docusaurus.yml up docs-local
+#   docker compose -f docker-compose.docusaurus.yml restart docs-local
+#
+# Build and run the real image (Dockerfile.docusaurus, a full site build):
+#
+#   docker compose -f docker-compose.docusaurus.yml up --build docs
+#
+# Check either one:  yarn --cwd website test:nginx --url http://localhost:8080
+# Stop:              docker compose -f docker-compose.docusaurus.yml --profile '*' down
+#
+# The site searches SignalWire's production Typesense server. To try a change to
+# website/deploy/search/ first, run the scraper against a local one (about 3 minutes):
+#
+#   docker compose -f docker-compose.docusaurus.yml --profile local --profile search \
+#     run --rm docs-scraper
+#
+# Then query it at http://localhost:8108 with the API key local-dev-api-key.
+
+services:
+  docs:
+    build:
+      context: .
+      dockerfile: Dockerfile.docusaurus
+    ports:
+      - "8080:80"
+
+  # Same nginx image and config as Dockerfile.docusaurus's serve stage, on the host's build.
+  docs-local:
+    profiles: [local]
+    image: nginx:1.31-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./website/provisioning/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./website/provisioning/nginx/redirects.map:/etc/nginx/redirects.map:ro
+      - ./website/provisioning/nginx/redirects-temporary.map:/etc/nginx/redirects-temporary.map:ro
+      - ./website/build:/usr/share/nginx/html/docs:ro
+
+  typesense:
+    profiles: [search]
+    # The production server behaves like 26 or 27; newer versions accept options it rejects.
+    image: typesense/typesense:27.1
+    command: "--data-dir /data --api-key=local-dev-api-key --enable-cors"
+    ports:
+      - "8108:8108"
+    volumes:
+      - typesense-data:/data
+
+  docs-scraper:
+    profiles: [search]
+    image: typesense/docsearch-scraper:0.12.2
+    depends_on: [docs-local, typesense]
+    environment:
+      TYPESENSE_API_KEY: local-dev-api-key
+      TYPESENSE_HOST: typesense
+      TYPESENSE_PORT: "8108"
+      TYPESENSE_PROTOCOL: http
+      SCRAPE_ORIGIN: http://docs-local
+    volumes:
+      - ./website/deploy/search:/search:ro
+    entrypoint: [pipenv, run, python, /search/scrape.py]
+
+volumes:
+  typesense-data:

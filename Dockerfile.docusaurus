@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1.7
+#
+# signalwire.com/docs on Docusaurus: builds the site and serves it with nginx
+# under /docs, replacing the Fern self-hosted image (Dockerfile). Redirects are
+# nginx maps generated from fern/redirects.yml: website/provisioning/nginx/.
+#
+#   docker build -f Dockerfile.docusaurus -t signalwire-docs .
+#   docker run --rm -p 8080:80 signalwire-docs        # http://localhost:8080/docs
+#
+# Give Docker at least 12 GB of memory: the site build peaks near 9 GB and was killed in a
+# 10 GB VM.
+#
+# To run nginx on a build you already have, skip this file:
+#
+#   docker compose -f docker-compose.docusaurus.yml up docs-local
+#
+# Sitemap lastmod comes from git history, so build from a full
+# clone (the context's .git is used when present; without it the sitemap has
+# no lastmod). Details: website/README.md and website/migration/notes/platform.md.
+
+# ---- build -----------------------------------------------------------------
+FROM node:22-bookworm AS build
+WORKDIR /repo
+ENV NODE_OPTIONS=--max-old-space-size=8192 \
+    DOCUSAURUS_TELEMETRY_DISABLED=1
+
+# Workspace manifests first, for the dependency layer cache. specs/ is copied
+# whole because its emitters are workspaces too, website/vendor/ because
+# website/package.json depends on the tarball in it.
+COPY package.json yarn.lock ./
+COPY website/package.json website/package.json
+COPY website/vendor/ website/vendor/
+COPY specs/ specs/
+RUN yarn install --frozen-lockfile --network-timeout 600000
+
+COPY . .
+
+# gen:api, migrate:content, gen:redirects, then docusaurus build.
+RUN git config --global --add safe.directory /repo || true
+RUN yarn build:site
+
+# ---- serve -----------------------------------------------------------------
+FROM nginx:1.31-alpine
+COPY --from=build /repo/website/provisioning/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY --from=build /repo/website/provisioning/nginx/redirects.map /etc/nginx/redirects.map
+COPY --from=build /repo/website/provisioning/nginx/redirects-temporary.map /etc/nginx/redirects-temporary.map
+COPY --from=build /repo/website/build/ /usr/share/nginx/html/docs/
+
+# Test nginx configuration
+RUN nginx -t
+
+EXPOSE 80
