@@ -67,16 +67,29 @@ agent.run();
 ```go
 package main
 
-import "github.com/signalwire/signalwire-agents-go/pkg/prefabs"
+import "github.com/signalwire/signalwire-go/v3/pkg/prefabs"
 
 func main() {
-    agent := prefabs.NewReceptionistAgent(
-        prefabs.WithDepartments([]prefabs.Department{
-            {Name: "sales", Description: "Product inquiries, pricing, and purchasing", Number: "+15551234567"},
-            {Name: "support", Description: "Technical help and troubleshooting", Number: "+15551234568"},
-            {Name: "billing", Description: "Payment questions and account issues", Number: "+15551234569"},
-        }),
-    )
+    agent := prefabs.NewReceptionistAgent(prefabs.ReceptionistOptions{
+        Departments: []prefabs.Department{
+            {
+                Name:        "sales",
+                Description: "Product inquiries, pricing, and purchasing",
+                Number:      "+15551234567",
+            },
+            {
+                Name:        "support",
+                Description: "Technical help and troubleshooting",
+                Number:      "+15551234568",
+            },
+            {
+                Name:        "billing",
+                Description: "Payment questions and account issues",
+                Number:      "+15551234569",
+            },
+        },
+    })
+
     agent.Run()
 }
 ```
@@ -84,32 +97,94 @@ func main() {
 <Tab title="Ruby">
 ```ruby
 require 'signalwire'
+require 'signalwire/prefabs/receptionist'
 
-agent = SignalWireAgents::Prefabs::ReceptionistAgent.new(
+receptionist = SignalWire::Prefabs::Receptionist.new(
   departments: [
-    { name: "sales", description: "Product inquiries, pricing, and purchasing", number: "+15551234567" },
-    { name: "support", description: "Technical help and troubleshooting", number: "+15551234568" },
-    { name: "billing", description: "Payment questions and account issues", number: "+15551234569" }
+    {
+      'name'        => 'sales',
+      'description' => 'Product inquiries, pricing, and purchasing',
+      'number'      => '+15551234567'
+    },
+    {
+      'name'        => 'support',
+      'description' => 'Technical help and troubleshooting',
+      'number'      => '+15551234568'
+    },
+    {
+      'name'        => 'billing',
+      'description' => 'Payment questions and account issues',
+      'number'      => '+15551234569'
+    }
   ]
 )
+
+# The Ruby prefab supplies the prompt, data, and transfer handler; serve them from an agent.
+agent = SignalWire::AgentBase.new(name: receptionist.name, route: receptionist.route)
+agent.add_language('English', 'en-US', 'rime.spore')
+
+receptionist.prompt_sections.each do |section|
+  agent.prompt_add_section(section['title'], section['body'], bullets: section['bullets'])
+end
+agent.set_global_data(receptionist.global_data)
+
+agent.define_tool(
+  name:        'collect_caller_info',
+  description: "Collect the caller's information for routing",
+  parameters:  {
+    'name'   => { 'type' => 'string', 'description' => "The caller's name" },
+    'reason' => { 'type' => 'string', 'description' => 'The reason for the call' }
+  }
+) do |args, _raw_data|
+  name   = args.fetch('name', '')
+  reason = args.fetch('reason', '')
+  result = SignalWire::Swaig::FunctionResult.new(
+    "Thank you, #{name}. I've noted that you're calling about #{reason}."
+  )
+  result.update_global_data({ 'caller_info' => { 'name' => name, 'reason' => reason } })
+end
+
+agent.define_tool(
+  name:        'transfer_call',
+  description: 'Transfer the caller to the appropriate department',
+  parameters:  {
+    'department' => {
+      'type'        => 'string',
+      'description' => 'The department to transfer to',
+      'enum'        => receptionist.departments.map { |dept| dept['name'] }
+    }
+  }
+) do |args, raw_data|
+  receptionist.handle_transfer(args, raw_data)
+end
 
 agent.run
 ```
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.prefabs.ReceptionistAgent;
-import com.signalwire.agents.prefabs.Department;
+import com.signalwire.sdk.prefabs.ReceptionistAgent;
 
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class Main {
-    public static void main(String[] args) {
-        ReceptionistAgent agent = new ReceptionistAgent(List.of(
-            new Department("sales", "Product inquiries, pricing, and purchasing", "+15551234567"),
-            new Department("support", "Technical help and troubleshooting", "+15551234568"),
-            new Department("billing", "Payment questions and account issues", "+15551234569")
-        ));
+    public static void main(String[] args) throws Exception {
+        Map<String, Map<String, Object>> departments = new LinkedHashMap<>();
+        departments.put("sales", ReceptionistAgent.phoneDepartment(
+            "Product inquiries, pricing, and purchasing", "+15551234567"));
+        departments.put("support", ReceptionistAgent.phoneDepartment(
+            "Technical help and troubleshooting", "+15551234568"));
+        departments.put("billing", ReceptionistAgent.phoneDepartment(
+            "Payment questions and account issues", "+15551234569"));
+
+        ReceptionistAgent agent = new ReceptionistAgent(
+            "receptionist",
+            "Thank you for calling. How can I help you today?",
+            departments,
+            "/receptionist",
+            3000
+        );
         agent.run();
     }
 }
@@ -117,14 +192,28 @@ public class Main {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents::Prefabs::ReceptionistAgent;
+use strict;
+use warnings;
+use SignalWire::Prefabs::Receptionist;
 
-my $agent = ReceptionistAgent->new(
+my $agent = SignalWire::Prefabs::Receptionist->new(
     departments => [
-        { name => "sales", description => "Product inquiries, pricing, and purchasing", number => "+15551234567" },
-        { name => "support", description => "Technical help and troubleshooting", number => "+15551234568" },
-        { name => "billing", description => "Payment questions and account issues", number => "+15551234569" },
-    ]
+        {
+            name        => 'sales',
+            description => 'Product inquiries, pricing, and purchasing',
+            number      => '+15551234567',
+        },
+        {
+            name        => 'support',
+            description => 'Technical help and troubleshooting',
+            number      => '+15551234568',
+        },
+        {
+            name        => 'billing',
+            description => 'Payment questions and account issues',
+            number      => '+15551234569',
+        },
+    ],
 );
 
 $agent->run;
@@ -196,10 +285,10 @@ agent.Run();
 | TypeScript | `import { ReceptionistAgent } from '@signalwire/sdk'` |
 {/*
 
-| Go | `"github.com/signalwire/signalwire-agents-go/pkg/prefabs"` |
-| Ruby | `require 'signalwire'` then `SignalWireAgents::Prefabs::ReceptionistAgent` |
-| Java | `import com.signalwire.agents.prefabs.ReceptionistAgent` |
-| Perl | `use SignalWire::Agents::Prefabs::ReceptionistAgent` |
+| Go | `"github.com/signalwire/signalwire-go/v3/pkg/prefabs"` |
+| Ruby | `require 'signalwire/prefabs/receptionist'` then `SignalWire::Prefabs::Receptionist` |
+| Java | `import com.signalwire.sdk.prefabs.ReceptionistAgent` |
+| Perl | `use SignalWire::Prefabs::Receptionist` |
 | C++ | `#include <signalwire/prefabs/receptionist_agent.hpp>` |
 | PHP | `use SignalWire\Prefabs\ReceptionistAgent` |
 | C# | `using SignalWire.Prefabs;` |
