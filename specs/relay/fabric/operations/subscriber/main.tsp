@@ -24,7 +24,7 @@ model SubscriberOnlineResult { ...FabricResult; }
 @reply
 model SubscriberOnlineReply is JsonRpcResponse<SubscriberOnlineResult>;
 
-@doc("Registers the connected subscriber as online so it can receive inbound Call Fabric calls. The subscriber is identified by the Subscriber Access Token on the connection. If registration fails, the response is a JSON-RPC error (`-32603`) instead of a result.")
+@doc("Registers the connected Subscriber as online so it can receive inbound calls. The Subscriber is identified by the Subscriber Access Token on the connection. If registration fails, the response is a JSON-RPC error (`-32603`) instead of a result.")
 @channel(subscriberOnline)
 @summary("Register the subscriber as online")
 @extension("x-fern-display-name", subscriberOnline)
@@ -38,7 +38,7 @@ model SubscriberOfflineResult { ...FabricResult; }
 @reply
 model SubscriberOfflineReply is JsonRpcResponse<SubscriberOfflineResult>;
 
-@doc("Deregisters the connected subscriber, reversing `subscriber.online` so it no longer receives inbound Call Fabric calls.")
+@doc("Deregisters the connected Subscriber, reversing `subscriber.online` so it no longer receives inbound calls.")
 @channel(subscriberOffline)
 @summary("Register the subscriber as offline")
 @extension("x-fern-display-name", subscriberOffline)

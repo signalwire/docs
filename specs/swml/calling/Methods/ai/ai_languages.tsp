@@ -1,6 +1,7 @@
 import "@typespec/json-schema";
 import "../../../Shared/Types/main.tsp";
 import "./ai_pronounce.tsp";
+import "./_shared/fillers.tsp";
 
 using TypeSpec.JsonSchema;
 
@@ -51,11 +52,13 @@ model LanguagesBase {
   //   """)
   // Optional since the `default_voice` SWML variable can fill it. A `languages[]` entry with
   // neither is skipped; a `multilingual.languages[]` entry with neither uses the catch-all voice.
+  // hidden 2026-12-03: `mistral`, `smallest`, `fish`, and `heygen` are unreleased engines. The
+  // previous list read: `inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.
   @doc("""
     Voice to use for the language. String format: `<engine id>.<voice id>`, with an optional
     `:<model id>` suffix for engines that offer a choice of model.
     Select engine from `gcloud`, `polly`, `amazon`, `azure`, `openai`, `elevenlabs`, `cartesia`, `deepgram`, `rime`,
-    `inworld`, `groq-tts`, `mistral`, `grok`, `smallest`, `fish`, or `heygen`.
+    `inworld`, `groq-tts`, or `grok`.
     For example, `gcloud.fr-FR-Neural2-B` or `elevenlabs.rachel:eleven_flash_v2_5`.
     Always name the engine: a bare voice id resolves against a default engine that can change.
     Supply an array of up to 8 voice strings to give this language backup voices: the first voice speaks,
@@ -75,17 +78,13 @@ model LanguagesBase {
   @example("coda")
   `model`?: string;
 
-  // hidden 2026-10-05
-  // @doc("""
-  //   Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain
-  //   topics, can be set within the prompt of the AI.
-  //   IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) and [`MiniMax`](/docs/platform/voice/tts/minimax) TTS engines.
-  //   For a fixed (non-automatic) MiniMax emotion, use [`params.emotion`](/docs/swml/reference/calling/ai/languages#paramsemotion) instead.
-  //   """)
   @doc("""
-    Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain
-    topics, can be set within the prompt of the AI.
-    IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) TTS engine.
+    Turns on [speech markup](/docs/swml/reference/calling/ai/params#paramsspeech_markup) for the
+    whole call, unless `params.speech_markup` is set, which takes precedence. Setting it on any one
+    entry turns markup on for every language. It sets no emotion itself: the model writes directions
+    and sounds that your prompt teaches it, and each voice performs, translates, or removes them.
+    Prefer `params.speech_markup`. Cartesia voices translate markup into emotions only when
+    `params.speech_markup` is `true`; with `auto_emotion` alone, they're sent the markup untranslated.
     """)
   @example(true)
   auto_emotion?: boolean = false;
@@ -99,13 +98,13 @@ model LanguagesBase {
   //   [`Rime`](/docs/platform/voice/tts/rime), [`Inworld`](/docs/platform/voice/tts/inworld),
   //   [`Smallest`](/docs/platform/voice/tts/smallest), and [`Fish`](/docs/platform/voice/tts/fish) TTS engines.
   //   """)
+  // hidden 2026-12-03: Smallest and Fish are unreleased engines; restore them to this list at launch.
   @doc("""
     Lets the AI vary its speaking speed during the conversation. The speed behavior can be defined
     in the prompt of the AI.
     IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia),
     [`ElevenLabs`](/docs/platform/voice/tts/elevenlabs),
-    [`Rime`](/docs/platform/voice/tts/rime), [`Inworld`](/docs/platform/voice/tts/inworld),
-    [`Smallest`](/docs/platform/voice/tts/smallest), and [`Fish`](/docs/platform/voice/tts/fish) TTS engines.
+    [`Rime`](/docs/platform/voice/tts/rime), and [`Inworld`](/docs/platform/voice/tts/inworld) TTS engines.
     """)
   @example(true)
   auto_speed?: boolean = false;
@@ -145,16 +144,17 @@ model LanguageParams {
   @maxValue(2.0)
   temperature?: float | SWMLVar = 1.0;
 
-  // HeyGen's own default (1) applies when this is unset or invalid, so no default here.
-  @doc("""
-    How expressive the voice is, from `0` to `1`. HeyGen suggests `0.5` to keep a voice's character.
-    A string that holds only a number is also accepted. A value out of range or not a number isn't sent,
-    and HeyGen's default applies. IMPORTANT: Only works with the HeyGen TTS engine.
-    """)
-  @minValue(0.0)
-  @maxValue(1.0)
-  @example(0.5)
-  expressiveness_boost?: float | string;
+  // hidden 2026-12-03: HeyGen is an unreleased engine.
+  // // HeyGen's own default (1) applies when this is unset or invalid, so no default here.
+  // @doc("""
+  //   How expressive the voice is, from `0` to `1`. HeyGen suggests `0.5` to keep a voice's character.
+  //   A string that holds only a number is also accepted. A value out of range or not a number isn't sent,
+  //   and HeyGen's default applies. IMPORTANT: Only works with the HeyGen TTS engine.
+  //   """)
+  // @minValue(0.0)
+  // @maxValue(1.0)
+  // @example(0.5)
+  // expressiveness_boost?: float | string;
 
   // hidden 2026-10-05
   // @doc("How quickly the voice speaks. Values below `1.0` slow the voice down; values above `1.0` speed it up. IMPORTANT: Only works with the MiniMax TTS engine.")
@@ -174,7 +174,7 @@ model LanguageParams {
   //
   // @doc("""
   //   A fixed emotional tone for the generated speech.
-  //   To vary the emotion automatically during a conversation, use [`languages[].auto_emotion`](/docs/swml/reference/calling/ai/languages#languagesauto_emotion) instead.
+  //   With [`params.speech_markup`](/docs/swml/reference/calling/ai/params#paramsspeech_markup) on, the first direction in a reply overrides it.
   //   IMPORTANT: Only works with the MiniMax TTS engine.
   //   """)
   // @example("happy")
@@ -192,11 +192,14 @@ model Languages is LanguagesBase {
     An explicit `function_fillers` on the same entry takes precedence over it.
     """)
   @example(#["umm", "let me check"])
-  fillers?: string[];
+  fillers?: (string | FillerWaitScript)[];
 
-  @doc("An array of strings to be used as fillers in the conversation when calling a `swaig function`. This helps the AI break silence between responses. The filler is played asynchronously during the function call.")
+  @doc("""
+    An array of fillers to be used in the conversation when calling a `swaig function`. This helps the AI break silence between responses. The filler is played asynchronously during the function call.
+    An entry can be a phrase, or a wait script: a list of phrases spoken in order through a long-running function.
+    """)
   @example(#["great", "ok"])
-  function_fillers?: string[];
+  function_fillers?: (string | FillerWaitScript)[];
 
   @doc("""
     Phrases the agent says while the planning step enabled by `params.double_turns` is still running
