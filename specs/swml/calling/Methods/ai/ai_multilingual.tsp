@@ -112,16 +112,18 @@ model Multilingual {
     An `auto` key inside the object is translated the same way an array is.
     """)
   @example(#["umm", "hmm"])
-  fillers?: string[] | FunctionFillers;
+  fillers?: string[] | FillerPhrases;
 
   @doc("""
     Fillers used while a SWAIG function runs.
     Supply an array to have the fillers translated into whichever language the caller
     is speaking, or an object keyed by language code to set them per language verbatim.
     An `auto` key inside the object is translated the same way an array is.
+    In either form, an entry can be a wait script, a list of phrases spoken in order through a
+    long-running function. A translated wait script stays a wait script.
     """)
   @example(#["great", "ok"])
-  function_fillers?: string[] | FunctionFillers;
+  function_fillers?: (string | FillerWaitScript)[] | FunctionFillers;
 
   @doc("""
     Short backchannels played while the caller still has the floor and the agent is
