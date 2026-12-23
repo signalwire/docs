@@ -167,7 +167,7 @@ model UpdateDomainApplicationRequest {
   @example("https://myapplication/handle_relay_callbacks")
   call_relay_topic_status_callback_url?: string;
 
-  @doc("A string representing the Relay Application to forward incoming calls to. Write-only: the response reports this value in `call_relay_topic`.")
+  @doc("A string representing the Relay Application to forward incoming calls to. Required in every update while `call_handler` is `relay_application`. Write-only: the response reports this value in `call_relay_topic`.")
   @example("my-relay-app")
   call_relay_application?: string;
 

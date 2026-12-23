@@ -68,7 +68,7 @@ namespace SignalWireAPI.RelayRest.DomainApplications {
     @operationId("update_domain_application")
     @summary("Update domain application")
     @doc("""
-      Changes how a project SIP domain authenticates endpoints, handles media, or routes inbound calls. Send only the fields you want to change. Use [Assign domain application handler](/docs/apis/rest/domain-applications/assign-resource-domain-application) when assigning an existing Fabric resource as the calling handler.
+      Changes how a project SIP domain authenticates endpoints, handles media, or routes inbound calls. Send only the fields you want to change; the others keep their current values. There is one exception: while `call_handler` is `relay_application`, include `call_relay_application` in every update, or the request returns a `422`. Use [Assign domain application handler](/docs/apis/rest/domain-applications/assign-resource-domain-application) when assigning an existing Fabric resource as the calling handler.
       
       ${DOMAIN_APPLICATION_WRITE_ONLY_FIELDS}
       
