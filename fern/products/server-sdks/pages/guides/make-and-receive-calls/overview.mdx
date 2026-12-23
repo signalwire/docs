@@ -92,21 +92,26 @@ client.run();
 ```go
 package main
 
-import "github.com/signalwire/signalwire-agents-go/pkg/relay"
+import (
+    "context"
+
+    "github.com/signalwire/signalwire-go/v3/pkg/relay"
+)
 
 func main() {
-    client := relay.NewClient(
-        relay.WithProjectID("your-project-id"),
-        relay.WithAPIToken("your-api-token"),
-        relay.WithHost("your-space.signalwire.com"),
+    client := relay.NewRelayClient(
+        relay.WithProject("your-project-id"),
+        relay.WithToken("your-api-token"),
         relay.WithContexts("default"),
     )
 
     client.OnCall(func(call *relay.Call) {
         call.Answer()
-        action := call.Play([]relay.Media{{Type: "tts", Text: "Hello from Relay!"}})
-        action.Wait()
-        call.Hangup()
+        action := call.Play([]map[string]any{
+            {"type": "tts", "params": map[string]any{"text": "Hello from Relay!"}},
+        })
+        action.Wait(context.Background())
+        call.Hangup("")
     })
 
     client.Run()
@@ -136,21 +141,25 @@ client.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.RelayClient;
+import com.signalwire.sdk.relay.RelayClient;
+
+import java.util.List;
+import java.util.Map;
 
 public class RelayHello {
     public static void main(String[] args) {
         var client = RelayClient.builder()
-            .projectId("your-project-id")
-            .apiToken("your-api-token")
-            .host("your-space.signalwire.com")
+            .project("your-project-id")
+            .token("your-api-token")
             .contexts(List.of("default"))
             .build();
 
         client.onCall(call -> {
             call.answer();
-            var action = call.play(List.of(Map.of("type", "tts", "text", "Hello from Relay!")));
-            action.waitFor();
+            var action = call.play(List.of(Map.of(
+                "type", "tts",
+                "params", Map.of("text", "Hello from Relay!"))));
+            action.waitForCompletion();
             call.hangup();
         });
 
@@ -161,40 +170,55 @@ public class RelayHello {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents::RelayClient;
+#!/usr/bin/env perl
+# Minimal Relay example: answer and play a greeting.
+use strict;
+use warnings;
+use SignalWire::Relay::Client;
 
-my $client = SignalWire::Agents::RelayClient->new(
-    project_id => 'your-project-id',
-    api_token  => 'your-api-token',
-    host       => 'your-space.signalwire.com',
-    contexts   => ['default'],
+my $client = SignalWire::Relay::Client->new(
+    project  => 'your-project-id',
+    token    => 'your-api-token',
+    host     => $ENV{SIGNALWIRE_SPACE} // 'relay.signalwire.com',
+    contexts => ['default'],
 );
 
 $client->on_call(sub {
     my ($call) = @_;
     $call->answer;
-    my $action = $call->play([{ type => 'tts', text => 'Hello from Relay!' }]);
+    my $action = $call->play(play => [{ type => 'tts', params => { text => 'Hello from Relay!' } }]);
     $action->wait;
     $call->hangup;
 });
 
+$client->connect_ws or die "Connection failed\n";
+$client->authenticate;
 $client->run;
 ```
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/agents/relay_client.h>
+// Minimal Relay example: answer and play a greeting.
+#include <signalwire/relay/client.hpp>
+
 using namespace signalwire::relay;
 
 int main() {
-    Client client("your-project-id", "your-api-token", "your-space.signalwire.com");
-    client.add_context("default");
+    RelayClient client({
+        .project = "your-project-id",
+        .token = "your-api-token",
+        .contexts = {"default"},
+    });
 
     client.on_call([](Call& call) {
         call.answer();
-        auto action = call.play({{"type", "tts"}, {"text", "Hello from Relay!"}});
-        action.wait();
-        call.hangup();
+        auto action = call.play({
+            {{"type", "tts"}, {"params", {{"text", "Hello from Relay!"}}}}
+        });
+        // wait() returns false if the caller hangs up before playback ends
+        if (action.wait()) {
+            call.hangup();
+        }
     });
 
     client.run();
@@ -259,11 +283,11 @@ The Relay client supports two authentication methods:
 | TypeScript | `new RelayClient({ project: '...', token: '...' })` |
 {/*
 
-| Go | `relay.NewClient(relay.WithProjectID("..."), relay.WithAPIToken("..."), relay.WithHost("..."))` |
+| Go | `relay.NewRelayClient(relay.WithProject("..."), relay.WithToken("..."))` |
 | Ruby | `RelayClient.new(project_id: '...', api_token: '...', host: '...')` |
 | Java | `RelayClient.builder().projectId("...").apiToken("...").host("...").build()` |
-| Perl | `RelayClient->new(project_id => '...', api_token => '...', host => '...')` |
-| C++ | `relay::Client client("project_id", "api_token", "host")` |
+| Perl | `SignalWire::Relay::Client->new(project => '...', token => '...', host => '...')` |
+| C++ | `relay::RelayClient client("project_id", "api_token")` |
 | PHP | `new Client(project: '...', token: '...', host: '...')` |
 | C# | `new RelayClient(new RelayClientOptions { Project = "...", Token = "...", Host = "..." })` |
 
@@ -462,10 +486,10 @@ Key call control methods across languages:
 | Method | Ruby | Java | Perl | C++ | PHP | C# |
 |--------|------|------|------|-----|-----|-----|
 | Answer | `call.answer` | `call.answer()` | `$call->answer` | `call.answer()` | `$call->answer()` | `await call.Answer()` |
-| Play TTS | `call.play([{type: 'tts', text: 'Hello'}])` | `call.play(List.of(...))` | `$call->play([{type=>'tts',text=>'Hello'}])` | `call.play({{"type","tts"},{"text","Hello"}})` | `$call->play('https://...')` | `await call.PlayTts("Hello")` |
+| Play TTS | `call.play([{type: 'tts', text: 'Hello'}])` | `call.play(List.of(...))` | `$call->play(play => [{type=>'tts',params=>{text=>'Hello'}}])` | `call.play({{"type","tts"},{"text","Hello"}})` | `$call->play('https://...')` | `await call.PlayTts("Hello")` |
 | Record | `call.record(audio: {...})` | `call.record(Map.of(...))` | `$call->record(audio => {...})` | `call.record({...})` | `$call->record()` | `await call.Record()` |
 | Hang up | `call.hangup` | `call.hangup()` | `$call->hangup` | `call.hangup()` | `$call->hangup()` | `await call.Hangup()` |
-| Connect | `call.connect(devices)` | `call.connect(devices)` | `$call->connect($devices)` | `call.connect(devices)` | `$call->connect($devices)` | `await call.Connect(devices)` |
+| Connect | `call.connect(devices)` | `call.connect(devices)` | `$call->connect(devices => $devices)` | `call.connect(devices)` | `$call->connect($devices)` | `await call.Connect(devices)` |
 */}
 
 #### Audio Playback

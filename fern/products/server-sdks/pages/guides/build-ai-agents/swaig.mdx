@@ -158,14 +158,26 @@ a.DefineTool(agent.ToolDefinition{
 </Tab>
 <Tab title="Ruby">
 ```ruby
+require 'signalwire'
+
+agent = SignalWire::AgentBase.new(name: 'my-agent')
+
 agent.define_tool(
   name:        'get_balance',
   description: 'Get account balance for a customer',
-  parameters:  { 'type' => 'object', 'properties' => {
-    'account_id' => { 'type' => 'string', 'description' => 'The account ID to look up' }
-  }, 'required' => ['account_id'] }
-) do |args, _raw|
-  SignalWireAgents::Swaig::FunctionResult.new("Account #{args['account_id']} has a balance of $150.00")
+  parameters:  {
+    'type'       => 'object',
+    'properties' => {
+      'account_id' => {
+        'type'        => 'string',
+        'description' => 'The account ID to look up'
+      }
+    },
+    'required'   => ['account_id']
+  }
+) do |args, _raw_data|
+  account_id = args['account_id']
+  SignalWire::Swaig::FunctionResult.new("Account #{account_id} has a balance of $150.00")
 end
 ```
 </Tab>
@@ -180,16 +192,31 @@ agent.defineTool("get_balance", "Get account balance for a customer",
 </Tab>
 <Tab title="Perl">
 ```perl
+use strict;
+use warnings;
+use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
+
+my $agent = SignalWire::Agent::AgentBase->new(name => 'my-agent');
+
 $agent->define_tool(
     name        => 'get_balance',
     description => 'Get account balance for a customer',
-    parameters  => { type => 'object', properties => {
-        account_id => { type => 'string', description => 'The account ID to look up' },
-    }, required => ['account_id'] },
+    parameters  => {
+        type       => 'object',
+        properties => {
+            account_id => {
+                type        => 'string',
+                description => 'The account ID to look up',
+            },
+        },
+        required => ['account_id'],
+    },
     handler => sub {
-        my ($args, $raw) = @_;
-        return SignalWire::Agents::SWAIG::FunctionResult->new(
-            "Account $args->{account_id} has a balance of \$150.00");
+        my ($args, $raw_data) = @_;
+        my $account_id = $args->{account_id};
+        return SignalWire::SWAIG::FunctionResult->new(
+            "Account $account_id has a balance of \$150.00");
     },
 );
 ```
@@ -382,9 +409,9 @@ Always return a [`FunctionResult`][ref-functionresult] from your handlers. The c
 {/*
 
 | Go | `swaig.NewFunctionResult("text")` |
-| Ruby | `SignalWireAgents::Swaig::FunctionResult.new("text")` |
+| Ruby | `SignalWire::Swaig::FunctionResult.new("text")` |
 | Java | `FunctionResult("text")` |
-| Perl | `SignalWire::Agents::SWAIG::FunctionResult->new("text")` |
+| Perl | `SignalWire::SWAIG::FunctionResult->new("text")` |
 | C++ | `swaig::FunctionResult("text")` |
 | PHP | `FunctionResult("text")` |
 | C# | `FunctionResult("text")` |
@@ -447,18 +474,24 @@ return result
 </Tab>
 <Tab title="Ruby">
 ```ruby
-# Simple response
-SignalWireAgents::Swaig::FunctionResult.new('Your order has been placed successfully.')
+require 'signalwire'
 
-# With transfer
-result = SignalWireAgents::Swaig::FunctionResult.new('Transferring you now.')
-result.connect('+15551234567', final: false, from: '+15559876543')
-result
+def simple_response(_args, _raw_data)
+  # Simple text response - AI will speak this
+  SignalWire::Swaig::FunctionResult.new('Your order has been placed successfully.')
+end
 
-# With data
-result = SignalWireAgents::Swaig::FunctionResult.new("I've saved your preferences.")
-result.update_global_data({ 'user_preference' => 'email', 'confirmed' => true })
-result
+def response_with_actions(_args, _raw_data)
+  result = SignalWire::Swaig::FunctionResult.new('Transferring you now.')
+  result.connect('+15551234567', final: true, from_addr: '+15559876543')
+  result
+end
+
+def response_with_data(_args, _raw_data)
+  result = SignalWire::Swaig::FunctionResult.new("I've saved your preferences.")
+  result.update_global_data({ 'user_preference' => 'email', 'confirmed' => true })
+  result
+end
 ```
 </Tab>
 <Tab title="Java">
@@ -479,19 +512,28 @@ return result;
 </Tab>
 <Tab title="Perl">
 ```perl
-# Simple response
-return SignalWire::Agents::SWAIG::FunctionResult->new(
-    'Your order has been placed successfully.');
+use JSON;
+use SignalWire::SWAIG::FunctionResult;
 
-# With transfer
-my $result = SignalWire::Agents::SWAIG::FunctionResult->new('Transferring you now.');
-$result->connect('+15551234567', final => 0, from => '+15559876543');
-return $result;
+sub simple_response {
+    my ($args, $raw_data) = @_;
+    # Simple text response - AI will speak this
+    return SignalWire::SWAIG::FunctionResult->new('Your order has been placed successfully.');
+}
 
-# With data
-my $result = SignalWire::Agents::SWAIG::FunctionResult->new("I've saved your preferences.");
-$result->update_global_data({ user_preference => 'email', confirmed => 1 });
-return $result;
+sub response_with_actions {
+    my ($args, $raw_data) = @_;
+    my $result = SignalWire::SWAIG::FunctionResult->new('Transferring you now.');
+    $result->connect('+15551234567', final => 1, from => '+15559876543');
+    return $result;
+}
+
+sub response_with_data {
+    my ($args, $raw_data) = @_;
+    my $result = SignalWire::SWAIG::FunctionResult->new("I've saved your preferences.");
+    $result->update_global_data({ user_preference => 'email', confirmed => JSON::true });
+    return $result;
+}
 ```
 </Tab>
 <Tab title="C++">
