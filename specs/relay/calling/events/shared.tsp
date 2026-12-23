@@ -446,10 +446,14 @@ model ConversationLogEntry {
   @example("en")
   language?: string;
 
-  @doc("The kind of content filter that matched this turn, when one did.")
-  filter_type?: string;
+  @doc("""
+    In a `calling.live_translate` session, set on each turn that holds a translation: `preset` or `custom` when a
+    tone filter rewrote it, or `none` when no filter ran. Absent on turns that hold what the person said, and in
+    `calling.live_transcribe` sessions.
+    """)
+  filter_type?: "preset" | "custom" | "none";
 
-  @doc("The value the content filter matched, when one did.")
+  @doc("The preset name, or the instruction of a custom filter. Present only when `filter_type` is `preset` or `custom`.")
   filter_value?: string;
 
   @doc("Correlation id for a tool/function-call turn. Present only on `tool`-role entries.")

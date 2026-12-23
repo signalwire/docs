@@ -19,7 +19,23 @@ max-toc-depth: 3           # always exactly 3
 ---
 ```
 
-Optional when needed: `subtitle`, `sidebar-title`, `position` (only to force order, e.g. a getting-started sequence; default is alphabetical), `hidden`. Never fabricate `id:` (legacy import marker); don't add `headline`, `keywords`, or `x-custom`.
+Optional when needed: `subtitle`, `sidebar-title`, `position` (only to force order, e.g. a getting-started sequence; default is alphabetical), `hidden`. Never fabricate `id:` (legacy import marker); don't add `headline` or `x-custom`.
+
+### Search discoverability and SEO
+
+When you create or update a major guide or section overview, add or review its `keywords` frontmatter. Reference pages can use the same pattern when readers search by use case.
+
+Start with 3–8 phrases of at least two words each. Use customer questions, symptoms, and alternate names for tasks the page answers directly. If readers also search for a term on its own, add 1–4 standalone keywords after the phrases. Good candidates include acronyms, common synonyms, and exact error codes.
+
+Write `keywords` as a single comma-separated string. Fern skips YAML lists when generating the keywords meta tag. Use commas only between entries so each phrase stays intact.
+
+```yaml
+keywords: build a phone menu where callers press 1 for sales, collect DTMF digits from a caller, handle silence in an IVR, IVR, DTMF, keypad
+```
+
+For docs search, put each query on the page that best answers it. For example, give `DTMF` to the caller input guide even though several other guides mention key presses. Keep broad words like `AI` and `SMS` in specific phrases. Skip standalone keywords when none clearly identify the page. On an overview, focus on the choices it explains. Save specific how-to queries for the guide that walks through the task.
+
+For SEO, describe the main use case in the page's `description` and use the reader's terminology naturally in the title, headings, and prose. Explain the use case in the body so readers who find the page get an answer.
 
 ## Structure
 

@@ -30,3 +30,8 @@ model SubscriberSipEndpointRequest {
   @example(Encryption.Optional)
   encryption?: Encryption = Encryption.Default;
 }
+
+// Partial update: the create body with every property optional.
+model SubscriberSipEndpointRequestUpdate {
+  ...OptionalProperties<SubscriberSipEndpointRequest>;
+}
