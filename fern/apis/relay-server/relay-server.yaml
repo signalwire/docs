@@ -15687,10 +15687,17 @@ components:
             - en
         filter_type:
           type: string
-          description: The kind of content filter that matched this turn, when one did.
+          enum:
+            - preset
+            - custom
+            - none
+          description: |-
+            In a `calling.live_translate` session, set on each turn that holds a translation: `preset` or `custom` when a
+            tone filter rewrote it, or `none` when no filter ran. Absent on turns that hold what the person said, and in
+            `calling.live_transcribe` sessions.
         filter_value:
           type: string
-          description: The value the content filter matched, when one did.
+          description: The preset name, or the instruction of a custom filter. Present only when `filter_type` is `preset` or `custom`.
         tool_call_id:
           type: string
           description: Correlation id for a tool/function-call turn. Present only on `tool`-role entries.
@@ -17100,10 +17107,11 @@ components:
             Hints don't change how the agent speaks; use `pronounce` for that.
             An object can set a `hint`, a `pattern` and `replace` pair that rewrites matching text in what the agent
             hears before the AI reads it, or both.
-            One hint list covers every language the agent uses; there are no per-language hints. When speech recognition
-            runs in code-switching mode, because `multilingual` is set or a `languages` entry's `code` is `multi` on
-            Deepgram, recognition hints are not used. That covers string entries and `hint` values, and no error is returned.
-            Outside code-switching mode, every engine receives hints.
+            One hint list covers every language the agent uses; there are no per-language hints. Recognition hints are not
+            used while Deepgram speech recognition runs in code-switching mode, with the language code `multi`. That happens
+            with `multilingual`, whose speech recognition engine defaults to Deepgram, and with a `languages` entry whose
+            `code` is `multi`. It covers string entries and `hint` values, and no error is returned.
+            Any other engine, and Deepgram with any other language code, receives hints.
             Rewrite rules still apply to the transcript in every mode.
           examples:
             - - pizza
@@ -22246,10 +22254,11 @@ components:
             Hints don't change how the agent speaks; use `pronounce` for that.
             An object can set a `hint`, a `pattern` and `replace` pair that rewrites matching text in what the agent
             hears before the AI reads it, or both.
-            One hint list covers every language the agent uses; there are no per-language hints. When speech recognition
-            runs in code-switching mode, because `multilingual` is set or a `languages` entry's `code` is `multi` on
-            Deepgram, recognition hints are not used. That covers string entries and `hint` values, and no error is returned.
-            Outside code-switching mode, every engine receives hints.
+            One hint list covers every language the agent uses; there are no per-language hints. Recognition hints are not
+            used while Deepgram speech recognition runs in code-switching mode, with the language code `multi`. That happens
+            with `multilingual`, whose speech recognition engine defaults to Deepgram, and with a `languages` entry whose
+            `code` is `multi`. It covers string entries and `hint` values, and no error is returned.
+            Any other engine, and Deepgram with any other language code, receives hints.
             Rewrite rules still apply to the transcript in every mode.
           examples:
             - - pizza
@@ -28213,8 +28222,9 @@ components:
             - $ref: "#/components/schemas/SWML.Calling.ConnectSwitch"
             - {}
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
@@ -28660,6 +28670,11 @@ components:
                 The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.
                 The jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,
                 and each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method.
+
+                A call also has a jump budget that every goto and transfer draws on: 32 jumps in total, and 8 in a row with no caller
+                interaction between them, such as a prompt that collects digits or speech, a record that saves a recording, or a connect
+                that connects. A jump that would exceed either limit hangs up the call instead of continuing, with the error
+                `relay_script_too_many_transfers`. A jump skipped because of `max` doesn't count.
               minimum: 1
               maximum: 100
               default: 100
@@ -29220,10 +29235,13 @@ components:
             - https://example.com/hold-music.mp3
         max_participants:
           type: integer
-          description: The maximum number of participants allowed in the conference. If the limit is reached, new participants will not be able to join. Maximum `250`. Default `250`.
+          description: |-
+            The maximum number of participants allowed in the conference, from `2` to `100000`. If the limit is reached,
+            new participants will not be able to join. A value of `1`, or a number above `100000`, is replaced by `100000`.
+            Default `100000`.
           minimum: 2
-          maximum: 250
-          default: 250
+          maximum: 100000
+          default: 100000
           examples:
             - 50
         min_participants:
@@ -29238,7 +29256,7 @@ components:
             Like `max_participants`, it is set when the conference is created; joining an existing conference doesn't change it.
             Default `2`.
           minimum: 1
-          maximum: 250
+          maximum: 100000
           default: 2
           examples:
             - 1
@@ -30600,6 +30618,11 @@ components:
           description: |-
             Transfer the execution of the script to a different SWML section or URL.
             Once the transfer is complete, the script will continue executing SWML from the new location.
+            Every transfer draws on a per-call jump budget that it shares with goto: 32 jumps in total,
+            and 8 in a row with no caller interaction between them, such as a prompt that collects digits
+            or speech, a record that saves a recording, or a connect that connects. A transfer that would
+            exceed either limit hangs up the call instead of continuing, with the error
+            `relay_script_too_many_transfers`.
       required:
         - transfer
     SWML.Calling.Unset:
@@ -30675,18 +30698,27 @@ components:
               examples:
                 - en-US
             max_attempts:
-              type: integer
+              oneOf:
+                - type: integer
+                - type: string
+                  pattern: ^[0-9]+$
               description: |-
                 Number of attempts the caller gets to enter each payment detail, such as the card number or expiration date.
                 Each detail is counted separately. Set a value from `1` to `3`.
                 Values outside that range are ignored, and the default `1` is used instead.
                 With the default `1`, the caller gets no retry after a failed entry.
+                Accepts an integer, a numeric string such as `"3"`, or a SWML variable.
               default: 1
               examples:
                 - 3
             min_postal_code_length:
-              type: integer
-              description: The minimum length of the postal code the user must enter.
+              oneOf:
+                - type: integer
+                - type: string
+                  pattern: ^[0-9]+$
+              description: |-
+                The minimum length of the postal code the user must enter.
+                Accepts an integer, a numeric string such as `"5"`, or a SWML variable.
               default: 0
               examples:
                 - 5
@@ -30769,10 +30801,14 @@ components:
               examples:
                 - https://example.com/payment-status
             timeout:
-              type: integer
+              oneOf:
+                - type: integer
+                - type: string
+                  pattern: ^[0-9]+$
               description: |-
                 Limit in seconds that pay method waits for the caller to press another digit before moving on to validate the digits captured.
                 Values below `3` are ignored, and the default `5` is used instead.
+                Accepts an integer, a numeric string such as `"5"`, or a SWML variable.
               default: 5
               examples:
                 - 5
@@ -31725,8 +31761,9 @@ components:
             - $ref: "#/components/schemas/SWML.Calling.ConnectSwitch"
             - {}
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
@@ -32156,8 +32193,9 @@ components:
             - $ref: "#/components/schemas/SWML.Calling.ConnectSwitch"
             - {}
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
@@ -32393,8 +32431,9 @@ components:
             - $ref: "#/components/schemas/SWML.Calling.ConnectSwitch"
             - {}
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
