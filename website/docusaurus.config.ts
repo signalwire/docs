@@ -53,6 +53,10 @@ const config: Config = {
   i18n: {
     defaultLocale: 'en',
     locales: ['en'],
+    // i18n/en/code.json only relabels theme strings (the Try-it panel's
+    // send button). Docs, sidebars and navbar aren't translated, and with
+    // the folder present Docusaurus would otherwise translate them all.
+    localeConfigs: {en: {translate: false}},
   },
 
   staticDirectories: ['static', ...areas.staticDirectories],

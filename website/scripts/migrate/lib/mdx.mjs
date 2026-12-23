@@ -35,6 +35,9 @@ import remarkMdx from 'remark-mdx';
 import remarkGfm from 'remark-gfm';
 import {visit, SKIP} from 'unist-util-visit';
 
+/** HTML elements that may only hold phrasing content. */
+const PHRASING_HTML = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'figcaption', 'summary', 'label', 'strong', 'em']);
+
 const parser = unified().use(remarkParse).use(remarkMdx).use(remarkGfm);
 
 export function parseMdx(body) {
@@ -170,6 +173,20 @@ export function convertBody(body, opts) {
     // 2 + 3. JSX attributes
     if (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') {
       const intrinsic = node.name && /^[a-z]/.test(node.name) && !node.name.includes('.');
+      // <p className="x">\n  text\n</p> makes MDX wrap the text in a Markdown paragraph, a <p>
+      // inside the <p>. Written on one line, the element is phrasing inside a paragraph instead,
+      // which the MDX `p` component (src/theme/MDXComponents) renders without a wrapper.
+      const only = node.children?.length === 1 ? node.children[0] : null;
+      if (node.type === 'mdxJsxFlowElement' && PHRASING_HTML.has(node.name) && only?.type === 'paragraph' && only.position) {
+        const pStart = only.position.start.offset;
+        const pEnd = only.position.end.offset;
+        const open = body.lastIndexOf('>', pStart - 1) + 1;
+        const close = body.indexOf('<', pEnd);
+        if (open > 0 && close !== -1 && !body.slice(open, pStart).trim() && !body.slice(pEnd, close).trim()) {
+          edits.push({start: open, end: pStart, text: ''}, {start: pEnd, end: close, text: ''});
+          count('phrasing-html-joined');
+        }
+      }
       for (const attr of node.attributes) {
         if (attr.type !== 'mdxJsxAttribute' || !attr.position) continue;
         const aStart = attr.position.start.offset;

@@ -5,9 +5,9 @@
  * redirects or API pages:
  *
  * - llms.txt + Markdown export: @signalwire/docusaurus-plugin-llms-txt (wrapped
- *   by scripts/platform/llms-plugin.ts for Fern parity) + its theme.
- * - Search: docusaurus-theme-search-typesense, only when the TYPESENSE_* env
- *   vars are set (scripts/platform/typesense.ts).
+ *   by scripts/platform/llms-plugin.ts for Fern parity) + its theme. Exports are
+ *   written from the MDX source and the specs by scripts/platform/markdown/.
+ * - Search: docusaurus-theme-search-typesense (scripts/platform/typesense.ts).
  * - Analytics: Google Tag Manager, fern/docs.yml `analytics.gtm.container-id`.
  * - Scripts: fern/js/signup-attribution.js as a client module.
  * - Sitemap (/docs/sitemap.xml with lastmod), robots.txt, site-wide head tags.
@@ -17,13 +17,11 @@
 import type {PluginConfig, PluginModule} from '@docusaurus/types';
 import type {PluginOptions as LlmsTxtPluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
 import type {AreaConfig} from './types';
-import {fromSite} from './paths';
+import {IS_FULL_BUILD, fromSite} from './paths';
 import signalwireLlmsTxt, {type SignalWireLlmsOptions} from '../scripts/platform/llms-plugin';
 import {readFernPlatformSettings} from '../scripts/platform/fern-settings';
 import {sitemapOptions} from '../scripts/platform/sitemap';
-import {typesenseThemeConfig, typesenseThemes} from '../scripts/platform/typesense';
-import rehypeLlmsTags from '../scripts/platform/rehype-llms-tags';
-import rehypeStripHashLinks from '../scripts/platform/rehype-strip-hash-links';
+import {TYPESENSE_THEME, typesense} from '../scripts/platform/typesense';
 
 /** fern/docs.yml: analytics.gtm.container-id ("Corpweb container: marketing GA4, Ads, Clarity, HubSpot"). */
 export const GTM_CONTAINER_ID = 'GTM-567VSN6';
@@ -48,7 +46,9 @@ const llmsTxtPluginOptions: LlmsTxtPluginOptions = {
     includePages: false,
     includeGeneratedIndex: false,
     excludeRoutes: NO_EXPORT_ROUTES,
-    beforeDefaultRehypePlugins: [rehypeLlmsTags, rehypeStripHashLinks],
+    // A component without a Markdown rule (scripts/platform/markdown/components.ts) would be
+    // converted from the built HTML instead: worse text, so a full build stops there.
+    onSourceFallback: IS_FULL_BUILD ? 'throw' : 'warn',
   },
   // The plugin's own llms.txt is replaced by fern/llms.txt in postBuild, and the
   // per-product indexes come from scripts/platform/llms-indexes.ts.
@@ -90,10 +90,10 @@ const platform: AreaConfig = {
     sitemap: sitemapOptions,
     googleTagManager: {containerId: GTM_CONTAINER_ID},
   },
-  themes: ['@signalwire/docusaurus-theme-llms-txt', ...typesenseThemes()],
+  themes: ['@signalwire/docusaurus-theme-llms-txt', TYPESENSE_THEME],
   plugins: [[signalwireLlmsTxt as PluginModule, llmsOptions] satisfies PluginConfig],
   themeConfig: {
-    ...typesenseThemeConfig(),
+    typesense,
   },
   scripts: [],
   clientModules: [fromSite('src/clientModules/signupAttribution.ts')],

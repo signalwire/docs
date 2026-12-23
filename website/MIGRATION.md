@@ -46,9 +46,9 @@ Site constants, fixed in `website/docusaurus.config.ts`:
 | **content** | `website/scripts/migrate/**`; `website/docs/**` (GENERATED, gitignored during migration: `fern/` stays the source of truth until cutover, and `yarn migrate:content` regenerates it) **except `website/docs/api-reference/**`**; `website/snippets/**` (generated); `website/changelog/**` (generated); `website/static/img/**`, `website/static/assets/**` and other copied assets (generated); `website/generated/sidebars.js`; `website/generated/nav.json`; `website/config/content.ts`; `website/src/lib/nav/**` (nav.json and customProps types plus the `useNav` hook); `website/migration/notes/content.md` |
 | **components** | `website/src/components/fern/**`; `website/src/components/custom/**` (VoiceWidget, Skeleton, SigmondCard ports; Foundation left temporary stubs here); `website/src/theme/MDXComponents.tsx` (Foundation left a temporary pass-through fallback); `website/src/lib/spec/**`; `website/src/plugins/spec-data/**`; `website/config/components.ts`; `website/migration/notes/components.md` |
 | **style** | `website/src/css/**` (Foundation left an empty `custom.css`); `website/static/fonts/**`; `website/static/favicon.png`; `website/src/theme/**` **except** `MDXComponents` and the openapi-theme swizzles (Navbar, DocSidebar, DocItem/*, TOC, Footer, product switcher, header tabs, version dropdown, variant switcher, page-actions toolbar, admonitions, CodeBlock theme, etc.); `website/config/style.ts`; `website/migration/notes/style.md` |
-| **redirects** | `website/scripts/redirects/**`; `website/config/redirects.ts`; `website/deploy/redirects/**`; `website/generated/redirects.json`; `website/migration/notes/redirects.md` |
+| **redirects** | `website/scripts/redirects/**`; `website/config/redirects.ts`; `website/provisioning/nginx/**`; `website/generated/redirects.json`; `website/migration/notes/redirects.md` |
 | **api-reference** | `website/scripts/api-reference/**`; `website/config/api-reference.ts`; `website/api-docs/**` (generated staging, for example processed specs); **`website/docs/api-reference/**`** (generated API MDX, see "API reference splice"); `website/generated/api-sidebars/**`; swizzles of `docusaurus-theme-openapi-docs` components (for example `website/src/theme/ApiItem/**`, `ApiExplorer/**`, `Schema*/**`, `ParamsItem/**`, `ResponseSchema/**`); `website/migration/fixtures/docs/api-reference/**` if you add API fixtures; `website/migration/notes/api-reference.md` |
-| **platform** | `website/config/platform.ts`; `website/static/llms.txt` handling; `website/src/clientModules/**`; `website/scripts/platform/**`; `website/deploy/**` except `deploy/redirects`; new root `Dockerfile*` / `docker-compose*` files for the new site (new files only); `website/README.md`; `website/migration/notes/platform.md` |
+| **platform** | `website/config/platform.ts`; `website/static/llms.txt` handling; `website/src/clientModules/**`; `website/scripts/platform/**`; `website/deploy/**`; new root `Dockerfile*` / `docker-compose*` files for the new site (new files only); `website/README.md`; `website/migration/notes/platform.md` |
 | **Foundation / integrator** | `website/docusaurus.config.ts`; `website/config/{types,compose,paths}.ts`; `website/config/stubs/**`; `website/package.json`; root `package.json`; `yarn.lock`; `website/tsconfig.json`; `website/.gitignore`; `website/scripts/verify/**`; `website/migration/live-urls.txt`; `website/migration/fixtures/**` (except api-reference's subfolder); `website/generated/README.md`; this file |
 
 ### Generated, gitignored
@@ -205,9 +205,8 @@ Content emits exactly this. Style and components may rely on it.
 - `<Markdown src="/snippets/x.mdx" />`: `migrate:content` inlines snippets into the page (so their
   headings reach the TOC), and components' remark-fern inlines any `<Markdown src>` that is left.
   `website/snippets/` still mirrors `fern/snippets/`, and `SNIPPETS_DIR` says where it is.
-- `<llms-only>` / `<llms-ignore>` stay. `src/theme/MDXComponents.tsx` renders them as
-  `div[data-llms=only][hidden]` / `div[data-llms=ignore]`, and platform's `rehype-llms-tags`
-  applies them to the Markdown export (the llms-txt plugin itself has no code for them).
+- `<llms-only>` / `<llms-ignore>` stay. The llms-txt plugin takes `llms-only` out of the page and
+  `llms-ignore` out of the Markdown export.
 - Fern asset paths (`/assets/images/…`) can stay if content copies `fern/assets/**` to
   `website/static/assets/**`. Be aware that Docusaurus also writes its own bundles to
   `build/assets/{js,css,images,files}`. Copied static files merge into the same folder, and
@@ -334,14 +333,15 @@ key per sidebar id above. The sample is `migration/fixtures/generated/sidebars.s
 
 Installed once by Foundation. These are the latest versions compatible with Docusaurus 3.10.2:
 
-- `@docusaurus/{core,preset-classic,plugin-client-redirects,theme-mermaid,faster}` 3.10.2, plus
+- `@docusaurus/{core,preset-classic,theme-mermaid,faster}` 3.10.2, plus
   `plugin-content-docs`, `theme-common`, `utils`, `utils-validation` (explicit, to satisfy
   openapi-docs peers), `module-type-aliases`, `tsconfig`, `types`
 - `docusaurus-plugin-openapi-docs` / `docusaurus-theme-openapi-docs` ^5.3.0 (upstream), with their
   peers `docusaurus-plugin-sass` ^0.2.7 and `sass` ^1
-- `@signalwire/docusaurus-plugin-llms-txt` **2.0.0-alpha.7** and
-  `@signalwire/docusaurus-theme-llms-txt` **1.0.0-alpha.9**. These are the newest published
-  versions, and they're the pair `~/projects/docusaurus-plugins` and the legacy site use. On npm
+- `@signalwire/docusaurus-plugin-llms-txt` **2.0.0-alpha.7.vendor.3**, a tarball in `website/vendor/`
+  with the source pipeline and the `<llms-only>` tags that aren't on npm yet (`README.md`, "Markdown exports"), and
+  `@signalwire/docusaurus-theme-llms-txt` **1.0.0-alpha.9**. 2.0.0-alpha.7 is the newest published
+  plugin, and they're the pair `~/projects/docusaurus-plugins` and the legacy site use. On npm
   the theme's `latest` tag points at an old 2025 canary and the plugin's `latest` is 1.2.2, so
   don't "fix" these to `@latest`. The published theme declares `react@^18` as a peer, which
   gives a harmless install warning under React 19.
@@ -372,7 +372,7 @@ From the repo root, run `yarn install` once. Then, in `website/`:
 | `yarn build:fixtures` | **Fast loop** (a few seconds). Builds `migration/fixtures/docs` with the sample sidebars and nav. Same as `DOCS_PATH=migration/fixtures/docs yarn build`. |
 | `yarn build` | Builds whatever `website/docs` holds (the placeholder until `migrate:content` exists). |
 | `yarn build:full` | `gen:api`, `migrate:content`, `gen:redirects`, then build. |
-| `yarn verify:slugs` | Compares `build/` with `migration/live-urls.txt`. Prints counts per product, then (a) live URLs missing from the build, which makes it exit 1, and (b) built routes that aren't live, which is informational. Redirect-stub HTML doesn't count as serving a live URL. Options: `node scripts/verify/slug-parity.mjs <buildDir> --json report.json --show 200`. |
+| `yarn verify:slugs` | Compares `build/` with `migration/live-urls.txt`. Prints counts per product, then (a) live URLs missing from the build, which makes it exit 1, and (b) built routes that aren't live, which is informational. Redirects are nginx's job and don't count (`yarn test:nginx`). Options: `node scripts/verify/slug-parity.mjs <buildDir> --json report.json --show 200`. |
 | `yarn typecheck` | `tsc --noEmit` over the config and `src/` |
 | `yarn clear` | Clears `.docusaurus/` and the caches |
 

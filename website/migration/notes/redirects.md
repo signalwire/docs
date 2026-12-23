@@ -4,28 +4,25 @@ What the redirects area built, what it couldn't port exactly, and how to test it
 truth stays `fern/redirects.yml` until cutover. Everything below is regenerated from it with
 `yarn --cwd website gen:redirects` and verified with `yarn --cwd website check:redirects`.
 
-## Layers
+## How it works
 
-| Layer | File | Role |
-|---|---|---|
-| Server, nginx | `deploy/redirects/nginx.conf` (http context) + `deploy/redirects/redirects-server.conf` (server context) | **Authoritative.** Every rule: exact, wildcard, external. Real 307/308 status, query string kept. |
-| Server, `_redirects` | `deploy/redirects/_redirects` | Same rules in Netlify / Cloudflare Pages format, for when the site is hosted there. |
-| Client | `config/redirects.ts` → `@docusaurus/plugin-client-redirects` | Fallback for hosts without server rules. Writes meta-refresh pages for concrete old URLs only. |
-| Data | `generated/redirects.json` (gitignored) | Normalized rules in Fern order, each with its resolved destination, plus the flattened server and client sets. |
+nginx is the only thing that redirects, as on the legacy Docusaurus site. The build contains no
+redirect pages, and there is no Netlify `_redirects` file.
 
-The `deploy/redirects/*` files are committed so they can be reviewed and shipped. `check:redirects`
-fails when they drift from `fern/redirects.yml` (check 8).
+| File | Role |
+|---|---|
+| `provisioning/nginx/nginx.conf` | Hand-written. The whole server config: maps, redirects, page lookup, headers, 404. |
+| `provisioning/nginx/redirects.map` | Generated. 308 rules, one `from to;` per line, in `fern/redirects.yml` order under that file's own comments. |
+| `provisioning/nginx/redirects-temporary.map` | Generated. 307 rules: Fern's section and product roots. |
+| `generated/redirects.json` (gitignored) | The same rules as data. `scripts/redirects/remark-redirect-links.ts` reads it at build time to point links at the final page. |
 
-### How the legacy site was hosted
+The maps are committed so they can be reviewed. `check:redirects` fails when they drift from
+`fern/redirects.yml` (check 7).
 
-The old Docusaurus site (`~/projects/docs-legacy`, served at `developer.signalwire.com` with
-`baseUrl: /`) shipped as a Docker image. The root `Dockerfile` built the site and copied it into
-`FROM nginx`, with `website/provisioning/nginx/nginx.conf` and a ~3,100-line `redirects.map`.
-Redirects were an nginx `map $uri $new_uri { include redirects.map; }` plus
-`if ($new_uri) { return 301 $new_uri$args_suffix; }`, which keeps the query string. Netlify
-(`netlify.toml`, the "netlify bot" in `CONTRIBUTING.md`) built a preview for each PR. Production
-was the nginx image. The new `nginx.conf` follows the same `map` + `if/return` pattern, which is
-why nginx is the authoritative layer here.
+The pattern is the legacy one (`~/projects/docs-legacy`): a `Dockerfile` with a Node build stage
+and an nginx stage, `map $uri ... { include redirects.map; }`, then `if (...) { return ...; }`.
+Two things differ. Fern answers 308 and 307 where legacy had 301 for everything, hence two maps.
+And the lookup key has the trailing slash stripped, so the map doesn't list every path twice.
 
 ## Rule counts
 
@@ -34,9 +31,9 @@ lines):
 
 | Class | Count | Ported as |
 |---|---|---|
-| exact source | 399 | nginx exact map key; `_redirects` line; client redirect |
+| exact source | 399 | exact map key |
 | `:param` source (one segment) | 0 | supported by the generator; none in the file today |
-| `:slug*` wildcard source | 9 | nginx regex in Fern order; `_redirects` splat; client redirects for known old URLs only |
+| `:slug*` wildcard source | 9 | regex map key, in Fern order |
 | external destination (included above) | 2 | `/docs/platform/swsh`, `/docs/platform/wirestarter` → GitHub |
 
 The generator also ports two Fern behaviors that redirects.yml doesn't list. Both were checked
@@ -47,15 +44,8 @@ against the live site (`scripts/redirects/data/fern-live.json`):
 | Section / product / API-tag roots that aren't pages (`/docs/platform`, `/docs/apis/rest/calls`, ...) | 117 | 307 to the first page under them | 307 to that page (flattened) |
 | Default Browser SDK version under its version segment (`/docs/browser-sdk/v4/...`) | 484 | 200: Fern serves a second copy of every v4 page | 308 to the unversioned page |
 
-Emitted (as of this commit):
-
-- nginx: 1,012 exact keys (890 permanent, 122 temporary), 11 regex rules (2 of them derived,
-  see "Chains"), 0 live-page exclusions.
-- `_redirects`: 1,023 lines.
-- client redirects: 3,356. The breakdown: 399 Fern exact rules, 484 v4 aliases, 116 landings,
-  13 derived, 240 wildcard expansions of old URLs from git history and the legacy map, and 2,104
-  wildcard mirrors (`/docs/server-sdk/<x>` for every live `/docs/server-sdks/<x>`, and the same
-  for the other renamed trees).
+Emitted: 1,012 exact keys (890 permanent, 122 temporary), 11 regex rules (2 of them derived, see
+"Chains"), 0 live-page exclusions.
 
 ## Semantics, and how each one is kept
 
@@ -64,21 +54,22 @@ All of these were confirmed on the live site:
 - **First match wins.** nginx looks up exact map keys before regex keys, whatever the file order.
   So every exact key stores the result of a full first-match evaluation over all rules. A later
   exact rule that an earlier wildcard shadows still gets the wildcard's answer. Regex keys keep
-  Fern order. `_redirects` is first-match in file order, like Fern: the exact lines come first,
-  each already holding Fern's answer, then the patterns in Fern order.
+  Fern order.
 - **`:slug*` matches zero or more segments**, so `/a/:slug*` also matches `/a`. In nginx the
-  capture includes its leading slash (`(?<x>/.+)?` → `/dest$x`). `_redirects` gets an extra
-  exact line for the bare prefix, because Netlify's `/a/*` doesn't match `/a`.
-- **A trailing slash is ignored.** nginx strips it into `$sw_redirect_key` before lookup.
-  Netlify and Cloudflare normalize it themselves.
-- **The query string is kept.** nginx uses `return 30x <target>$is_args$args`. The client pages
-  forward `location.search` and `location.hash` through JavaScript.
+  capture includes its leading slash (`(?<r_slug>/[!-~]+)?` → `/dest$r_slug`). It matches printable
+  ASCII only: `$uri` is decoded and `return` doesn't re-encode, so a `%0d%0a` in the slug would
+  otherwise reach the `Location` header. A slug with a space or a non-ASCII character is a 404 (no
+  page has one).
+- **A trailing slash is ignored.** nginx strips it into `$redirect_from` before the lookup.
+- **`.md` follows the page.** Fern redirects `/docs/<old>.md` to `/docs/<new>.md` (checked live),
+  and so does nginx: `.md` is stripped with the slash and put back on the target. A rule with an
+  external destination drops it.
+- **The query string is kept.** nginx uses `return 30x <target>$is_args$args`.
 - **Matching is case-sensitive.** `/docs/PLATFORM/...` is a 404 on Fern too.
 - **Status.** Fern answers 308 for redirects.yml rules and 307 for landings. nginx sends the same.
-  A flattened chain that passes through a 307 stays 307. `_redirects` uses 301/302, the two
-  codes every `_redirects` host accepts.
+  A flattened chain that passes through a 307 stays 307.
 - **`$` in paths.** 131 live URLs end in `$`. nginx expands `$` in map values, so a literal `$`
-  comes from `geo $sw_dollar { default "$"; }` (`...audio-input-devices${sw_dollar}`).
+  comes from `geo $dollar { default "$"; }` (`...audio-input-devices${dollar}`).
 
 ## Chains (flattened)
 
@@ -117,31 +108,16 @@ redirected (check 2b).
    live. Once Fern is gone the snapshot can't be refreshed: change it by hand or derive it from
    the generated sidebars. A landing is dropped automatically when `website/docs/<path>.mdx`
    exists, because content now serves a page there. API-reference pages don't mirror their URL
-   in the file path, so for `/docs/apis/...` landings only check 9 (run against a real build)
+   in the file path, so for `/docs/apis/...` landings only check 8 (run against a real build)
    catches a collision.
 3. **43 non-page prefixes are 404 on Fern too** (changelog year/month folders, some reference
    folders, `/docs/platform/freeswitch`, ...). They aren't ported and stay 404.
 4. **Destinations Fern serves outside the sitemap.** `/docs/browser-sdk/v3/js` and
    `/docs/browser-sdk/v2/js` answer 200 on Fern but aren't in `live-urls.txt`. They are the
    destinations of `/docs/browser-sdk/js` (Fern rule), `/docs/browser-sdk/v3` and
-   `/docs/browser-sdk/v2` (landings). If content doesn't build those two pages, the redirects end
-   on a 404. The client plugin simply skips them, since `createRedirects` only fires for built
-   routes. Check 4b lists them.
-5. **Client redirects can't do wildcards.** They cover only concrete old URLs:
-   - old URLs found in git history, from links in `fern/` at 51 sampled commits;
-   - the legacy nginx map's `signalwire.com/docs` destinations;
-   - mirrors of live pages under each renamed tree.
-
-   An unknown path under a wildcard is redirected only by the server layer. Client pages also
-   answer 200 with a meta refresh, not a 3xx.
-6. **`_redirects` caveats.**
-   - It uses 301/302 instead of 308/307.
-   - It assumes the published root is the site root with the build under `/docs`.
-   - Cloudflare Pages caps a `_redirects` file at 2,000 static and 100 dynamic rules. This file
-     has 1,012 + 11.
-   - Live pages are protected by the host's "existing file wins" behavior, not by explicit
-     exclusions.
-7. **The live list wins over rules.** A rule whose source is a live page would shadow it,
+   `/docs/browser-sdk/v2` (landings). The new site builds both
+   pages, and check 4b lists them.
+5. **The live list wins over rules.** A rule whose source is a live page would shadow it,
    because nginx runs these rules before `try_files`. The generator never emits such a rule and
    check 3 reports one. Today there are none. If a pattern rule ever matches a live page, the
    generator adds an exact `"<path>" "";` exclusion ahead of the regexes.
@@ -150,45 +126,59 @@ redirected (check 2b).
 
 ```sh
 cd website
-yarn gen:redirects        # regenerate (config/redirects.ts also runs it if generated/redirects.json is missing)
-yarn check:redirects      # checks 1-9 below
-node scripts/redirects/test-nginx.mjs [--context <docker context>]   # real nginx in Docker
+yarn gen:redirects        # regenerate the maps
+yarn check:redirects      # the checks below; no Docker, a second or two
+yarn test:nginx           # real nginx in Docker on build/, port 8090; under 10 seconds
+yarn test:nginx --url http://localhost:8080   # the same tests on a server that's already running
 ```
 
-What `check:redirects` verifies. It parses the emitted files rather than trusting the model, then
+`test:nginx` uses the current Docker context; `--context <name>` or `DOCKER_CONTEXT` picks another.
+
+What `check:redirects` verifies. It parses the emitted maps rather than trusting the model, then
 compares them with Fern's multi-hop semantics:
 
 1. no circular redirects
 2. Fern chains are flattened (2a is informational), and no emitted redirect lands on another
    redirect (2b)
-3. no source equals a live page (3), and the emitted nginx / `_redirects` rules never redirect
-   any of the 3,568 live pages (3b)
+3. no source equals a live page (3), and the emitted maps never redirect any of the 3,568 live
+   pages (3b)
 4. every internal destination resolves to a live URL (4b lists Fern pages outside the sitemap)
-5. an nginx emulator (exact keys before regex keys, regexes in order) and a `_redirects` emulator
-   (file order) both give Fern's final answer for a 7,789-path corpus. The corpus covers live
-   pages, every source, old-URL candidates, wildcard expansions, synthetic children under each
-   pattern, and trailing-slash variants.
+5. an nginx emulator (exact keys before regex keys, regexes in order) gives Fern's final answer
+   and status for a 7,789-path corpus: live pages, every source, old-URL candidates, wildcard
+   expansions, synthetic children under each pattern, and trailing-slash variants
 6. each first hop recorded from the live site matches the model: 470 rule probes, 117 landings,
    v4 aliases, and query/trailing-slash extras
-7. client redirects never start at a live page and always end on a live, unlisted or external URL
-8. the committed `deploy/redirects/*` files and `generated/redirects.json` are current
-9. with a build present, no server redirect source is a built page
-
-I mutation-tested the checker by swapping two regex lines and deleting one exact key in
-`nginx.conf`. Checks 2b, 5 and 8 failed as expected.
+7. the committed maps and `generated/redirects.json` are current
+8. with a build present, no redirect source is a built page
 
 ### Real nginx run
 
-Docker was available locally (colima). `node scripts/redirects/test-nginx.mjs --context
-colima-bunker-dev` streams the two generated files, a minimal `main.conf`, and the cases into a
-`docker run --rm -i --network none nginx:alpine` container (nginx 1.31.11), then curls each path
-from inside it. Nothing is mounted and no port is published. Result on this commit:
+`test:nginx` starts the nginx image named in `Dockerfile.docusaurus` with the config and `build/`
+bind-mounted, and never follows a redirect. Result on 2026-12-22:
 
 ```
-nginx -t: the configuration file /t/main.conf syntax is ok
-nginx nginx:alpine: 7532 requests; 3824 x 308 and 140 x 307 as expected, 3568 correctly not redirected
-test-nginx: OK
+PASS  1a. exact redirects: status and Location: 1012/1012
+PASS  1b. wildcard redirects: status and Location: 2809/2809
+PASS  2a. redirects with a trailing slash: 3821/3821
+PASS  2b. redirects keep the query string: 3821/3821
+PASS  2c. a redirected page's .md goes to the new export: 3335/3335
+PASS  3. internal destinations answer 200: 2800/2800
+PASS  4a. live URLs answer 200 with the page: 3568/3568
+PASS  4b. live URLs with a trailing slash go to the page: 3567/3567
+PASS  5a. live URLs + .md answer the Markdown export: 3568/3568
+PASS  5b. live URLs with Accept: text/markdown answer the export: 3568/3568
+PASS  6. single cases: 37/37
+PASS  7. redirect pages in build/ are answered by nginx, not served: 3356/3356
 ```
+
+That build still had the 3,356 redirect pages written by `@docusaurus/plugin-client-redirects`,
+which is now removed. Check 7 proves nginx answers each of those URLs with the same destination,
+so dropping the pages loses nothing. The serve stage of `Dockerfile.docusaurus` was also built,
+with the finished build standing in for the build stage, and passed the same tests.
+
+I mutation-tested it with a config that serves directory indexes and a map with one rule deleted,
+one target changed and one wildcard removed. Checks 1, 2 and 7 failed, including "expected 308,
+got 200" where the old redirect page was served.
 
 Representative cases. Each was expected and observed with real nginx; Fern ground truth comes
 from `data/fern-live.json`:
@@ -217,9 +207,8 @@ from `data/fern-live.json`:
 | live page | `/docs/platform/getting-started` | no redirect (served by `try_files`) |
 | live page under a wildcard's target | `/docs/swml/reference/calling/ai` | no redirect |
 
-Without Docker, run `yarn check:redirects`. Its nginx emulator covers the same cases, but it
-doesn't prove nginx itself parses the file. The real run caught exactly that once: an unescaped
-`$` in map values, now fixed with `$sw_dollar`.
+Without Docker, run `yarn check:redirects`. Its emulator covers the same rules, but it doesn't
+prove nginx itself parses the maps.
 
 ## Inputs kept in `scripts/redirects/data/` (committed)
 
@@ -228,15 +217,9 @@ doesn't prove nginx itself parses the file. The real run caught exactly that onc
 | `fern-live.json` | 657 live Fern responses (`redirect: manual`): landings, rule sources, wildcard samples, v4 aliases, query and trailing-slash extras | `node scripts/redirects/probe-live.mjs` (only while Fern serves the site) |
 | `old-url-candidates.txt` | 2,094 old `/docs` paths that aren't live, from git history plus the legacy map. Not every one was ever a page. | `node scripts/redirects/collect-candidates.mjs [--legacy ~/projects/docs-legacy]` |
 
-## For the integrator and platform
+## Notes for the integrator
 
-- `deploy/redirects/nginx.conf` goes in the **http** context and `redirects-server.conf` inside
-  the `server` block that serves `/docs`, before any `location` that serves files. The server
-  file sets `absolute_redirect off`, so `Location` stays relative behind a proxy or load
-  balancer.
-- File lookup should be `try_files $uri $uri.html $uri/index.html =404`, with `<path>.html`
-  before `<path>/index.html`. A client redirect page for `/docs/x` is written to
-  `build/x/index.html`, and the real page for `/docs/x` is `build/x.html`.
-- `config/redirects.ts` runs the generator if `generated/redirects.json` is missing, so a plain
-  `yarn build` still gets client redirects. `yarn build:full` runs `gen:redirects` after
-  `migrate:content`, which lets the landing rules see content's pages.
+- `config/redirects.ts` runs the generator if `generated/redirects.json` is missing, because the
+  link rewriting needs it. `yarn build:full` runs `gen:redirects` after `migrate:content`, which
+  lets the landing rules see content's pages.
+- `old-url-candidates.txt` is test data now: real old paths for the wildcard rules.

@@ -21,8 +21,11 @@ Run `yarn install` once at the repo root, then from `website/`:
 | `yarn check:redirects` | Redirect rules vs. live URLs and the build: loops, hidden pages, dead destinations |
 | `yarn check:source` | `check:mdx` + `check:redirects` (root: `yarn check:site`) |
 | `yarn check:build` | Platform outputs of a finished build: llms.txt, exports, indexes, sitemap, GTM, attribution |
+| `yarn check:markdown` | Every `.md` export of a finished build: envelope, leftovers of JSX or the API explorer, tables, fences, links, size, and 40 pages against the fields of Fern's exports |
+| `yarn test:unit` | The Markdown export of API and Relay pages, from a small made-up spec to the finished text. Needs no build |
 | `yarn verify:slugs` | Every live URL is still served (`migration/live-urls.txt`) |
-| `yarn verify` | `verify:slugs` + `check:build` + `check:redirects --build build` (root: `yarn verify:site`) |
+| `yarn verify` | `verify:slugs` + `check:build` + `check:markdown` + `check:redirects --build build` (root: `yarn verify:site`) |
+| `yarn test:nginx` | Real nginx in Docker on `build/`: every redirect, every live URL, exports, headers, 404s. `--url <origin>` tests a running server instead |
 | `yarn typecheck` | `tsc --noEmit` over config and `src/` |
 
 `fern check` and `fern docs md check` map onto these as follows: broken links and local references
@@ -37,44 +40,107 @@ Configured in [`config/platform.ts`](config/platform.ts), code in [`scripts/plat
   same preamble Fern prints. `/docs/llms.txt` is `fern/llms.txt` copied byte for byte. Per-product,
   per-version, per-section and changelog `llms.txt` indexes are generated from nav.json, the
   sidebars and page descriptions. Each HTML page links its export with
-  `<link rel="alternate" type="text/markdown">`. The theme adds the copy-page menu.
-- **Search.** Typesense, only when `TYPESENSE_HOST`, `TYPESENSE_API_SEARCH_KEY`,
-  `TYPESENSE_COLLECTION_NAME` and `TYPESENSE_PORT` are set at build time. Without them there is no
-  search box. The scraper config is [`deploy/search/typesense-scraper.json`](deploy/search/typesense-scraper.json).
+  `<link rel="alternate" type="text/markdown">`. The theme adds the copy-page menu. How the exports
+  are written: [Markdown exports](#markdown-exports).
+- **Search.** Typesense. See [Search](#search).
 - **Analytics and scripts.** GTM container `GTM-567VSN6`, and `fern/js/signup-attribution.js`
   loaded unchanged by a client module (`src/clientModules/signupAttribution.ts`).
 - **Sitemap and robots.** `/docs/sitemap.xml` with `<lastmod>` taken from the git history of each
   page's Fern source (build from a full clone), plus `/docs/robots.txt`.
 
+## Markdown exports
+
+Exports are written from the MDX source, never from the built HTML, by
+[`scripts/platform/markdown/`](scripts/platform/markdown/):
+
+| Pages | Written by |
+|---|---|
+| REST and Compatibility endpoints, webhooks | `api-page.ts`, from the OpenAPI specs |
+| Relay methods and events | `relay-page.ts`, from the AsyncAPI specs |
+| Changelog list | `changelog.ts`, from the entries |
+| Everything else | `prepass.ts` (source fixes), `components.ts` (one rule per component), `finish.ts` (links, tables) |
+
+`fields.ts` prints every field list, and `snippets.ts` uses it for the spec components in guides.
+`index.ts` puts it together and adds the preamble, title and description.
+
+**New component.** Add its rule to `components.ts`: `'unwrap'` keeps the children, `'remove'` drops it, a
+function returns the Markdown. A component without a rule fails the full build, with the page named.
+
+**Text for one audience.** `<llms-only>` is only in the export, `<llms-ignore>` only on the page. The
+llms-txt plugin does both, with no setup here, and fails the build if agent-only text reaches the HTML
+or a JS bundle.
+
+**Accepting a change.** When `check:markdown` reports a golden field you changed on purpose, edit
+`migration/fixtures/markdown/golden.json`, or add the page to `GOLDEN_EXCEPTIONS` in the script.
+
+**Vendored plugin.** `vendor/` holds a build of `@signalwire/docusaurus-plugin-llms-txt` that isn't on
+npm yet; it adds the source pipeline and the two tags above. To replace it, build the package in the plugin repo, set its
+version to the next `2.0.0-alpha.7.vendor.<n>` (yarn caches tarballs by version), run
+`npm pack --pack-destination <this repo>/website/vendor`, point the `file:` dependency in
+`package.json` at the new file, delete the old one and run `yarn install` at the repo root. Once the
+version is published, depend on it by number and delete `vendor/`, including its `COPY` line in
+`Dockerfile.docusaurus`.
+
 ## Hosting
 
-The build is static: a page at `/docs/<path>` is the file `build/<path>.html`. The server has to
-map extensionless URLs to `.html`, serve `.md` as `text/markdown`, and answer `Accept: text/markdown`
-with the export. [`deploy/nginx/`](deploy/nginx/) does all three:
+nginx in Docker, laid out like the legacy Docusaurus site: `Dockerfile.docusaurus` builds the site,
+then copies the build and [`provisioning/nginx/`](provisioning/nginx/) into an nginx image.
 
-- `nginx.conf`: the http block (MIME types, gzip, includes)
-- `docs.conf`: the `/docs` server (pages, exports, `.mdx` and `/v4/` export aliases, caching, 404)
-- `markdown-negotiation.conf`: the `Accept: text/markdown` maps. If a CDN caches `/docs`, its
+- `nginx.conf`: the whole server config. A page at `/docs/<path>` is the file `build/<path>.html`;
+  `<path>.md` and `Accept: text/markdown` answer the Markdown export. If a CDN caches `/docs`, its
   cache key must include `Accept`, or the negotiation has to move to the edge.
-- `security-headers.conf`: the headers Fern sends
+- `redirects.map` (308) and `redirects-temporary.map` (307): **every** redirect, one `from to;` per
+  line. Generated: edit `fern/redirects.yml`, run `yarn gen:redirects`, and commit the maps. The
+  build itself contains no redirect pages, so redirects don't work in `docusaurus serve`.
 
-The redirects area's generated rules are included from `/etc/nginx/docs-redirects/`.
+From the repo root:
 
 ```bash
-docker build -f Dockerfile.docusaurus -t signalwire-docs .   # from the repo root
-docker run --rm -p 8080:80 signalwire-docs                    # http://localhost:8080/docs
-docker compose -f docker-compose.docusaurus.yml up --build    # same, plus an optional `search` profile
+# Serve the build you already have (nothing is built). http://localhost:8080/docs
+docker compose -f docker-compose.docusaurus.yml up docs-local
+
+# Build and run the real image. http://localhost:8080/docs
+docker compose -f docker-compose.docusaurus.yml up --build docs
+
+# Test the config on build/ in a throwaway container, or test one that is running
+yarn --cwd website test:nginx
+yarn --cwd website test:nginx --url http://localhost:8080
 ```
+
+Details of the redirect rules: [`migration/notes/redirects.md`](migration/notes/redirects.md).
 
 CI: [`deploy/github/docs-site.yml`](deploy/github/docs-site.yml) builds the fixtures, then the full
 site with every check. It moves to `.github/workflows/` at cutover.
+
+## Search
+
+The search box queries the `signalwire-docs` collection on SignalWire's Typesense server. The
+DocSearch scraper fills it by crawling the site's sitemap.
+
+- [`scripts/platform/typesense.ts`](scripts/platform/typesense.ts): server, collection and ranking.
+- [`src/theme/SearchBar/`](src/theme/SearchBar/): the header button and the dialog.
+- [`deploy/search/`](deploy/search/): `typesense-scraper.json` says what to index, and `scrape.py`
+  runs the stock scraper with it.
+- [`deploy/github/search-index.yml`](deploy/github/search-index.yml): the daily run. It moves to
+  `.github/workflows/` at cutover.
+
+The site always searches the production server. To try a change to `deploy/search/` first, index
+the site in `website/build` into a local server, from the repo root (about 3 minutes), then query
+it at `http://localhost:8108` with the API key `local-dev-api-key`:
+
+```bash
+docker compose -f docker-compose.docusaurus.yml --profile local --profile search \
+  run --rm docs-scraper
+```
+
+The steps for production, and why the ranking is set the way it is, are in
+[`migration/notes/platform.md`](migration/notes/platform.md#search).
 
 ## Environment variables
 
 | Variable | Used by |
 |---|---|
 | `DOCS_PATH`, `SIDEBAR_PATH`, `NAV_PATH`, `SNIPPETS_PATH` | Build inputs, see `MIGRATION.md` |
-| `TYPESENSE_HOST`, `TYPESENSE_PORT` (or `TYPESENSE_EXPORTS`), `TYPESENSE_PROTOCOL`, `TYPESENSE_COLLECTION_NAME`, `TYPESENSE_API_SEARCH_KEY` | Search (all but protocol required to turn it on) |
 | `SITEMAP_LASTMOD=off` | Skip the git call for sitemap lastmod |
 | `FERN_DOCS_YML`, `FERN_LLMS_TXT` | Override where the page directive and root llms.txt are read from |
 | `REDIRECTS_FILE` | Rules file for `check:redirects` (default `fern/redirects.yml`) |

@@ -11,12 +11,10 @@
  *   (b) built routes not in the live list -> informational (new pages are fine)
  * with counts per top-level product (the first segment after the base path).
  *
- * A built route is an HTML file: <path>.html (trailingSlash: false) or
- * <path>/index.html (trailingSlash: true / index pages); build/index.html is the
- * base path itself and 404.html is ignored. HTML files that are only client-side
- * redirect stubs (meta refresh, from @docusaurus/plugin-client-redirects) are
- * listed separately and do NOT satisfy a live URL: live pages must be served
- * at their own path, not redirected.
+ * A built route is <path>.html (trailingSlash: false), because that is the file nginx
+ * serves for <path>; build/index.html is the base path itself and 404.html is ignored.
+ * Redirects don't count: nginx sends those (test:nginx), and a live page must be served
+ * at its own path.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,23 +49,14 @@ function* walk(dir) {
   }
 }
 
-const REDIRECT_STUB = /<meta\s+http-equiv=["']?refresh["']?/i;
-
 function collectBuiltRoutes(buildDir, base) {
   const pages = new Set();
-  const redirects = new Set();
   for (const file of walk(buildDir)) {
     const rel = path.relative(buildDir, file).split(path.sep).join('/');
-    if (rel === '404.html' || rel.startsWith('assets/')) continue;
-    let route;
-    if (rel === 'index.html') route = base;
-    else if (rel.endsWith('/index.html')) route = `${base}/${rel.slice(0, -'/index.html'.length)}`;
-    else route = `${base}/${rel.slice(0, -'.html'.length)}`;
-    route = decodeURIComponent(route);
-    const head = fs.readFileSync(file, 'utf8').slice(0, 4096);
-    (REDIRECT_STUB.test(head) ? redirects : pages).add(route);
+    if (rel === '404.html' || rel.startsWith('assets/') || rel.endsWith('/index.html')) continue;
+    pages.add(decodeURIComponent(rel === 'index.html' ? base : `${base}/${rel.slice(0, -'.html'.length)}`));
   }
-  return {pages, redirects};
+  return pages;
 }
 
 function productOf(route, base) {
@@ -100,9 +89,8 @@ function main() {
     .map((l) => (l.length > 1 ? l.replace(/\/+$/, '') : l));
   const liveSet = new Set(live);
 
-  const {pages, redirects} = collectBuiltRoutes(buildDir, opts.base);
+  const pages = collectBuiltRoutes(buildDir, opts.base);
   const missing = live.filter((u) => !pages.has(u)).sort();
-  const missingButRedirected = missing.filter((u) => redirects.has(u));
   const extra = [...pages].filter((u) => !liveSet.has(u)).sort();
   const matched = live.length - missing.length;
 
@@ -114,9 +102,8 @@ function main() {
   console.log(`Slug parity: ${buildDir}`);
   console.log(`  live URLs:            ${live.length}  (${path.relative(SITE_DIR, livePath)})`);
   console.log(`  built pages:          ${pages.size}`);
-  console.log(`  built redirect stubs: ${redirects.size}`);
   console.log(`  matched:              ${matched}`);
-  console.log(`  (a) missing:          ${missing.length}${missingButRedirected.length ? ` (${missingButRedirected.length} of them only as redirect stubs)` : ''}`);
+  console.log(`  (a) missing:          ${missing.length}`);
   console.log(`  (b) not in live list: ${extra.length}`);
   console.log('');
   console.log('  product                 live  missing  extra');
@@ -129,7 +116,7 @@ function main() {
   const show = (title, list) => {
     if (!list.length) return;
     console.log(`\n${title} (${list.length}${list.length > opts.show ? `, first ${opts.show}` : ''}):`);
-    for (const u of list.slice(0, opts.show)) console.log(`  ${u}${redirects.has(u) ? '  [redirect stub only]' : ''}`);
+    for (const u of list.slice(0, opts.show)) console.log(`  ${u}`);
   };
   show('(a) Live URLs missing from the build', missing);
   show('(b) Built routes not in the live list', extra);
@@ -143,13 +130,11 @@ function main() {
           buildDir,
           live: live.length,
           builtPages: pages.size,
-          redirectStubs: redirects.size,
           matched,
           byProduct: Object.fromEntries(
             products.map((p) => [p, {live: liveByProduct[p] ?? 0, missing: missingByProduct[p] ?? 0, extra: extraByProduct[p] ?? 0}]),
           ),
           missing,
-          missingButRedirected,
           extra,
         },
         null,
