@@ -7367,7 +7367,7 @@ paths:
       operationId: assign_resource_whatsapp_number
       summary: Assign Resource to WhatsApp number
       description: |-
-        Assigns an existing Resource as a WhatsApp number's calling or messaging handler, so every inbound call or message to the number runs that Resource. Find the number's ID with [List WhatsApp numbers](/docs/apis/rest/whatsapp/list-whatsapp-numbers). A number that already has an Address for the chosen channel is re-pointed at the new Resource; an Address it holds for the other channel is removed, because a WhatsApp number holds one Address at a time. Calling also requires voice to be enabled on the number, as described in [Enable voice on a WhatsApp number](/docs/platform/voice/whatsapp/enable-voice).
+        Assigns an existing Resource as a WhatsApp number's calling or messaging handler, so every inbound call or message to the number runs that Resource. Find the number's ID with [List WhatsApp numbers](/docs/apis/rest/whatsapp/list-whatsapp-numbers). A number that already has an Address for the chosen channel is re-pointed at the new Resource; an Address it holds for the other channel is removed, because a WhatsApp number holds one Address at a time. Calling also requires voice to be enabled on the number, as described in [Enable voice on a WhatsApp number](/docs/platform/voice/whatsapp/enable-voice). A messaging handler must be a Relay Application, a SWML Script with `script_type` `messaging`, or a SWML Webhook with `used_for` `messaging`; any other Resource returns `422` with the code `invalid_resource_for_handler`. [Receive WhatsApp messages](/docs/platform/messaging/whatsapp/receive-messages) covers handling the messages.
 
         #### Permissions
 
@@ -9514,7 +9514,7 @@ paths:
       description: |-
         Creates a physical E911 service address that can be assigned to an owned phone number for emergency calling. Use it before [Assign an E911 address to a phone number](/docs/apis/rest/e-911-addresses/assign-e-911-address) when emergency services need the caller's registered street location. Do not use this endpoint for a resource address or SIP URI.
 
-        When `emergency_enabled=true` and the address is in the US (`country` = `US`), the address is validated against the carrier. A valid or auto-corrected address is stored (`validated: true`). An address the carrier cannot validate — or a correctable address when `auto_correct_address=false` — is rejected with a `422` whose body includes an `errors` array and a `candidates` array of suggested addresses (each with `street_number`, `street_name`, `city`, `state`, `postal_code`). Carrier validation applies to US addresses only: a non-US address is stored normally, with `emergency_enabled` returned as `false`. Requests without `emergency_enabled` are stored without carrier validation.
+        When `emergency_enabled=true` and the address is in the US or Canada (`country` = `US` or `CA`), the address is validated against the carrier. A valid or auto-corrected address is stored (`validated: true`). An address the carrier cannot validate — or a correctable address when `auto_correct_address=false` — is rejected with a `422` whose body includes an `errors` array and a `candidates` array of suggested addresses (each with `street_number`, `street_name`, `city`, `state`, `postal_code`). Carrier validation applies to US and Canadian addresses only: an address in any other country is stored normally, with `emergency_enabled` returned as `false`. Requests without `emergency_enabled` are stored without carrier validation.
 
         #### Permissions
 
@@ -9617,7 +9617,7 @@ paths:
       description: |-
         Changes a physical E911 service location and performs carrier validation when requested. Assigning the updated location to a phone number remains a separate [phone-number operation](/docs/apis/rest/e-911-addresses/assign-e-911-address).
 
-        When `emergency_enabled=true` and the address is in the US (`country` = `US`), the address is validated against the carrier. A valid or auto-corrected address is stored (`validated: true`). An address the carrier cannot validate — or a correctable address when `auto_correct_address=false` — is rejected with a `422` whose body includes an `errors` array and a `candidates` array of suggested addresses (each with `street_number`, `street_name`, `city`, `state`, `postal_code`). Carrier validation applies to US addresses only: a non-US address is stored normally, with `emergency_enabled` returned as `false`. Requests without `emergency_enabled` are stored without carrier validation.
+        When `emergency_enabled=true` and the address is in the US or Canada (`country` = `US` or `CA`), the address is validated against the carrier. A valid or auto-corrected address is stored (`validated: true`). An address the carrier cannot validate — or a correctable address when `auto_correct_address=false` — is rejected with a `422` whose body includes an `errors` array and a `candidates` array of suggested addresses (each with `street_number`, `street_name`, `city`, `state`, `postal_code`). Carrier validation applies to US and Canadian addresses only: an address in any other country is stored normally, with `emergency_enabled` returned as `false`. Requests without `emergency_enabled` are stored without carrier validation.
 
         #### Permissions
 
@@ -20523,7 +20523,7 @@ components:
             - '91905'
         emergency_enabled:
           type: boolean
-          description: Whether E911 emergency calling is enabled for this address (carrier-validated when created/updated with `emergency_enabled=true` for a US address).
+          description: Whether E911 emergency calling is enabled for this address (carrier-validated when created/updated with `emergency_enabled=true` for a US or Canadian address).
           examples:
             - false
         validated:
@@ -20712,7 +20712,7 @@ components:
             - '91905'
         emergency_enabled:
           type: boolean
-          description: Whether E911 emergency calling is enabled for this address (carrier-validated when created/updated with `emergency_enabled=true` for a US address).
+          description: Whether E911 emergency calling is enabled for this address (carrier-validated when created/updated with `emergency_enabled=true` for a US or Canadian address).
           examples:
             - false
         validated:
@@ -28143,26 +28143,13 @@ components:
         not: {}
     ConferenceRoomUpdateRequest:
       type: object
-      required:
-        - sync_audio_video
       properties:
-        name:
-          type: string
-          description: The name of the Conference Room
-          examples:
-            - coffee_cafe
         display_name:
           type: string
           maxLength: 200
           description: Display name of the Conference Room
           examples:
             - Reception
-        description:
-          type: string
-          maxLength: 3000
-          description: The descrption of the Conference Room
-          examples:
-            - This room is for coffee, no shop talk
         join_from:
           type: string
           format: date-time
@@ -28228,22 +28215,7 @@ components:
             - foo: bar
         sync_audio_video:
           type: boolean
-          description: Syncs the participants audio and video.
-          examples:
-            - true
-        tone_on_entry_and_exit:
-          type: boolean
-          description: Plays a tone when a participant joins or leaves the conference.
-          examples:
-            - true
-        room_join_video_off:
-          type: boolean
-          description: Turns the conference video off when the participant joins the room if `true`.
-          examples:
-            - true
-        user_join_video_off:
-          type: boolean
-          description: Turns the participants video off when the participant joins the room if `true`.
+          description: Syncs the participants audio and video. Omit to keep the current setting.
           examples:
             - true
       unevaluatedProperties:
@@ -28346,8 +28318,8 @@ components:
         emergency_enabled:
           type: boolean
           description: |-
-            Applies to US addresses only. When `true` and `country` is `US`, the address is validated against
-            the carrier before it is stored. For any other `country` the flag is ignored and the response
+            Applies to US and Canadian addresses only. When `true` and `country` is `US` or `CA`, the address is
+            validated against the carrier before it is stored. For any other `country` the flag is ignored and the response
             returns `emergency_enabled: false`. Defaults to `false`, which stores the address without carrier
             validation.
           examples:
@@ -30895,6 +30867,11 @@ components:
           description: Click to Call Token
           examples:
             - c2c_7acc0e5e968706a032983cd80cdca219
+        name:
+          type: string
+          description: The visitor's name. Other members of a video room see it, and it's the caller ID name on calls the guest places. Control characters and leading and trailing spaces are removed, and the name is cut to 100 characters. A value that isn't a string is ignored. Without a name, the guest is identified by an ID.
+          examples:
+            - Ada
       unevaluatedProperties:
         not: {}
     EmbedsTokensResponse:
@@ -38951,10 +38928,11 @@ components:
             Hints don't change how the agent speaks; use `pronounce` for that.
             An object can set a `hint`, a `pattern` and `replace` pair that rewrites matching text in what the agent
             hears before the AI reads it, or both.
-            One hint list covers every language the agent uses; there are no per-language hints. When speech recognition
-            runs in code-switching mode, because `multilingual` is set or a `languages` entry's `code` is `multi` on
-            Deepgram, recognition hints are not used. That covers string entries and `hint` values, and no error is returned.
-            Outside code-switching mode, every engine receives hints.
+            One hint list covers every language the agent uses; there are no per-language hints. Recognition hints are not
+            used while Deepgram speech recognition runs in code-switching mode, with the language code `multi`. That happens
+            with `multilingual`, whose speech recognition engine defaults to Deepgram, and with a `languages` entry whose
+            `code` is `multi`. It covers string entries and `hint` values, and no error is returned.
+            Any other engine, and Deepgram with any other language code, receives hints.
             Rewrite rules still apply to the transcript in every mode.
           examples:
             - - pizza
@@ -39718,7 +39696,7 @@ components:
             - true
         max_emotion:
           type: integer
-          description: Has no effect and can be omitted. Setting it does not change the voice.
+          description: Has no effect and can be omitted. Setting it does not change the voice. To direct how the AI speaks, use `speech_markup`.
         max_response_tokens:
           type: integer
           description: |-
@@ -39862,6 +39840,30 @@ components:
           examples:
             - 3
           default: 3
+        speech_markup:
+          type: boolean
+          description: |-
+            Lets the AI direct how its replies are spoken. With speech markup on, the model can write a
+            direction in square brackets, such as `[cheerful]`, before the words it shapes, and sounds such as
+            `[laughs]`, `[sigh]`, or `[whispers]`. A direction holds until the next one or the end of the
+            reply. Each voice performs, translates, or removes the markup, and the transcripts SignalWire
+            sends you, such as the call log and post-prompt data, show each reply without it.
+
+            The platform tells the model only that bracketed directions and sounds are performed, not read
+            aloud. Your prompt must say which ones to use, and when.
+
+            - Performed as written: ElevenLabs voices on the `eleven_v3`, `eleven_v4`, or `eleven_v4_turbo` model.
+            - Translated: Cartesia voices turn a direction into the closest Cartesia emotion, or drop it when
+              none is close. They turn a laugh into Cartesia laughter and drop other sounds.
+            - Removed before speaking: every other voice, including ElevenLabs voices on any other model.
+
+            Text from a SWAIG `say` action and fillers is handled the same way. With speech markup off,
+            bracketed text reaches the voice as written and shows in transcripts.
+            [`languages[].auto_emotion`](/docs/swml/reference/calling/ai/languages#languagesauto_emotion) also
+            turns speech markup on; setting this param overrides it. **Default:** `false`.
+          examples:
+            - true
+          default: false
         speech_timeout:
           type: integer
           description: Has no effect and can be omitted. Setting it does not change speech timing on your calls.
@@ -43036,8 +43038,9 @@ components:
               minContains: 0
               maxContains: 1
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
@@ -43283,8 +43286,9 @@ components:
               minContains: 0
               maxContains: 1
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
@@ -43530,8 +43534,9 @@ components:
               minContains: 0
               maxContains: 1
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
@@ -43783,8 +43788,9 @@ components:
               minContains: 0
               maxContains: 1
           description: |-
-            Action to take based on the result of the call. This will run once the peer leg of the call has ended.
-            Will use the switch method when the return_value is an object, and will use the cond method when the return_value is an array.
+            Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.
+            If `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.
+            If `result` is an array, it runs as a `cond`.
         timeout:
           type: integer
           description: |-
@@ -46758,6 +46764,11 @@ components:
                 The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.
                 The jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,
                 and each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method.
+
+                A call also has a jump budget that every goto and transfer draws on: 32 jumps in total, and 8 in a row with no caller
+                interaction between them, such as a prompt that collects digits or speech, a record that saves a recording, or a connect
+                that connects. A jump that would exceed either limit hangs up the call instead of continuing, with the error
+                `relay_script_too_many_transfers`. A jump skipped because of `max` doesn't count.
               examples:
                 - 3
               default: 100
@@ -47188,15 +47199,18 @@ components:
         max_participants:
           type: integer
           minimum: 2
-          maximum: 250
-          description: The maximum number of participants allowed in the conference. If the limit is reached, new participants will not be able to join. Maximum `250`. Default `250`.
+          maximum: 100000
+          description: |-
+            The maximum number of participants allowed in the conference, from `2` to `100000`. If the limit is reached,
+            new participants will not be able to join. A value of `1`, or a number above `100000`, is replaced by `100000`.
+            Default `100000`.
           examples:
             - 50
-          default: 250
+          default: 100000
         min_participants:
           type: integer
           minimum: 1
-          maximum: 250
+          maximum: 100000
           description: |-
             The number of participants that must join before the conference starts. Set it to `1` to let a single
             participant with `start_on_enter` start the conference. Use a value from 1 up to `max_participants`.
@@ -47545,9 +47559,12 @@ components:
         auto_emotion:
           type: boolean
           description: |-
-            Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain
-            topics, can be set within the prompt of the AI.
-            IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) TTS engine.
+            Turns on [speech markup](/docs/swml/reference/calling/ai/params#paramsspeech_markup) for the
+            whole call, unless `params.speech_markup` is set, which takes precedence. Setting it on any one
+            entry turns markup on for every language. It sets no emotion itself: the model writes directions
+            and sounds that your prompt teaches it, and each voice performs, translates, or removes them.
+            Prefer `params.speech_markup`. Cartesia voices translate markup into emotions only when
+            `params.speech_markup` is `true`; with `auto_emotion` alone, they're sent the markup untranslated.
           examples:
             - true
           default: false
@@ -48144,18 +48161,25 @@ components:
                 - en-US
               default: en-US
             max_attempts:
-              type: integer
+              anyOf:
+                - type: integer
+                - $ref: '#/components/schemas/SWML.Calling.PayNumericString'
               description: |-
                 Number of attempts the caller gets to enter each payment detail, such as the card number or expiration date.
                 Each detail is counted separately. Set a value from `1` to `3`.
                 Values outside that range are ignored, and the default `1` is used instead.
                 With the default `1`, the caller gets no retry after a failed entry.
+                Accepts an integer, a numeric string such as `"3"`, or a SWML variable.
               examples:
                 - 3
               default: 1
             min_postal_code_length:
-              type: integer
-              description: The minimum length of the postal code the user must enter.
+              anyOf:
+                - type: integer
+                - $ref: '#/components/schemas/SWML.Calling.PayNumericString'
+              description: |-
+                The minimum length of the postal code the user must enter.
+                Accepts an integer, a numeric string such as `"5"`, or a SWML variable.
               examples:
                 - 5
               default: 0
@@ -48238,10 +48262,13 @@ components:
               examples:
                 - https://example.com/payment-status
             timeout:
-              type: integer
+              anyOf:
+                - type: integer
+                - $ref: '#/components/schemas/SWML.Calling.PayNumericString'
               description: |-
                 Limit in seconds that pay method waits for the caller to press another digit before moving on to validate the digits captured.
                 Values below `3` are ignored, and the default `5` is used instead.
+                Accepts an integer, a numeric string such as `"5"`, or a SWML variable.
               examples:
                 - 5
               default: 5
@@ -48298,6 +48325,11 @@ components:
       type: string
       format: uri
       pattern: ^https://
+    SWML.Calling.PayNumericString:
+      type: string
+      pattern: ^[0-9]+$
+      description: A whole number written as a string, such as `"5"`.
+      title: Numeric string
     SWML.Calling.PayParameters:
       type: object
       required:
@@ -51737,6 +51769,11 @@ components:
           description: |-
             Transfer the execution of the script to a different SWML section or URL.
             Once the transfer is complete, the script will continue executing SWML from the new location.
+            Every transfer draws on a per-call jump budget that it shares with goto: 32 jumps in total,
+            and 8 in a row with no caller interaction between them, such as a prompt that collects digits
+            or speech, a record that saves a recording, or a connect that connects. A transfer that would
+            exceed either limit hangs up the call instead of continuing, with the error
+            `relay_script_too_many_transfers`.
           title: transfer
       unevaluatedProperties:
         not: {}
@@ -58045,6 +58082,15 @@ components:
           description: Company name of the Subscriber.
           examples:
             - SignalWire
+        send_as:
+          type: string
+          description: |-
+            A number purchased or verified in this project, which the Subscriber sends as its From number
+            when calling a phone number. The request fails with a `422` error and the code
+            `send_as_is_invalid` when the number is not purchased or verified in the project. Set `random`
+            or an empty string to store no number, so the SIP profile's `default_send_as` applies.
+          examples:
+            - '+15551234567'
       unevaluatedProperties:
         not: {}
     SubscriberResponse:
@@ -58475,6 +58521,15 @@ components:
           description: Company name of the Subscriber.
           examples:
             - SignalWire
+        send_as:
+          type: string
+          description: |-
+            A number purchased or verified in this project, which the Subscriber sends as its From number
+            when calling a phone number. The request fails with a `422` error and the code
+            `send_as_is_invalid` when the number is not purchased or verified in the project. Set `random`
+            or an empty string to store no number, so the SIP profile's `default_send_as` applies.
+          examples:
+            - '+15551234567'
       unevaluatedProperties:
         not: {}
     SubscriberUpdateStatusCode422:
@@ -58974,8 +59029,8 @@ components:
         emergency_enabled:
           type: boolean
           description: |-
-            Applies to US addresses only. When `true` and `country` is `US`, the address is validated against
-            the carrier before it is stored. For any other `country` the flag is ignored and the response
+            Applies to US and Canadian addresses only. When `true` and `country` is `US` or `CA`, the address is
+            validated against the carrier before it is stored. For any other `country` the flag is ignored and the response
             returns `emergency_enabled: false`. Defaults to `false`, which stores the address without carrier
             validation.
           examples:
@@ -67947,9 +68002,9 @@ components:
       unevaluatedProperties:
         not: {}
       description: |-
-        SIP-specific data for SIP calls. Only present when `call.type` is `sip`. Every key is
-        optional: each one is included only when the call's SIP signaling carries a value for it,
-        so a key missing from one call can be present on another.
+        SIP-specific data, present only for SIP calls. Every key is optional: each one is included
+        only when the call's SIP signaling carries a value for it, so a key missing from one call
+        can be present on another.
       title: Inbound call SIP data
     Webhooks.Calling.InboundCallWebhookPayload:
       type: object

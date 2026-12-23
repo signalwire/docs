@@ -578,7 +578,7 @@
                             ],
                             "minimum": 1,
                             "maximum": 100,
-                            "description": "The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.\nThe jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,\nand each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method."
+                            "description": "The maximum number of times to perform the jump. Must be a number between 1 and 100, or a SWML variable reference that resolves to one. Default `100`.\nThe jump count belongs to the target label: every goto in the current execution that jumps to the same label adds to that count,\nand each goto compares its own `max` against it. Once the count reaches `max`, the jump is skipped and execution continues with the next method.\n\nA call also has a jump budget that every goto and transfer draws on: 32 jumps in total, and 8 in a row with no caller\ninteraction between them, such as a prompt that collects digits or speech, a record that saves a recording, or a connect\nthat connects. A jump that would exceed either limit hangs up the call instead of continuing, with the error\n`relay_script_too_many_transfers`. A jump skipped because of `max` doesn't count."
                         }
                     },
                     "required": [
@@ -2349,7 +2349,7 @@
                     "unevaluatedProperties": {
                         "not": {}
                     },
-                    "description": "Transfer the execution of the script to a different SWML section or URL.\nOnce the transfer is complete, the script will continue executing SWML from the new location.",
+                    "description": "Transfer the execution of the script to a different SWML section or URL.\nOnce the transfer is complete, the script will continue executing SWML from the new location.\nEvery transfer draws on a per-call jump budget that it shares with goto: 32 jumps in total,\nand 8 in a row with no caller interaction between them, such as a prompt that collects digits\nor speech, a record that saves a recording, or a connect that connects. A transfer that would\nexceed either limit hangs up the call instead of continuing, with the error\n`relay_script_too_many_transfers`.",
                     "title": "transfer"
                 }
             },
@@ -2457,6 +2457,9 @@
                                     "type": "integer"
                                 },
                                 {
+                                    "$ref": "#/$defs/PayNumericString"
+                                },
+                                {
                                     "$ref": "#/$defs/SWMLVar"
                                 }
                             ],
@@ -2464,12 +2467,15 @@
                             "examples": [
                                 3
                             ],
-                            "description": "Number of attempts the caller gets to enter each payment detail, such as the card number or expiration date.\nEach detail is counted separately. Set a value from `1` to `3`.\nValues outside that range are ignored, and the default `1` is used instead.\nWith the default `1`, the caller gets no retry after a failed entry."
+                            "description": "Number of attempts the caller gets to enter each payment detail, such as the card number or expiration date.\nEach detail is counted separately. Set a value from `1` to `3`.\nValues outside that range are ignored, and the default `1` is used instead.\nWith the default `1`, the caller gets no retry after a failed entry.\nAccepts an integer, a numeric string such as `\"3\"`, or a SWML variable."
                         },
                         "min_postal_code_length": {
                             "anyOf": [
                                 {
                                     "type": "integer"
+                                },
+                                {
+                                    "$ref": "#/$defs/PayNumericString"
                                 },
                                 {
                                     "$ref": "#/$defs/SWMLVar"
@@ -2479,7 +2485,7 @@
                             "examples": [
                                 5
                             ],
-                            "description": "The minimum length of the postal code the user must enter."
+                            "description": "The minimum length of the postal code the user must enter.\nAccepts an integer, a numeric string such as `\"5\"`, or a SWML variable."
                         },
                         "parameters": {
                             "type": "array",
@@ -2570,6 +2576,9 @@
                                     "type": "integer"
                                 },
                                 {
+                                    "$ref": "#/$defs/PayNumericString"
+                                },
+                                {
                                     "$ref": "#/$defs/SWMLVar"
                                 }
                             ],
@@ -2577,7 +2586,7 @@
                             "examples": [
                                 5
                             ],
-                            "description": "Limit in seconds that pay method waits for the caller to press another digit before moving on to validate the digits captured.\nValues below `3` are ignored, and the default `5` is used instead."
+                            "description": "Limit in seconds that pay method waits for the caller to press another digit before moving on to validate the digits captured.\nValues below `3` are ignored, and the default `5` is used instead.\nAccepts an integer, a numeric string such as `\"5\"`, or a SWML variable."
                         },
                         "token_type": {
                             "anyOf": [
@@ -2900,7 +2909,7 @@
                             "pepperoni"
                         ]
                     ],
-                    "description": "Words and phrases that help the agent understand what the caller says. Each string is passed to speech\nrecognition as a hint, making that word or phrase more likely to be recognized.\nHints don't change how the agent speaks; use `pronounce` for that.\nAn object can set a `hint`, a `pattern` and `replace` pair that rewrites matching text in what the agent\nhears before the AI reads it, or both.\nOne hint list covers every language the agent uses; there are no per-language hints. When speech recognition\nruns in code-switching mode, because `multilingual` is set or a `languages` entry's `code` is `multi` on\nDeepgram, recognition hints are not used. That covers string entries and `hint` values, and no error is returned.\nOutside code-switching mode, every engine receives hints.\nRewrite rules still apply to the transcript in every mode."
+                    "description": "Words and phrases that help the agent understand what the caller says. Each string is passed to speech\nrecognition as a hint, making that word or phrase more likely to be recognized.\nHints don't change how the agent speaks; use `pronounce` for that.\nAn object can set a `hint`, a `pattern` and `replace` pair that rewrites matching text in what the agent\nhears before the AI reads it, or both.\nOne hint list covers every language the agent uses; there are no per-language hints. Recognition hints are not\nused while Deepgram speech recognition runs in code-switching mode, with the language code `multi`. That happens\nwith `multilingual`, whose speech recognition engine defaults to Deepgram, and with a `languages` entry whose\n`code` is `multi`. It covers string entries and `hint` values, and no error is returned.\nAny other engine, and Deepgram with any other language code, receives hints.\nRewrite rules still apply to the transcript in every mode."
                 },
                 "languages": {
                     "type": "array",
@@ -3406,7 +3415,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -3781,7 +3790,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4086,7 +4095,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4391,7 +4400,7 @@
                             "title": "cond"
                         }
                     ],
-                    "description": "Action to take based on the result of the call. This will run once the peer leg of the call has ended.\nWill use the switch method when the return_value is an object, and will use the cond method when the return_value is an array."
+                    "description": "Action to take based on the result of the call. This runs after the peer leg of a connected call ends, or as soon as the connect attempt fails.\nIf `result` is an object, it runs as a `switch` on `connect_result` (`variable` defaults to `connect_result`), so by default its `case` keys are `connected` and `failed`.\nIf `result` is an array, it runs as a `cond`."
                 },
                 "timeout": {
                     "anyOf": [
@@ -4862,13 +4871,13 @@
                             "$ref": "#/$defs/SWMLVar"
                         }
                     ],
-                    "default": 250,
+                    "default": 100000,
                     "examples": [
                         50
                     ],
                     "minimum": 2,
-                    "maximum": 250,
-                    "description": "The maximum number of participants allowed in the conference. If the limit is reached, new participants will not be able to join. Maximum `250`. Default `250`."
+                    "maximum": 100000,
+                    "description": "The maximum number of participants allowed in the conference, from `2` to `100000`. If the limit is reached,\nnew participants will not be able to join. A value of `1`, or a number above `100000`, is replaced by `100000`.\nDefault `100000`."
                 },
                 "min_participants": {
                     "anyOf": [
@@ -4884,7 +4893,7 @@
                         1
                     ],
                     "minimum": 1,
-                    "maximum": 250,
+                    "maximum": 100000,
                     "description": "The number of participants that must join before the conference starts. Set it to `1` to let a single\nparticipant with `start_on_enter` start the conference. Use a value from 1 up to `max_participants`.\nWhen both are set, a `min_participants` larger than `max_participants` is rejected. An invalid number written\ndirectly in the document makes the document invalid, so it doesn't run. An invalid value that comes from a\nvariable, such as `0` or a number larger than `max_participants`, makes the join fail and sets\n`join_conference_result` to `failed`.\nLike `max_participants`, it is set when the conference is created; joining an existing conference doesn't change it.\nDefault `2`."
                 },
                 "record": {
@@ -5650,6 +5659,12 @@
             "format": "uri",
             "pattern": "^https://"
         },
+        "PayNumericString": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "A whole number written as a string, such as `\"5\"`.",
+            "title": "Numeric string"
+        },
         "PayParameters": {
             "type": "object",
             "properties": {
@@ -5868,7 +5883,7 @@
                     "examples": [
                         true
                     ],
-                    "description": "Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain\ntopics, can be set within the prompt of the AI.\nIMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) TTS engine."
+                    "description": "Turns on [speech markup](/docs/swml/reference/calling/ai/params#paramsspeech_markup) for the\nwhole call, unless `params.speech_markup` is set, which takes precedence. Setting it on any one\nentry turns markup on for every language. It sets no emotion itself: the model writes directions\nand sounds that your prompt teaches it, and each voice performs, translates, or removes them.\nPrefer `params.speech_markup`. Cartesia voices translate markup into emotions only when\n`params.speech_markup` is `true`; with `auto_emotion` alone, they're sent the markup untranslated."
                 },
                 "auto_speed": {
                     "type": "boolean",
@@ -6958,7 +6973,7 @@
                 },
                 "max_emotion": {
                     "type": "integer",
-                    "description": "Has no effect and can be omitted. Setting it does not change the voice."
+                    "description": "Has no effect and can be omitted. Setting it does not change the voice. To direct how the AI speaks, use `speech_markup`."
                 },
                 "max_response_tokens": {
                     "type": "integer",
@@ -7115,6 +7130,14 @@
                     "minimum": 0,
                     "maximum": 10,
                     "description": "Number of quick stops to generate for speech. Allowed values from `0` - `10`. **Default:** `3`."
+                },
+                "speech_markup": {
+                    "type": "boolean",
+                    "default": false,
+                    "examples": [
+                        true
+                    ],
+                    "description": "Lets the AI direct how its replies are spoken. With speech markup on, the model can write a\ndirection in square brackets, such as `[cheerful]`, before the words it shapes, and sounds such as\n`[laughs]`, `[sigh]`, or `[whispers]`. A direction holds until the next one or the end of the\nreply. Each voice performs, translates, or removes the markup, and the transcripts SignalWire\nsends you, such as the call log and post-prompt data, show each reply without it.\n\nThe platform tells the model only that bracketed directions and sounds are performed, not read\naloud. Your prompt must say which ones to use, and when.\n\n- Performed as written: ElevenLabs voices on the `eleven_v3`, `eleven_v4`, or `eleven_v4_turbo` model.\n- Translated: Cartesia voices turn a direction into the closest Cartesia emotion, or drop it when\n  none is close. They turn a laugh into Cartesia laughter and drop other sounds.\n- Removed before speaking: every other voice, including ElevenLabs voices on any other model.\n\nText from a SWAIG `say` action and fillers is handled the same way. With speech markup off,\nbracketed text reaches the voice as written and shows in transcripts.\n[`languages[].auto_emotion`](/docs/swml/reference/calling/ai/languages#languagesauto_emotion) also\nturns speech markup on; setting this param overrides it. **Default:** `false`."
                 },
                 "speech_timeout": {
                     "type": "integer",
