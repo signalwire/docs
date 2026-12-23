@@ -92,7 +92,10 @@ export const sitemapOptions: SitemapOptions = {
   lastmod: 'datetime',
   ignorePatterns: SITEMAP_IGNORE_PATTERNS,
   async createSitemapItems({defaultCreateSitemapItems, ...params}) {
-    const items = await defaultCreateSitemapItems(params);
+    // Without `metadata`, Docusaurus doesn't look the dates up itself: its lookup throws when there
+    // is no git history (a Docker build from a worktree or an archive). lastmodFor finds them below.
+    const undated = flattenRoutes(params.routes).map((route) => ({...route, metadata: undefined}));
+    const items = await defaultCreateSitemapItems({...params, routes: undated});
     const dates = loadGitDates();
     const ignore = createMatcher(SITEMAP_IGNORE_PATTERNS);
     const byUrl = new Map<string, RouteConfig>();
@@ -105,7 +108,7 @@ export const sitemapOptions: SitemapOptions = {
         const route = byUrl.get(item.url);
         const lastmod = dates && route ? lastmodFor(route, dates) : undefined;
         const url = item.url === homepage ? homepage.replace(/\/$/, '') : item.url;
-        return {...item, url, lastmod: lastmod ?? item.lastmod ?? null};
+        return {...item, url, lastmod: lastmod ?? null};
       });
   },
 };

@@ -1,18 +1,17 @@
 /**
  * llms.txt and Markdown export, Fern-compatible.
  *
- * Wraps @signalwire/docusaurus-plugin-llms-txt (which turns every built HTML
- * page into `<page>.md` and powers the theme's copy-page button) and, once it
- * has finished, adds what Fern serves on top:
+ * Wraps @signalwire/docusaurus-plugin-llms-txt, which writes `<page>.md` for every
+ * page and powers the theme's copy-page button, and adds what Fern serves on top:
  *
  * 1. /docs/llms.txt is fern/llms.txt, byte for byte (hand-maintained, never forked).
- * 2. Every export starts with Fern's preamble ("This page is for <Product>." and
- *    the agents.page-directive line) and carries the frontmatter description
- *    under the H1.
+ * 2. Exports are written from the MDX source and the specs (markdown/index.ts), each
+ *    with Fern's preamble: "This page is for <Product>." and the agents.page-directive line.
  * 3. Per-product, per-version, per-section and changelog llms.txt indexes,
  *    built from nav.json, the sidebars and page descriptions (llms-indexes.ts).
  * 4. Each HTML page with an export gets `<link rel="alternate" type="text/markdown">`.
  * 5. /docs/robots.txt, the same as Fern's minus its internal API paths.
+ * 6. The raw API specs at the URLs Fern serves them from (spec-files.ts).
  *
  * Why a wrapper: Docusaurus runs every plugin's postBuild in parallel, so a
  * separate plugin could not reliably overwrite the llms.txt the inner plugin
@@ -25,11 +24,10 @@ import logger from '@docusaurus/logger';
 import type {AllContent, LoadContext, Plugin} from '@docusaurus/types';
 import type {PluginOptions as LlmsTxtPluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
 import {readFernPlatformSettings} from './fern-settings';
+import {writeSpecFiles} from './spec-files';
 import {
-  DocCatalogue,
   SITE_ORIGIN,
   buildLlmsIndexes,
-  decorateMarkdown,
   markdownPreamble,
   stripTrailingSlash,
   type ChangelogLike,
@@ -37,9 +35,10 @@ import {
   type NavLike,
   type SidebarItemLike,
 } from './llms-indexes';
+import {markdownFromSource} from './markdown';
 
 export type SignalWireLlmsOptions = {
-  /** Options passed unchanged to @signalwire/docusaurus-plugin-llms-txt. */
+  /** Options for @signalwire/docusaurus-plugin-llms-txt; the source pipeline is added to `markdown`. */
   plugin: LlmsTxtPluginOptions;
   /** Contents of /docs/robots.txt. */
   robotsTxt: string;
@@ -50,8 +49,8 @@ interface Captured {
   docs: DocLike[];
   sidebars: Record<string, SidebarItemLike[]>;
   changelogs: ChangelogLike[];
-  /** Permalinks of blog posts (changelog entries), which also get exports. */
-  blogPermalinks: {permalink: string; description?: string}[];
+  /** Permalinks of the changelog's list page and entries, which also get exports. */
+  blogPermalinks: string[];
 }
 
 type AnyRecord = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -90,11 +89,7 @@ function capture(allContent: AllContent): Captured {
       description: first.blogDescription || undefined,
       posts: posts.map((m) => ({permalink: m.permalink, date: m.date, unlisted: m.unlisted})),
     });
-    blogPermalinks.push({permalink: first.permalink, description: first.blogDescription || undefined});
-    for (const m of posts) {
-      const d = typeof m.frontMatter?.description === 'string' ? m.frontMatter.description : undefined;
-      blogPermalinks.push({permalink: m.permalink, description: d});
-    }
+    blogPermalinks.push(first.permalink, ...posts.map((m) => m.permalink as string));
   }
   return {nav, docs, sidebars, changelogs, blogPermalinks};
 }
@@ -118,10 +113,16 @@ export default async function signalwireLlmsTxt(
   options: SignalWireLlmsOptions,
 ): Promise<Plugin<unknown>> {
   const {default: llmsTxtPlugin} = await import('@signalwire/docusaurus-plugin-llms-txt');
-  const inner = llmsTxtPlugin(context, options.plugin) as Plugin<unknown>;
   const settings = readFernPlatformSettings();
   const {baseUrl} = context.siteConfig;
   let captured: Captured | undefined;
+  // The nav is only there once content is loaded; exports are written in postBuild.
+  const preamble = (permalink: string): string =>
+    markdownPreamble(captured?.nav ?? {products: []}, permalink, settings.pageDirective);
+  const inner = llmsTxtPlugin(context, {
+    ...options.plugin,
+    markdown: {...options.plugin.markdown, ...markdownFromSource({preamble})},
+  }) as Plugin<unknown>;
 
   return {
     ...inner,
@@ -136,30 +137,27 @@ export default async function signalwireLlmsTxt(
 
       // 1. Root llms.txt, verbatim.
       await fs.copyFile(settings.llmsTxtPath, path.join(outDir, 'llms.txt'));
-      // Fern answers llms-full.txt with a redirect to llms.txt (deploy/nginx), so never ship one.
+      // Fern answers llms-full.txt with a redirect to llms.txt (provisioning/nginx), so never ship one.
       await fs.rm(path.join(outDir, 'llms-full.txt'), {force: true});
 
       // 5. robots.txt
       await fs.writeFile(path.join(outDir, 'robots.txt'), options.robotsTxt);
 
+      // 6. The raw OpenAPI and AsyncAPI specs, linked from the indexes.
+      await writeSpecFiles(outDir, baseUrl);
+
       if (!captured) {
-        logger.warn('[platform] llms-txt: no loaded content captured; skipped indexes and export preambles.');
+        logger.warn('[platform] llms-txt: no loaded content captured; skipped indexes and alternate links.');
         return;
       }
       const {nav} = captured;
 
-      // 2 + 4. Decorate every export and point its HTML page at it.
-      const pages = [
-        ...captured.docs.map((d) => ({permalink: d.permalink, description: DocCatalogue.description(d.frontMatter)})),
-        ...captured.blogPermalinks,
-      ];
-      let decorated = 0;
-      await mapLimit(pages, 32, async ({permalink, description}) => {
-        const mdFile = routeFile(outDir, baseUrl, permalink, '.md');
-        if (!existsSync(mdFile)) return;
-        const md = await fs.readFile(mdFile, 'utf8');
-        await fs.writeFile(mdFile, decorateMarkdown(md, markdownPreamble(nav, permalink, settings.pageDirective), description));
-        decorated++;
+      // 4. Point every HTML page at its export.
+      const pages = [...captured.docs.map((d) => d.permalink), ...captured.blogPermalinks];
+      let exported = 0;
+      await mapLimit(pages, 32, async (permalink) => {
+        if (!existsSync(routeFile(outDir, baseUrl, permalink, '.md'))) return;
+        exported++;
         const htmlFile = routeFile(outDir, baseUrl, permalink, '.html');
         if (!existsSync(htmlFile)) return;
         const html = await fs.readFile(htmlFile, 'utf8');
@@ -189,7 +187,7 @@ export default async function signalwireLlmsTxt(
       }
       logger.info(
         `[platform] llms-txt: root llms.txt copied from ${path.relative(context.siteDir, settings.llmsTxtPath)}, ` +
-          `${decorated} Markdown exports decorated, ${files.length} indexes written (${Date.now() - started} ms).`,
+          `${exported} Markdown exports, ${files.length} indexes written (${Date.now() - started} ms).`,
       );
     },
   };

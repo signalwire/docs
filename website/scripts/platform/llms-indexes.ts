@@ -19,15 +19,27 @@
  *   then, when the product root URL is itself a page, Fern's note plus that
  *   page's Markdown export.
  *
- * Large products (more than COLLAPSE_THRESHOLD pages) list one section index
- * per sidebar category instead of every page, as Fern does for the Browser SDK,
- * Server SDKs and APIs. See migration/notes/platform.md for the known gaps.
+ * Large products and sections (more than COLLAPSE_THRESHOLD pages) list section
+ * indexes instead of every page, as Fern does for the Browser SDK, Server SDKs
+ * and APIs. Those section indexes are the only ones written. A section's index
+ * sits at the URL of the section's own page, else at its nav slug path.
+ *
+ * migration/live-llms-indexes.txt holds the paths Fern served before the move;
+ * scripts/platform/check-build.mjs checks them. Differences: migration/notes/platform.md.
  */
+
+import {specsFor, type SpecFile} from './spec-files';
 
 export const SITE_ORIGIN = 'https://signalwire.com';
 
-/** Above this many pages a product index lists section indexes instead of pages. */
+/** Above this many pages an index lists section indexes instead of pages. */
 export const COLLAPSE_THRESHOLD = 200;
+
+/**
+ * Above this many lines a collapsed index stops splitting nested sections. Fern's largest has 123
+ * (Server SDKs, two levels deep); every level would need 230.
+ */
+export const MAX_COLLAPSED_LINES = 150;
 
 /** Fern's own wording, printed above the landing page content. */
 export const LANDING_NOTE =
@@ -40,10 +52,12 @@ export const LANDING_NOTE =
 
 export interface NavVariantLike {
   id: string;
+  displayName?: string;
   sidebarId: string;
 }
 export interface NavTabLike {
   id: string;
+  displayName?: string;
   sidebarId?: string;
   variants?: NavVariantLike[];
 }
@@ -100,20 +114,10 @@ export interface PageEntry {
   isApi: boolean;
 }
 
-/** One line of a Docs list: a page, a plain link, or a section index. */
+/** One line of a list: a page or a plain link. */
 type ListLine =
   | {kind: 'page'; page: PageEntry}
-  | {kind: 'link'; title: string; url: string; note?: string; isApi?: boolean};
-
-export interface SectionIndex {
-  label: string;
-  /** URL path of the section, without the trailing /llms.txt (starts with /docs). */
-  path: string;
-  /** Fern's own path for the section (nav slugs, skip-slug ignored), when content supplies it. */
-  navPath?: string;
-  pages: PageEntry[];
-  isApi: boolean;
-}
+  | {kind: 'link'; title: string; url: string; note?: string};
 
 export interface GeneratedFile {
   /** URL path under the site, starting with /docs, e.g. /docs/platform/llms.txt */
@@ -133,27 +137,6 @@ export const mdUrl = (permalink: string): string => `${SITE_ORIGIN}${stripTraili
 
 /** Public URL of an llms.txt under a URL path. */
 export const llmsUrl = (urlPath: string): string => `${SITE_ORIGIN}${stripTrailingSlash(urlPath)}/llms.txt`;
-
-const slugify = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
-function commonPathPrefix(paths: string[]): string {
-  if (paths.length === 0) return '';
-  const split = paths.map((p) => stripTrailingSlash(p).split('/'));
-  const first = split[0]!;
-  let n = first.length;
-  for (const parts of split.slice(1)) {
-    let i = 0;
-    while (i < n && i < parts.length && parts[i] === first[i]) i++;
-    n = i;
-  }
-  // A single page's own path is not its section: drop the last segment.
-  if (paths.length === 1) n = Math.min(n, first.length - 1);
-  return first.slice(0, n).join('/') || '/docs';
-}
 
 // ---------------------------------------------------------------------------
 // Doc catalogue
@@ -203,120 +186,170 @@ export class DocCatalogue {
 }
 
 // ---------------------------------------------------------------------------
-// Sidebar walk
+// Section tree
 // ---------------------------------------------------------------------------
 
-interface WalkResult {
-  /** Every indexable page in nav order, deduplicated. */
-  pages: PageEntry[];
-  /** Docs-list lines for the flat layout (pages and changelog links), in nav order. */
-  flatLines: ListLine[];
-  /** Pages directly under the sidebar root (outside any category) plus changelog links. */
-  topLines: ListLine[];
-  /** Categories that directly hold pages, in pre-order. */
-  sections: SectionIndex[];
+/** A list entry in nav order: a page, a plain link, or a section with its own index. */
+type Entry = ListLine | {kind: 'section'; section: Section};
+
+/**
+ * A nav section with an llms.txt of its own.
+ *
+ * `own` is the page a folder section links to. Fern lists that page in the
+ * parent, and puts its full text at the top of the section's index. `landing` is
+ * a page inside the section that sits at the section's URL. Fern keeps it out of
+ * the list and appends its text below, as it does for a product.
+ */
+interface Section {
+  label: string;
+  /** URL path of the index, without the trailing /llms.txt (starts with /docs). */
+  path: string;
+  own?: PageEntry;
+  landing?: PageEntry;
+  entries: Entry[];
 }
 
-interface WalkContext {
-  catalogue: DocCatalogue;
-  changelogs: ChangelogLike[];
-  seen: Set<string>;
-  sectionPaths: Set<string>;
-}
+/**
+ * Where Fern's section slug differs from the one content writes to
+ * customProps.fernPath. Only sections without a page of their own use fernPath.
+ */
+const FERN_PATH_FIXES: [RegExp, string][] = [
+  // Fern slugifies the variant title "TypeScript" to "type-script". Its pages set "typescript" themselves.
+  [/^(\/docs\/server-sdks\/reference)\/typescript\//, '$1/type-script/'],
+  // Fern drops "&" from a slug instead of spelling it out.
+  [/\/build-voice-and-video-apps$/, '/build-voice-video-apps'],
+  // Fern names this folder section after the folder, not after its nav title "REST Client".
+  [/^(\/docs\/server-sdks\/reference\/.+)\/rest-client$/, '$1/rest'],
+];
 
 const isApiDoc = (docId: string): boolean => docId.startsWith('api-reference/');
 
-function walkSidebars(sidebars: SidebarItemLike[][], ctx: WalkContext): WalkResult {
-  const result: WalkResult = {pages: [], flatLines: [], topLines: [], sections: []};
+const parentPath = (permalink: string): string => stripTrailingSlash(permalink).split('/').slice(0, -1).join('/');
 
-  const addDoc = (docId: string | undefined, hidden: boolean, inApi: boolean): PageEntry | undefined => {
-    if (!docId || hidden) return undefined;
-    const doc = ctx.catalogue.get(docId);
-    if (!doc || !DocCatalogue.isIndexable(doc)) return undefined;
+/** Every page and link below a list, in nav order. */
+const flatten = (entries: Entry[]): ListLine[] =>
+  entries.flatMap((e) => (e.kind === 'section' ? flatten(e.section.entries) : [e]));
+
+const pagesOf = (entries: Entry[]): PageEntry[] => flatten(entries).flatMap((l) => (l.kind === 'page' ? [l.page] : []));
+
+const isPage = (l: ListLine): boolean => l.kind === 'page';
+
+interface TreeContext {
+  catalogue: DocCatalogue;
+  changelogs: ChangelogLike[];
+  /** Index path of a page or section URL: adds the version segment Fern keeps for the default version. */
+  indexPath: (urlPath: string) => string;
+  /** Pages already listed in this scope. */
+  seen: Set<string>;
+  /** Index paths already taken on the whole site. */
+  paths: Set<string>;
+  warnings: string[];
+}
+
+/** The entries of one sidebar. `sidebarPath` is the URL its API sections live under. */
+function buildEntries(items: SidebarItemLike[], sidebarPath: string, ctx: TreeContext): Entry[] {
+  // Pages of hidden sections. Fern leaves such a section out of the sidebar and gives it no
+  // index, but still lists its pages, directly under the sidebar. A page hidden by itself is left out.
+  const hiddenSection: Entry[] = [];
+
+  const page = (docId: string | undefined, inApi: boolean): Entry[] => {
+    const doc = docId ? ctx.catalogue.get(docId) : undefined;
+    if (!doc || !DocCatalogue.isIndexable(doc)) return [];
     const key = stripTrailingSlash(doc.permalink);
-    if (ctx.seen.has(key)) return undefined;
+    if (ctx.seen.has(key)) return [];
     ctx.seen.add(key);
-    const entry = DocCatalogue.entry(doc, inApi || isApiDoc(doc.id));
-    result.pages.push(entry);
-    result.flatLines.push({kind: 'page', page: entry});
-    return entry;
+    return [{kind: 'page', page: DocCatalogue.entry(doc, inApi || isApiDoc(doc.id))}];
   };
 
-  const changelogLines = (item: SidebarItemLike): ListLine[] => {
+  const changelog = (item: SidebarItemLike): Entry[] => {
     const href = stripTrailingSlash(item.href ?? '');
     const log = ctx.changelogs.find((c) => stripTrailingSlash(c.permalink) === href);
     if (!log) return [];
-    const lines: ListLine[] = [
+    return [
       {kind: 'page', page: {permalink: log.permalink, title: log.title, description: log.description, isApi: false}},
       {kind: 'link', title: `${log.title} (all entries)`, url: llmsUrl(log.permalink)},
     ];
-    result.flatLines.push(...lines);
-    return lines;
   };
 
-  const visit = (items: SidebarItemLike[], section: SectionIndex | undefined, inApi: boolean): void => {
-    for (const item of items) {
-      const props = item.customProps ?? {};
-      const hidden = props.hidden === true;
-      if (item.type === 'doc' || item.type === 'ref') {
-        const entry = addDoc(item.id, hidden, inApi);
-        if (entry) {
-          if (section) section.pages.push(entry);
-          else result.topLines.push({kind: 'page', page: entry});
-        }
-      } else if (item.type === 'link') {
-        if (props.fernKind === 'changelog' || /\/changelog$/.test(stripTrailingSlash(item.href ?? ''))) {
-          const lines = changelogLines(item);
-          if (!section) result.topLines.push(...lines);
-          else if (lines[0]?.kind === 'page') section.pages.push(lines[0].page);
-        }
-      } else if (item.type === 'category') {
-        if (hidden) continue;
-        const catApi = inApi || props.fernKind === 'api';
-        const child: SectionIndex = {label: item.label ?? 'Section', path: '', pages: [], isApi: catApi};
-        // Fern names a section's index after the section's nav slug path (content writes it to
-        // customProps.fernPath); the derivation below is the fallback for items without it.
-        if (typeof props.fernPath === 'string' && props.fernPath) child.navPath = stripTrailingSlash(props.fernPath);
-        // Pre-order: the section appears before its nested sections.
-        result.sections.push(child);
-        if (item.link?.type === 'doc') {
-          const entry = addDoc(item.link.id, false, catApi);
-          if (entry) child.pages.push(entry);
-        }
-        visit(item.items ?? [], child, catApi);
-      }
+  const claim = (path: string): string => {
+    let free = path;
+    for (let n = 2; ctx.paths.has(free); n++) free = `${path}-${n}`;
+    if (free !== path) ctx.warnings.push(`two sections want ${path}/llms.txt; the second one is at ${free}/llms.txt`);
+    ctx.paths.add(free);
+    return free;
+  };
+
+  const category = (item: SidebarItemLike, parentDir: string, inApi: boolean): Entry[] => {
+    const props = item.customProps ?? {};
+    const api = inApi || props.fernKind === 'api';
+    const own = item.link?.type === 'doc' ? page(item.link.id, api)[0] : undefined;
+    const ownPage = own?.kind === 'page' ? own.page : undefined;
+    const label = item.label ?? 'Section';
+
+    // The section's own page names its index, else the nav slug path.
+    let url = ownPage && stripTrailingSlash(ownPage.permalink);
+    if (!url && typeof props.fernPath === 'string' && props.fernPath) {
+      url = FERN_PATH_FIXES.reduce((p, [from, to]) => p.replace(from, to), stripTrailingSlash(props.fernPath));
     }
+    if (url) {
+      const entries = visit(item.items ?? [], parentDir, api);
+      if (!entries.length) return own ? [own] : [];
+      const landing = ownPage
+        ? undefined
+        : pagesOf(entries).find((p) => stripTrailingSlash(p.permalink) === url);
+      const section: Section = {label, path: claim(ctx.indexPath(url)), own: ownPage, landing, entries};
+      return [...(own ? [own] : []), {kind: 'section', section}];
+    }
+
+    // API sections carry no slug: the folder their pages share is the section. One whose pages all
+    // sit deeper, or in its parent's folder, only groups the sidebar and has no index.
+    const dirs = collectPermalinks(item.items ?? []).map(parentPath);
+    const dir = dirs.length ? commonPath(dirs) : parentDir;
+    const real = dir !== parentDir && dir.startsWith(`${sidebarPath}/`) && dirs.includes(dir);
+    const entries = visit(item.items ?? [], real ? dir : parentDir, api);
+    if (!real || !entries.length) return [...(own ? [own] : []), ...entries];
+    return [
+      ...(own ? [own] : []),
+      {kind: 'section', section: {label, path: claim(ctx.indexPath(dir)), own: ownPage, entries}},
+    ];
   };
 
-  for (const sidebar of sidebars) visit(sidebar, undefined, false);
+  const collectPermalinks = (list: SidebarItemLike[]): string[] =>
+    list.flatMap((i) => {
+      if (i.customProps?.hidden === true) return [];
+      if (i.type === 'category') return collectPermalinks(i.items ?? []);
+      const doc = i.id ? ctx.catalogue.get(i.id) : undefined;
+      return doc ? [stripTrailingSlash(doc.permalink)] : [];
+    });
 
-  // Keep sections that directly hold pages, and give each a unique URL path:
-  // - the category's own page, when it sits at the common prefix of its pages;
-  // - else that common prefix, when no other section shares it;
-  // - else the prefix plus the slugified label. (Fern uses the section's nav
-  //   slug, which the sidebars don't carry; see migration/notes/platform.md.)
-  result.sections = result.sections.filter((s) => s.pages.length > 0);
-  const prefixes = result.sections.map((s) => commonPathPrefix(s.pages.map((p) => p.permalink)));
-  const prefixCount = new Map<string, number>();
-  for (const p of prefixes) prefixCount.set(p, (prefixCount.get(p) ?? 0) + 1);
-  result.sections.forEach((s, i) => {
-    const prefix = prefixes[i]!;
-    const first = s.pages[0];
-    const ownPage = first !== undefined && stripTrailingSlash(first.permalink) === prefix;
-    const labelSlug = slugify(s.label);
-    const lastSegment = prefix.split('/').pop() ?? '';
-    let base: string;
-    if (s.navPath && !ctx.sectionPaths.has(s.navPath)) base = s.navPath;
-    else if (ownPage || prefixCount.get(prefix) === 1) base = prefix;
-    else if (!labelSlug || lastSegment.replace(/-/g, '') === labelSlug.replace(/-/g, '')) base = prefix;
-    else base = `${prefix}/${labelSlug}`;
-    let candidate = base;
-    for (let n = 2; ctx.sectionPaths.has(candidate); n++) candidate = `${base}-${n}`;
-    ctx.sectionPaths.add(candidate);
-    s.path = candidate;
-    s.isApi = s.isApi || s.pages.every((p) => p.isApi);
-  });
-  return result;
+  const visit = (list: SidebarItemLike[], parentDir: string, inApi: boolean): Entry[] =>
+    list.flatMap((item): Entry[] => {
+      const props = item.customProps ?? {};
+      if (item.type === 'category') {
+        if (props.hidden !== true) return category(item, parentDir, inApi);
+        hiddenSection.push(...flatten(visit(item.items ?? [], parentDir, inApi)));
+        return [];
+      }
+      if (props.hidden === true) return [];
+      if (item.type === 'doc' || item.type === 'ref') return page(item.id, inApi);
+      if (props.fernKind === 'changelog' || /\/changelog$/.test(stripTrailingSlash(item.href ?? ''))) return changelog(item);
+      return [];
+    });
+
+  const entries = visit(items, sidebarPath, false);
+  return [...entries, ...hiddenSection];
+}
+
+function commonPath(paths: string[]): string {
+  const split = paths.map((p) => p.split('/'));
+  const first = split[0]!;
+  let n = first.length;
+  for (const parts of split) {
+    let i = 0;
+    while (i < n && parts[i] === first[i]) i++;
+    n = i;
+  }
+  return first.slice(0, n).join('/');
 }
 
 // ---------------------------------------------------------------------------
@@ -331,57 +364,107 @@ const renderLine = (l: ListLine): string =>
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function sectionIndexLine(s: SectionIndex): string {
-  const what = s.isApi ? plural(s.pages.length, 'API reference page') : plural(s.pages.length, 'page');
-  return `- [${s.label}](${llmsUrl(s.path)}): section index (llms.txt) listing ${what}`;
-}
-
 function renderBlock(heading: string, lines: string[]): string {
   return lines.length ? `## ${heading}\n\n${lines.join('\n')}\n` : '';
 }
 
 const header = (directive: string, title: string): string => `> ${directive}\n\n# ${title}\n`;
 
+/** A line of a collapsed index. */
+type CollapsedLine = {kind: 'line'; line: ListLine} | {kind: 'section'; section: Section; pages: PageEntry[]};
+
+/**
+ * The lines of a collapsed index: the list's own pages, and one line per section, each counting
+ * the pages that no other line covers. A section comes where its first own page would.
+ * Sections deeper than `maxDepth` are counted in the one above.
+ */
+function collapse(entries: Entry[], maxDepth: number): CollapsedLine[] {
+  const out: CollapsedLine[] = [];
+  const visit = (list: Entry[], depth: number, owner: (CollapsedLine & {kind: 'section'}) | undefined): void => {
+    for (const e of list) {
+      if (e.kind === 'section') {
+        const line = depth < maxDepth ? {kind: 'section' as const, section: e.section, pages: []} : owner;
+        visit(e.section.entries, depth + 1, line);
+      } else if (owner) {
+        if (!owner.pages.length) out.push(owner);
+        if (e.kind === 'page') owner.pages.push(e.page);
+      } else out.push({kind: 'line', line: e});
+    }
+  };
+  visit(entries, 0, undefined);
+  return out;
+}
+
 export interface ScopeIndexInput {
   title: string;
   directive: string;
-  /** URL path whose page (if any) is the landing page, e.g. /docs/swml */
-  rootPath: string;
-  walk: WalkResult;
+  /** URL path of the page to leave out of the list, because its text is in the index. */
+  landingPath?: string;
+  entries: Entry[];
   /** Extra block rendered right after the title (Versions). */
   preamble?: string;
-  /** Markdown export of the landing page, appended after Fern's note. */
-  landingMarkdown?: string;
+  /** Markdown export of the page at the index's URL. */
+  markdown?: string;
+  /** Where that text goes: above the list, in place of the title, or below Fern's note. */
+  markdownPosition?: 'top' | 'bottom';
+  /** Raw specs behind the listed API pages, linked after the lists. */
+  specs?: SpecFile[];
 }
 
-function renderScopeIndex(input: ScopeIndexInput): {content: string; sections: SectionIndex[]} {
-  const {walk, rootPath} = input;
-  const notRoot = (p: PageEntry): boolean => stripTrailingSlash(p.permalink) !== stripTrailingSlash(rootPath);
-  const parts: string[] = [header(input.directive, input.title)];
-  if (input.preamble) parts.push(input.preamble);
-  let sections: SectionIndex[] = [];
+/** One index, and the sections it links to. */
+function renderScopeIndex(input: ScopeIndexInput): {content: string; sections: Section[]} {
+  const listed = (l: ListLine): boolean =>
+    !(l.kind === 'page' && input.landingPath && stripTrailingSlash(l.page.permalink) === input.landingPath);
+  const isApi = (l: ListLine): boolean => l.kind === 'page' && l.page.isApi;
+  const flat = flatten(input.entries).filter(listed);
+  const lists: string[] = [];
+  let sections: Section[] = [];
 
-  if (walk.pages.length <= COLLAPSE_THRESHOLD) {
-    const docs = walk.flatLines.filter((l) => !(l.kind === 'page' && (l.page.isApi || !notRoot(l.page))));
-    const api = walk.flatLines.filter((l) => l.kind === 'page' && l.page.isApi);
-    parts.push(renderBlock('Docs', docs.map(renderLine)));
-    parts.push(renderBlock('API Docs', api.map(renderLine)));
+  if (flat.filter(isPage).length <= COLLAPSE_THRESHOLD) {
+    lists.push(renderBlock('Docs', flat.filter((l) => !isApi(l)).map(renderLine)));
+    lists.push(renderBlock('API Docs', flat.filter(isApi).map(renderLine)));
   } else {
-    sections = walk.sections;
-    const top = walk.topLines.filter((l) => !(l.kind === 'page' && !notRoot(l.page)));
-    parts.push(renderBlock('Docs', [...top.map(renderLine), ...sections.map(sectionIndexLine)]));
+    // As fine as fits: large Server SDKs sections stay whole in the product index and split in their own.
+    let depth = 10;
+    let lines = collapse(input.entries, depth);
+    while (depth > 1 && lines.length > MAX_COLLAPSED_LINES) lines = collapse(input.entries, --depth);
+    const pages = lines.flatMap((l) => (l.kind === 'line' && listed(l.line) ? [l.line] : []));
+    const apiSection = (l: CollapsedLine): boolean => l.kind === 'section' && l.pages.every((p) => p.isApi);
+    const docsLines = lines.filter((l) => (l.kind === 'line' ? listed(l.line) && !isApi(l.line) : true));
+    const render = (l: CollapsedLine): string => {
+      if (l.kind === 'line') return renderLine(l.line);
+      const what = plural(l.pages.length, apiSection(l) ? 'API reference page' : 'page');
+      return `- [${l.section.label}](${llmsUrl(l.section.path)}): section index (llms.txt) listing ${what}`;
+    };
+    lists.push(
+      renderBlock('Docs', [...docsLines.filter((l) => !apiSection(l)), ...docsLines.filter(apiSection)].map(render)),
+    );
+    lists.push(renderBlock('API Docs', pages.filter(isApi).map(renderLine)));
+    sections = lines.flatMap((l) => (l.kind === 'section' ? [l.section] : []));
   }
 
-  let content = parts.filter(Boolean).join('\n');
-  if (input.landingMarkdown) {
-    content += `\n\n${LANDING_NOTE}\n\n${input.landingMarkdown.trim()}\n`;
+  for (const kind of ['AsyncAPI', 'OpenAPI'] as const) {
+    const specs = (input.specs ?? []).filter((s) => s.kind === kind);
+    lists.push(
+      renderBlock(
+        `${kind} Specification`,
+        specs.flatMap(({title, urlPath}) =>
+          ['json', 'yaml'].map(
+            (ext) =>
+              `- [${title}, ${ext.toUpperCase()}](${SITE_ORIGIN}${urlPath}.${ext}): the whole ${kind} definition ` +
+              '(large; for one operation, open its page instead)',
+          ),
+        ),
+      ),
+    );
   }
-  return {content: content.replace(/\n{3,}/g, '\n\n\n'), sections};
-}
 
-function renderSectionIndex(directive: string, s: SectionIndex): GeneratedFile {
-  const content = `${header(directive, s.label)}\n${renderBlock(s.isApi ? 'API Docs' : 'Docs', s.pages.map(pageLine))}`;
-  return {urlPath: `${s.path}/llms.txt`, content};
+  const list = lists.filter(Boolean).join('\n');
+  const text = input.markdown?.trim();
+  if (text && input.markdownPosition === 'top') return {content: `${text}\n\n${list}`, sections};
+  let content = [header(input.directive, input.title), input.preamble, list].filter(Boolean).join('\n');
+  if (text) content += `\n\n${LANDING_NOTE}\n\n${text}\n`;
+  return {content, sections};
 }
 
 function formatChangelogDate(date: string | Date): string {
@@ -406,14 +489,19 @@ export function renderChangelogIndex(directive: string, log: ChangelogLike): Gen
 // Products and versions
 // ---------------------------------------------------------------------------
 
-function scopeSidebarIds(scope: {tabs?: NavTabLike[]; sidebarId?: string}): string[] {
-  if (scope.sidebarId) return [scope.sidebarId];
-  const ids: string[] = [];
-  for (const tab of scope.tabs ?? []) {
-    if (tab.sidebarId) ids.push(tab.sidebarId);
-    for (const v of tab.variants ?? []) ids.push(v.sidebarId);
-  }
-  return ids;
+/** A scope's sidebars, each with the title and URL path of its tab or variant. */
+function scopeSidebars(
+  scope: {displayName: string; tabs?: NavTabLike[]; sidebarId?: string},
+  basePath: string,
+): {id: string; label: string; path: string}[] {
+  if (scope.sidebarId) return [{id: scope.sidebarId, label: scope.displayName, path: basePath}];
+  return (scope.tabs ?? []).flatMap((tab) => {
+    const path = `${basePath}/${tab.id}`;
+    return [
+      ...(tab.sidebarId ? [{id: tab.sidebarId, label: tab.displayName ?? tab.id, path}] : []),
+      ...(tab.variants ?? []).map((v) => ({id: v.sidebarId, label: v.displayName ?? v.id, path: `${path}/${v.id}`})),
+    ];
+  });
 }
 
 export interface BuildIndexesInput {
@@ -433,42 +521,65 @@ export interface BuildIndexesResult {
 
 /**
  * Every llms.txt the site serves besides the root one: one per product, one
- * per version, one per section of collapsed products, one per changelog.
+ * per version, one per section that a collapsed index links to, one per changelog.
  */
 export function buildLlmsIndexes(input: BuildIndexesInput): BuildIndexesResult {
   const catalogue = new DocCatalogue(input.docs);
   const files: GeneratedFile[] = [];
   const warnings: string[] = [];
   // Paths whose llms.txt is already taken: the root, products, versions, changelogs.
-  const sectionPaths = new Set<string>(['/docs']);
+  const paths = new Set<string>(['/docs']);
   for (const product of input.nav.products) {
     if (!product.slug) continue;
-    sectionPaths.add(`/docs/${product.slug}`);
-    for (const v of product.versions ?? []) sectionPaths.add(`/docs/${product.slug}/${v.id}`);
+    paths.add(`/docs/${product.slug}`);
+    for (const v of product.versions ?? []) paths.add(`/docs/${product.slug}/${v.id}`);
   }
-  for (const log of input.changelogs) sectionPaths.add(stripTrailingSlash(log.permalink));
+  for (const log of input.changelogs) paths.add(stripTrailingSlash(log.permalink));
 
-  const walkScope = (sidebarIds: string[]): WalkResult => {
-    const missing = sidebarIds.filter((id) => !input.sidebars[id]);
-    if (missing.length) warnings.push(`sidebars not found: ${missing.join(', ')}`);
-    return walkSidebars(
-      sidebarIds.filter((id) => input.sidebars[id]).map((id) => input.sidebars[id]!),
-      {catalogue, changelogs: input.changelogs, seen: new Set(), sectionPaths},
-    );
+  const scopeEntries = (
+    scope: {displayName: string; tabs?: NavTabLike[]; sidebarId?: string},
+    basePath: string,
+    indexPath: (urlPath: string) => string = (p) => p,
+  ): Entry[] => {
+    const ctx: TreeContext = {catalogue, changelogs: input.changelogs, indexPath, seen: new Set(), paths, warnings};
+    return scopeSidebars(scope, basePath).flatMap(({id, label, path}): Entry[] => {
+      const items = input.sidebars[id];
+      if (!items) {
+        warnings.push(`sidebar not found: ${id}`);
+        return [];
+      }
+      const entries = buildEntries(items, path, ctx);
+      // An API tab with pages outside its sections is a section itself (/docs/apis/rest/llms.txt).
+      const loose = entries.some((e) => e.kind === 'page' && e.page.isApi);
+      if (!loose || paths.has(indexPath(path))) return entries;
+      paths.add(indexPath(path));
+      return [{kind: 'section', section: {label, path: indexPath(path), entries}}];
+    });
   };
 
-  const landing = (rootPath: string): string | undefined => {
-    const doc = catalogue.getByPermalink(rootPath);
+  /** A page's export, without the "This page is for ..." lines: Fern keeps the page directive onward. */
+  const exportText = (permalink: string): string | undefined => {
+    const doc = catalogue.getByPermalink(permalink);
     if (!doc || !DocCatalogue.isIndexable(doc)) return undefined;
-    const md = input.readMarkdown(doc.permalink);
-    // Drop the "This page is for ..." preamble: Fern's landing block keeps only the page directive onward.
-    return md?.replace(/^(?:> This page is for[^\n]*\n(?:>[^\n]*\n)*\n)/, '');
+    return input.readMarkdown(doc.permalink)?.replace(/^(?:> This page is for[^\n]*\n(?:>[^\n]*\n)*\n)/, '');
   };
 
-  const emit = (urlPath: string, scope: ScopeIndexInput): void => {
-    const {content, sections} = renderScopeIndex(scope);
-    files.push({urlPath, content});
-    for (const s of sections) files.push(renderSectionIndex(input.directive, s));
+  const written = new Set<string>();
+  const emit = (path: string, scope: Omit<ScopeIndexInput, 'directive'>): void => {
+    if (written.has(path)) return;
+    written.add(path);
+    const {content, sections} = renderScopeIndex({...scope, directive: input.directive, specs: specsFor(path)});
+    files.push({urlPath: `${path}/llms.txt`, content});
+    for (const {label, path: sectionPath, own, landing, entries} of sections) {
+      const at = own ?? landing;
+      emit(sectionPath, {
+        title: label,
+        entries,
+        landingPath: at && stripTrailingSlash(at.permalink),
+        markdown: at && exportText(at.permalink),
+        markdownPosition: own ? 'top' : 'bottom',
+      });
+    }
   };
 
   for (const product of input.nav.products) {
@@ -484,38 +595,33 @@ export function buildLlmsIndexes(input: BuildIndexesInput): BuildIndexesResult {
           `- [${v.displayName}](${llmsUrl(`${productPath}/${v.id}`)})${v === def ? ': default version, its pages are listed below' : ''}`,
       );
       for (const v of versions) {
-        const walk = walkScope(scopeSidebarIds(v));
-        const scope: ScopeIndexInput = {
-          title: v.displayName,
-          directive: input.directive,
-          rootPath: v.slug,
-          walk,
-          landingMarkdown: landing(v.slug),
-        };
-        // Fern serves every version under its own segment, the default one included.
-        emit(`${productPath}/${v.id}/llms.txt`, scope);
+        // Fern serves every version's indexes under its own segment, the default one included.
+        // The default version's pages live without it, so its section paths need it added.
+        const base = stripTrailingSlash(v.slug);
+        const versionPath = `${productPath}/${v.id}`;
+        const entries = scopeEntries(v, base, (p) =>
+          p.startsWith(`${base}/`) ? `${versionPath}${p.slice(base.length)}` : p,
+        );
+        emit(versionPath, {title: v.displayName, entries, landingPath: base, markdown: exportText(base)});
         if (v === def) {
-          // Product index: the versions list, then the default version's pages. Reuse the same
-          // walk result (a second walk would allocate new section paths).
-          const {content} = renderScopeIndex({
-            ...scope,
+          // Product index: the versions list, then the default version's pages.
+          emit(productPath, {
             title: product.displayName,
             preamble: renderBlock('Versions', versionLines),
-            rootPath: productPath,
-            landingMarkdown: landing(productPath),
+            entries,
+            landingPath: productPath,
+            markdown: exportText(productPath),
           });
-          files.push({urlPath: `${productPath}/llms.txt`, content});
         }
       }
       continue;
     }
 
-    emit(`${productPath}/llms.txt`, {
+    emit(productPath, {
       title: product.displayName,
-      directive: input.directive,
-      rootPath: productPath,
-      walk: walkScope(scopeSidebarIds(product)),
-      landingMarkdown: landing(productPath),
+      entries: scopeEntries(product, productPath),
+      landingPath: productPath,
+      markdown: exportText(productPath),
     });
   }
 
@@ -566,27 +672,4 @@ export function markdownPreamble(nav: NavLike, permalink: string, directive: str
   }
   const directiveLine = `> ${directive}`;
   return lines.length ? `${lines.join('\n')}\n\n${directiveLine}\n\n` : `${directiveLine}\n\n`;
-}
-
-/**
- * Fern's layout for an export: preamble, `# Title`, `> description`, body.
- * Adds the preamble and, when the page has a frontmatter description and the
- * export lacks it, the description blockquote under the first H1.
- */
-export function decorateMarkdown(markdown: string, preamble: string, description?: string): string {
-  const body = markdown.replace(/^\uFEFF/, '');
-  if (body.startsWith(preamble)) return body; // already decorated (cached rebuild)
-  const lines = body.trimStart().split('\n');
-  if (description) {
-    const h1 = lines.findIndex((l) => l.startsWith('# '));
-    if (h1 !== -1) {
-      let next = h1 + 1;
-      while (next < lines.length && lines[next]!.trim() === '') next++;
-      if (!lines[next]?.startsWith('>')) {
-        const desc = description.replace(/\s*\n\s*/g, ' ').trim();
-        lines.splice(h1 + 1, next - (h1 + 1), '', `> ${desc}`, '');
-      }
-    }
-  }
-  return `${preamble}${lines.join('\n')}`;
 }

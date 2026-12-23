@@ -1,0 +1,73 @@
+/**
+ * The raw API specs, published at the URLs Fern serves them from
+ * (/docs/openapi/signalwire-rest-api.json and so on), and linked from the llms.txt indexes of the
+ * pages they cover.
+ *
+ * Fern's /docs/openapi.json and /docs/asyncapi.json are HTML pages that list these files.
+ * provisioning/nginx redirects those short URLs to the main spec of each kind.
+ */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {parse} from 'yaml';
+import {fromRepo} from '../../config/paths';
+
+export interface SpecFile {
+  kind: 'OpenAPI' | 'AsyncAPI';
+  title: string;
+  /** Source, relative to the repo root. */
+  source: string;
+  /** Published path without the extension. */
+  urlPath: string;
+  /** Index scopes that link to it: each path, and everything below it when `deep`. */
+  scopes: {path: string; deep?: boolean}[];
+}
+
+export const SPEC_FILES: SpecFile[] = [
+  {
+    kind: 'AsyncAPI',
+    title: 'SignalWire Relay server',
+    source: 'fern/apis/relay-server/relay-server.yaml',
+    urlPath: '/docs/asyncapi/signalwire-relay-server',
+    scopes: [{path: '/docs/apis'}, {path: '/docs/apis/relay'}, {path: '/docs/apis/relay/server', deep: true}],
+  },
+  {
+    kind: 'AsyncAPI',
+    title: 'SignalWire Relay client',
+    source: 'fern/apis/relay-client/relay-client.yaml',
+    urlPath: '/docs/asyncapi/signalwire-relay-client',
+    scopes: [{path: '/docs/apis'}, {path: '/docs/apis/relay'}, {path: '/docs/apis/relay/client', deep: true}],
+  },
+  {
+    kind: 'OpenAPI',
+    title: 'SignalWire REST API',
+    source: 'fern/apis/signalwire-rest/openapi.yaml',
+    urlPath: '/docs/openapi/signalwire-rest-api',
+    scopes: [{path: '/docs/apis'}, {path: '/docs/apis/rest', deep: true}],
+  },
+  {
+    kind: 'OpenAPI',
+    title: 'Compatibility REST API',
+    source: 'fern/apis/compatibility/openapi.yaml',
+    urlPath: '/docs/openapi/compatibility-rest-api',
+    scopes: [{path: '/docs/compatibility-api'}, {path: '/docs/compatibility-api/rest', deep: true}],
+  },
+];
+
+/** The specs that describe the pages an index at `urlPath` lists. */
+export const specsFor = (urlPath: string): SpecFile[] =>
+  SPEC_FILES.filter((s) => s.scopes.some((c) => urlPath === c.path || (c.deep && urlPath.startsWith(`${c.path}/`))));
+
+/** Writes every spec as YAML (the file as it is) and JSON. */
+export async function writeSpecFiles(outDir: string, baseUrl: string): Promise<number> {
+  const base = baseUrl.replace(/\/$/, '');
+  await Promise.all(
+    SPEC_FILES.map(async ({source, urlPath}) => {
+      const yaml = await fs.readFile(fromRepo(source), 'utf8');
+      const target = path.join(outDir, urlPath.slice(base.length));
+      await fs.mkdir(path.dirname(target), {recursive: true});
+      await fs.writeFile(`${target}.yaml`, yaml);
+      await fs.writeFile(`${target}.json`, JSON.stringify(parse(yaml, {maxAliasCount: -1})));
+    }),
+  );
+  return SPEC_FILES.length * 2;
+}

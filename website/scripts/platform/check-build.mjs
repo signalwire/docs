@@ -5,12 +5,14 @@
  *   error  build/llms.txt is not byte-identical to fern/llms.txt
  *   error  a product from nav.json has no /docs/<product>/llms.txt
  *   error  a built page has no Markdown export, or the export lacks Fern's preamble
+ *   error  an llms.txt that Fern served (migration/live-llms-indexes.txt) is not in the build
  *   error  an llms.txt index links to an export that doesn't exist in the build
  *   error  sitemap.xml missing, a <loc> with no built page, or the homepage not at /docs
  *   error  the GTM container or the signup-attribution chunk is missing
  *   error  robots.txt missing
  *   warn   an index linked from fern/llms.txt is not in the build (normal for the fixture build)
  *   warn   sitemap entries without <lastmod>
+ *   warn   redirect pages (meta refresh) in the build: nginx sends the redirects, so the build is stale
  *
  * Usage (from website/):
  *   node scripts/platform/check-build.mjs                 # build/ with the nav the build used
@@ -34,6 +36,7 @@ const NO_EXPORT = [/^search$/, /(^|\/)tags(\/|$)/, /(^|\/)page\/\d+$/, /^404$/, 
 function parseArgs(argv) {
   const fixture = (process.env.DOCS_PATH ?? '').startsWith('migration/fixtures');
   const opts = {
+    fixture,
     build: path.join(SITE_DIR, 'build'),
     nav: process.env.NAV_PATH
       ? path.resolve(SITE_DIR, process.env.NAV_PATH)
@@ -107,17 +110,15 @@ function main() {
   const files = walk(B);
   const pages = files.filter((f) => f.endsWith('.html')).map((f) => path.relative(B, f).replace(/\.html$/, ''));
   let exported = 0;
-  let redirectStubs = 0;
+  let redirectPages = 0;
   for (const page of pages) {
     if (NO_EXPORT.some((re) => re.test(page))) continue;
-    // Client redirect pages (@docusaurus/plugin-client-redirects) are not pages: no export.
-    const htmlHead = fs.readFileSync(path.join(B, `${page}.html`), 'utf8').slice(0, 1500);
-    if (/http-equiv=["']?refresh/i.test(htmlHead)) {
-      redirectStubs++;
-      continue;
-    }
     const md = path.join(B, `${page}.md`);
     if (!fs.existsSync(md)) {
+      if (/http-equiv=["']?refresh/i.test(fs.readFileSync(path.join(B, `${page}.html`), 'utf8').slice(0, 1500))) {
+        redirectPages++;
+        continue;
+      }
       errors.push(`no Markdown export for /docs/${page === 'index' ? '' : page}`);
       continue;
     }
@@ -126,6 +127,20 @@ function main() {
     if (!/^> (This page is for |Fetch clean Markdown)/.test(head)) errors.push(`export ${page}.md lacks Fern's preamble`);
     const html = fs.readFileSync(path.join(B, `${page}.html`), 'utf8');
     if (!html.includes('type="text/markdown"')) errors.push(`${page}.html has no <link rel="alternate" type="text/markdown">`);
+  }
+
+  if (redirectPages)
+    warnings.push(`${redirectPages} redirect pages in the build, left by an older config: nginx sends the redirects now (provisioning/nginx), rebuild`);
+
+  // The paths agents already know. The fixture build has only a few sample pages.
+  if (!opts.fixture) {
+    const live = fs
+      .readFileSync(path.join(SITE_DIR, 'migration/live-llms-indexes.txt'), 'utf8')
+      .split('\n')
+      .filter((l) => l.startsWith('/docs'));
+    for (const url of live) {
+      if (!fs.existsSync(path.join(B, url.slice('/docs/'.length)))) errors.push(`missing ${url}, which Fern served`);
+    }
   }
 
   // Index links
