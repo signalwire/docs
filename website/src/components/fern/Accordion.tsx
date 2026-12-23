@@ -15,6 +15,7 @@ import Lucide from './icons/lucide';
 import InlineMarkdown from './utils/InlineMarkdown';
 import {slugify} from './utils/slug';
 import {useAnchor} from './utils/useAnchor';
+import {usePageId} from './utils/pageIds';
 import styles from './styles.module.css';
 
 export interface AccordionProps {
@@ -26,7 +27,9 @@ export interface AccordionProps {
 }
 
 export function Accordion({title = '', defaultOpen, id, className, children}: AccordionProps) {
-  const anchor = id ?? (slugify(title) || undefined);
+  // Fern numbers repeated titles on a page: the second "Properties" accordion is `properties-1`.
+  const auto = usePageId('accordion', id ? undefined : slugify(title) || undefined);
+  const anchor = id ?? auto;
   useAnchor(anchor);
   const [open, setOpen] = useState(defaultOpen === true || defaultOpen === 'true');
   const ref = useRef<HTMLDetailsElement>(null);

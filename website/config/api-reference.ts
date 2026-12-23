@@ -97,14 +97,23 @@ const apiReference: AreaConfig = {
     api: {
       // Fern keeps the playground's credentials for the browser session only.
       authPersistence: 'sessionStorage',
+      // The theme's "modern" layout matches Fern's reference pages: the right
+      // panel holds the request sample and response examples, and the request
+      // form moves into a "Try it" drawer.
+      layout: 'modern',
     },
-    // Fern's REST pages show a single cURL request sample.
+    // Fern's request-sample languages, in Fern's order, each with the client
+    // library Fern's snippets use. One variant each, so no library picker.
     languageTabs: [
-      {
-        highlight: 'bash',
-        language: 'curl',
-        logoClass: 'curl',
-      },
+      {highlight: 'bash', language: 'curl', logoClass: 'curl', variant: 'cURL', variants: ['cURL']},
+      {highlight: 'python', language: 'python', logoClass: 'python', variant: 'Requests', variants: ['Requests']},
+      {highlight: 'javascript', language: 'javascript', logoClass: 'javascript', variant: 'Fetch', variants: ['Fetch']},
+      {highlight: 'go', language: 'go', logoClass: 'go', variant: 'Native', variants: ['Native']},
+      {highlight: 'ruby', language: 'ruby', logoClass: 'ruby', variant: 'Net::HTTP', variants: ['Net::HTTP']},
+      {highlight: 'java', language: 'java', logoClass: 'java', variant: 'Unirest', variants: ['Unirest']},
+      {highlight: 'php', language: 'php', logoClass: 'php', variant: 'Guzzle', variants: ['Guzzle']},
+      {highlight: 'csharp', language: 'csharp', logoClass: 'csharp', variant: 'RestSharp', variants: ['RestSharp']},
+      {highlight: 'swift', language: 'swift', logoClass: 'swift', variant: 'URLSession', variants: ['URLSession']},
     ],
   },
 };

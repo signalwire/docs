@@ -42,6 +42,7 @@ type WidgetGlobal = {
 declare global {
   interface Window {
     SignalWireAddressWidget?: WidgetGlobal;
+    Prism?: { manual?: boolean };
   }
 }
 
@@ -51,6 +52,9 @@ function loadWidgetGlobal(): Promise<WidgetGlobal> {
   if (window.SignalWireAddressWidget) return Promise.resolve(window.SignalWireAddressWidget);
   if (!loaderPromise) {
     loaderPromise = new Promise<WidgetGlobal>((resolve, reject) => {
+      // The widget bundles Prism, which highlights every code block on the page again when it
+      // loads and loses the line breaks of the ones Docusaurus drew, unless `manual` is set.
+      window.Prism = { ...window.Prism, manual: true };
       const s = document.createElement("script");
       s.src = WIDGET_UMD_URL;
       s.async = true;

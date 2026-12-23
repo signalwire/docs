@@ -5,18 +5,17 @@
  * - `@/components` alias: Fern MDX imports custom components as
  *   `import { VoiceWidget } from "@/components/index"`; this maps them to src/components/custom.
  * - signalwire-fern-icons: build-time Font Awesome registry for Fern icon strings.
- * - signalwire-spec-data: watches the Fern OpenAPI specs the spec components read.
- * - remark-fern (beforeDefaultRemarkPlugins, so it runs before Docusaurus builds heading ids and
- *   the TOC): inlines <Markdown src> snippets, fills in spec components, normalizes Fern code
- *   fence meta and CodeBlocks, and adds <ParamField toc> entries to the TOC.
+ * - signalwire-spec-data: loads the Fern OpenAPI specs and writes one JSON module per API, which
+ *   the spec components (<Schema>, <EndpointSchemaSnippet> …) load on demand.
+ *
+ * No remark plugins: Fern components are registered under their Fern names in
+ * src/theme/MDXComponents.tsx and do their own work at render time.
  */
 import type {Plugin, PluginModule, PluginOptions} from '@docusaurus/types';
 import type {AreaConfig} from './types';
 import {DOCS_PATH, IS_FIXTURE_BUILD, SNIPPETS_DIR, fromRepo, fromSite} from './paths';
 import fernIconsPlugin, {type IconPluginOptions} from '../src/components/fern/icons/plugin';
 import specDataPlugin from '../src/plugins/spec-data';
-import remarkFern from '../src/components/fern/remark';
-import remarkLlmsTags from '../src/components/fern/remark/llmsTags';
 
 function fernComponentAliasPlugin(): Plugin {
   return {
@@ -42,11 +41,6 @@ const iconOptions: IconPluginOptions = {
 const components: AreaConfig = {
   // PluginConfig types content as unknown; these plugins type their own content.
   plugins: [fernComponentAliasPlugin, [fernIconsPlugin as PluginModule, iconOptions as unknown as PluginOptions], specDataPlugin as PluginModule],
-  mdxPlugins: {
-    beforeDefaultRemarkPlugins: [[remarkFern, {snippetsDir: SNIPPETS_DIR}], remarkLlmsTags],
-    remarkPlugins: [],
-    rehypePlugins: [],
-  },
 };
 
 export default components;

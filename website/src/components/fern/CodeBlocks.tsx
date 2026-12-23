@@ -1,24 +1,25 @@
 /**
  * Fern <CodeBlock title language for> and <CodeBlocks>.
  *
- * The remark plugin (remark/index.ts) normalizes both shapes Fern accepts:
+ * Both shapes Fern accepts work as written:
  *   <CodeBlocks>```py title="A" …```  ```ts title="B" …```</CodeBlocks>
  *   <CodeBlocks><CodeBlock title="A">```py …```</CodeBlock> …</CodeBlocks>
- * into the second one, with `title` and `language` set on every <CodeBlock> and the title taken
- * out of the fence (the tab shows it). A standalone <CodeBlock title="X"> gets `title="X"` put on
- * its fence instead, so the theme CodeBlock draws its usual title bar.
+ * A tab is labeled by the <CodeBlock> title, else the fence's `title="…"`, else its language; the
+ * fence inside a tab draws no title bar of its own (the tab shows it). A standalone
+ * <CodeBlock title="X"> hands the title to its fence, so the theme CodeBlock draws its usual
+ * title bar.
  *
  * Tabs sync site-wide by language (or by the `for` group), and the choice persists, as on Fern.
  * Every tab's code stays in the HTML (inactive ones `hidden`) so search and llms.txt see it.
  */
-import React, {Children, isValidElement, useId, useState, type ReactElement, type ReactNode} from 'react';
+import React, {Children, cloneElement, createContext, isValidElement, useContext, useId, useState, type ReactElement, type ReactNode} from 'react';
 import clsx from 'clsx';
 import {normalize, useSyncedSelection} from './utils/selectionSync';
 import styles from './styles.module.css';
 
 export interface CodeBlockProps {
   title?: string;
-  /** Set by the remark plugin from the fence's language. */
+  /** Defaults to the fence's language. */
   language?: string;
   /** Fern custom sync group; overrides language-based sync. */
   for?: string;
@@ -78,10 +79,49 @@ export function languageLabel(language?: string): string {
   return LANGUAGE_LABELS[language.toLowerCase()] ?? language.charAt(0).toUpperCase() + language.slice(1);
 }
 
+type CodeProps = {className?: string; metastring?: string; title?: string; children?: ReactNode};
+
+const TITLE = /\btitle=("[^"]*"|'[^']*')/;
+
+/** The fenced block MDX made: <pre><code className="language-x" metastring="…">. */
+function fenceOf(node: ReactNode): {pre: ReactElement<{children?: ReactNode}>; code: ReactElement<CodeProps>} | null {
+  if (!isValidElement<{children?: ReactNode}>(node)) return null;
+  const code = Children.toArray(node.props.children).find(isValidElement) as ReactElement<CodeProps> | undefined;
+  if (!code || !/\blanguage-/.test(code.props.className ?? '') && code.props.metastring === undefined) return null;
+  return {pre: node, code};
+}
+
+function fenceLanguage(code: ReactElement<CodeProps>): string | undefined {
+  return /\blanguage-([\w+#-]+)/.exec(code.props.className ?? '')?.[1];
+}
+
+function fenceTitle(code: ReactElement<CodeProps>): string | undefined {
+  return code.props.title ?? TITLE.exec(code.props.metastring ?? '')?.[1].slice(1, -1);
+}
+
+/** The fence with its title replaced (undefined: no title bar). */
+function retitle(fence: NonNullable<ReturnType<typeof fenceOf>>, title: string | undefined): ReactElement {
+  const metastring = (fence.code.props.metastring ?? '').replace(TITLE, '').trim() || undefined;
+  return cloneElement(fence.pre, {}, cloneElement(fence.code, {metastring, title}));
+}
+
+/** True inside <CodeBlocks>, where the tab shows the title. */
+const InGroup = createContext(false);
+
 export function CodeBlock({title, language, className, children}: CodeBlockProps) {
+  const inGroup = useContext(InGroup);
+  const items = Children.toArray(children);
+  const first = items.map(fenceOf).find(Boolean);
+  const lang = language ?? (first ? fenceLanguage(first.code) : undefined);
+  const content = items.map((child) => {
+    const fence = fenceOf(child);
+    if (!fence) return child;
+    if (inGroup) return retitle(fence, undefined);
+    return title && !fenceTitle(fence.code) ? retitle(fence, title) : child;
+  });
   return (
-    <div className={clsx('fern-code-block', styles.codeBlock, className)} data-language={language} data-title={title}>
-      {children}
+    <div className={clsx('fern-code-block', styles.codeBlock, className)} data-language={lang} data-title={title}>
+      {content}
     </div>
   );
 }
@@ -91,13 +131,18 @@ type Item = {title: string; syncValue: string | null; element: ReactElement<Code
 function itemsOf(children: ReactNode): Item[] {
   const items: Item[] = [];
   Children.forEach(children, (child) => {
-    if (!isValidElement<CodeBlockProps>(child)) return;
-    const {title, language} = child.props;
-    const sync = child.props.for ?? language;
+    // A bare fence is a tab of its own.
+    const bare = fenceOf(child);
+    const element = bare ? <CodeBlock>{child}</CodeBlock> : child;
+    if (!isValidElement<CodeBlockProps>(element)) return;
+    const fence = Children.toArray(element.props.children).map(fenceOf).find(Boolean) ?? null;
+    const language = element.props.language ?? (fence ? fenceLanguage(fence.code) : undefined);
+    const title = element.props.title || (fence ? fenceTitle(fence.code) : undefined);
+    const sync = element.props.for ?? language;
     items.push({
       title: title || languageLabel(language),
       syncValue: sync ? normalize(sync) : null,
-      element: child,
+      element: element as ReactElement<CodeBlockProps>,
     });
   });
   return items;
@@ -154,7 +199,7 @@ export function CodeBlocks({className, children}: {className?: string; children?
           aria-labelledby={`${id}-tab-${index}`}
           hidden={index !== active}
           className={clsx('fern-code-group-content', styles.codeGroupContent)}>
-          {item.element}
+          <InGroup.Provider value>{item.element}</InGroup.Provider>
         </div>
       ))}
     </div>

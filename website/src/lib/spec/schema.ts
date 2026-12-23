@@ -2,7 +2,7 @@
  * Schema helpers: $ref resolution, nullable/union flattening, Fern-style type labels, and
  * example synthesis. Pure functions over the parsed OpenAPI document.
  */
-import type {JsonSchema, LoadedApi} from '../../lib/spec/types';
+import type {JsonSchema, LoadedApi} from './types';
 
 export interface Resolved {
   schema: JsonSchema;
@@ -72,8 +72,10 @@ export function resolve(api: LoadedApi, input: JsonSchema | undefined): Resolved
       const r = resolve(api, part).schema;
       Object.assign(merged.properties!, r.properties ?? {});
       merged.required!.push(...(r.required ?? []));
-      merged.type ??= r.type;
-      merged.description ??= r.description;
+      // Everything else (type, enum, format ...) comes from the first part that has it.
+      for (const [key, value] of Object.entries(r)) {
+        if (key !== 'properties' && key !== 'required') merged[key] ??= value;
+      }
     }
     delete merged.allOf;
     schema = merged;
@@ -107,13 +109,16 @@ const PLURAL: Record<string, string> = {
   any: 'any',
 };
 
-/** Fern's type wording: `string`, `string or null`, `list of objects`, `map from strings to any`, `enum`. */
+/** Fern's type wording: `string`, `string or null`, `list of objects`, `map from strings to any`, `enum`, `"media"`. */
 export function typeLabel(api: LoadedApi, input: JsonSchema | undefined, depth = 0): string {
   const r = resolve(api, input);
   const s = r.schema;
   let label: string;
   const variants = unionVariants(r);
-  if (s.enum) label = 'enum';
+  // A one-value enum is a literal, which Fern shows quoted (`"media"`), like a const.
+  const literal = s.const !== undefined ? s.const : s.enum?.filter((v) => v !== null).length === 1 ? s.enum.find((v) => v !== null) : undefined;
+  if (literal !== undefined) label = typeof literal === 'string' ? `"${literal}"` : String(literal);
+  else if (s.enum) label = 'enum';
   else if (s.const !== undefined) label = typeof s.const === 'string' ? `"${s.const}"` : String(s.const);
   else if (variants && depth < 3) {
     const labels = [...new Set(variants.map((v) => typeLabel(api, v, depth + 1)))];
@@ -192,9 +197,33 @@ export interface ExampleOptions {
   requiredOnly: boolean;
   /** Skip readOnly (request) or writeOnly (response) properties. */
   skip?: 'readOnly' | 'writeOnly';
+  /**
+   * For the Markdown exports: leave out optional properties the spec gives no value for, and show a
+   * required string without one as `<name>`, so a made-up value never looks like a real one.
+   */
+  documentedOnly?: boolean;
 }
 
-export function exampleFor(api: LoadedApi, input: JsonSchema | undefined, opts: ExampleOptions, stack: string[] = []): unknown {
+/** Whether the spec itself gives a value for (part of) a schema: an example, default, const or enum. */
+export function hasDocumentedValue(api: LoadedApi, input: JsonSchema | undefined, stack: string[] = []): boolean {
+  const r = resolve(api, input);
+  const s = r.schema;
+  if (s.examples?.length || s.example !== undefined || s.default !== undefined || s.const !== undefined || s.enum?.length) return true;
+  if (r.refName && stack.includes(r.refName)) return false;
+  const next = r.refName ? [...stack, r.refName] : stack;
+  const variants = unionVariants(r);
+  if (variants) return hasDocumentedValue(api, variants[0], next);
+  if (s.items) return hasDocumentedValue(api, s.items, next);
+  return Object.values(s.properties ?? {}).some((p) => hasDocumentedValue(api, p, next));
+}
+
+export function exampleFor(
+  api: LoadedApi,
+  input: JsonSchema | undefined,
+  opts: ExampleOptions,
+  stack: string[] = [],
+  propertyName?: string,
+): unknown {
   const r = resolve(api, input);
   const s = r.schema;
   if (s.examples && s.examples.length > 0) return s.examples[0];
@@ -205,8 +234,8 @@ export function exampleFor(api: LoadedApi, input: JsonSchema | undefined, opts: 
   if (r.refName && stack.includes(r.refName)) return {};
   const next = r.refName ? [...stack, r.refName] : stack;
   const variants = unionVariants(r);
-  if (variants) return exampleFor(api, variants[0], opts, next);
-  if (s.type === 'array') return [exampleFor(api, s.items, opts, next)];
+  if (variants) return exampleFor(api, variants[0], opts, next, propertyName);
+  if (s.type === 'array') return [exampleFor(api, s.items, opts, next, propertyName)];
   if (s.type === 'object' || s.properties) {
     const out: Record<string, unknown> = {};
     const required = new Set(s.required ?? []);
@@ -214,12 +243,17 @@ export function exampleFor(api: LoadedApi, input: JsonSchema | undefined, opts: 
       if (opts.requiredOnly && !required.has(name)) continue;
       const pr = resolve(api, prop).schema;
       if (opts.skip && pr[opts.skip]) continue;
-      out[name] = exampleFor(api, prop, opts, next);
+      if (opts.documentedOnly && !required.has(name) && !hasDocumentedValue(api, prop, next)) continue;
+      out[name] = exampleFor(api, prop, opts, next, name);
     }
     if (!s.properties && s.additionalProperties && typeof s.additionalProperties === 'object') {
       out.key = exampleFor(api, s.additionalProperties, opts, next);
     }
     return out;
+  }
+  if (opts.documentedOnly) {
+    if (r.nullable) return null;
+    if (propertyName && s.type === 'string' && !s.format) return `<${propertyName}>`;
   }
   return r.nullable && s.type === undefined ? null : placeholder(s);
 }

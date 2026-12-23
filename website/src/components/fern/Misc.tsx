@@ -1,11 +1,9 @@
 /**
- * Small Fern components: <Tooltip tip>, <Badge>, <Button>, the <Markdown src> fallback, and
- * FernImg for raw site-path images.
+ * Small Fern components: <Tooltip tip>, <Badge>, <Button>, and the <Markdown src> fallback.
  */
 import React, {useId, type ReactNode} from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
-import useBaseUrl from '@docusaurus/useBaseUrl';
 import {FernIcon} from './Icon';
 import InlineMarkdown from './utils/InlineMarkdown';
 import styles from './styles.module.css';
@@ -93,19 +91,7 @@ export function Button({
  */
 export function Markdown({src, children}: {src?: string; children?: ReactNode}) {
   if (process.env.NODE_ENV !== 'production') {
-    console.warn(`[fern] <Markdown src="${src}"> was not inlined at build time.`);
+    console.warn(`[fern] <Markdown src="${src}"> was not inlined by the content migration.`);
   }
   return children ? <>{children}</> : null;
-}
-
-/**
- * Raw `<img src="/assets/…">` written in MDX. Fern serves site paths from the domain root, while
- * this site lives under baseUrl, and MDX never routes literal JSX tags through MDXComponents.
- * remark-fern renames such `<img>` elements to this component, which resolves the path against
- * baseUrl and otherwise renders a plain `<img>`.
- */
-export function FernImg({src, ...props}: React.ImgHTMLAttributes<HTMLImageElement>) {
-  const resolved = useBaseUrl(typeof src === 'string' ? src : '');
-  // eslint-disable-next-line jsx-a11y/alt-text -- alt comes from the author's props
-  return <img {...props} src={typeof src === 'string' ? resolved : src} />;
 }

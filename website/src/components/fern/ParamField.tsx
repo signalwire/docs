@@ -10,21 +10,19 @@
  *     <div class="fern-api-property-description">…</div>
  *   </div>
  *
- * The anchor id is the github-slug of `path`, exactly like Fern (`rawData.call` → `rawdatacall`).
+ * The anchor id is the github-slug of `path`, exactly like Fern (`rawData.call` → `rawdatacall`),
+ * made unique on the page (`status`, `status-1`; utils/pageIds).
  *
- * `toc`: the remark plugin inserts a real Markdown heading (level = enclosing heading + 1) as the
- * first child of every `<ParamField toc>`, so Docusaurus puts the field in the right-hand TOC and
- * de-duplicates its id against the page's headings. That heading arrives here as a child with
- * `data-fern-param-key`; it is lifted into the header in place of the plain <h6>. It is rendered by
- * the theme's Heading component (`.anchor` + hash link), so TOC highlighting works.
+ * `toc` is accepted and ignored: Fern's "On this page" list never shows fields either.
  *
- * Extra props set only by the spec snippets (remark/spec): `constraints` (JSON string array),
- * `enumValues` (JSON string array), `nested` (count of child properties).
+ * Extra props set only by the spec components (spec/render.tsx): `constraints` (JSON string
+ * array), `enumValues` (JSON string array), `anchorId`.
  */
-import React, {Children, isValidElement, type ReactElement, type ReactNode} from 'react';
+import React, {type ReactNode} from 'react';
 import clsx from 'clsx';
 import {slugify} from './utils/slug';
 import {useAnchor} from './utils/useAnchor';
+import {usePageId} from './utils/pageIds';
 import styles from './styles.module.css';
 
 export interface ParamFieldProps {
@@ -62,38 +60,24 @@ function parseList(json?: string): string[] {
   }
 }
 
-function isKeyHeading(node: ReactNode): node is ReactElement<Record<string, unknown>> {
-  return isValidElement(node) && (node.props as Record<string, unknown>)['data-fern-param-key'] !== undefined;
-}
-
 export function ParamField(props: ParamFieldProps) {
   const {type, required, deprecated, availability, className, children} = props;
   const name = props.path ?? props.query ?? props.body ?? props.header ?? props.param ?? '';
   const def = props.default;
-  const all = Children.toArray(children);
-  const heading = all.find(isKeyHeading);
-  const rest = heading ? all.filter((c) => c !== heading) : all;
-  const ownId = heading ? undefined : (props.anchorId ?? (name ? slugify(name) : undefined));
+  const ownId = usePageId('field', props.anchorId ?? (name ? slugify(name) : undefined));
   useAnchor(ownId);
   const constraints = parseList(props.constraints);
   const enumValues = parseList(props.enumValues);
 
-  const keyNode = heading
-    ? React.cloneElement(heading, {
-        className: clsx('fern-api-property-key', styles.paramKey, heading.props.className as string),
-        'data-fern-param-key': undefined,
-      })
-    : (
-        <h6 className={clsx('fern-api-property-key', styles.paramKey)} id={ownId}>
-          {name}
-        </h6>
-      );
+  const hasBody = React.Children.toArray(children).length > 0;
 
   const showDefault = def !== undefined && def !== null && def !== '';
   return (
     <div data-fern-param-field="" className={clsx('fern-api-property', styles.param, className)}>
       <div className={clsx('fern-api-property-header', styles.paramHeader)}>
-        {keyNode}
+        <h6 className={clsx('fern-api-property-key', styles.paramKey)} id={ownId}>
+          {name}
+        </h6>
         <div className={clsx('fern-api-property-meta', styles.paramMeta)} data-markdown-ignore="">
           {type ? <span className={clsx('fern-api-property-type', styles.paramType)}>{type}</span> : null}
           {truthy(required) ? (
@@ -115,9 +99,9 @@ export function ParamField(props: ParamFieldProps) {
           ))}
         </div>
       </div>
-      {rest.length > 0 || enumValues.length > 0 ? (
+      {hasBody || enumValues.length > 0 ? (
         <div className={clsx('fern-api-property-description', 'fern-prose', styles.paramBody)}>
-          {rest}
+          {children}
           {enumValues.length > 0 ? (
             <div className={clsx('fern-api-property-enum', styles.paramEnum)}>
               <span>Allowed values: </span>

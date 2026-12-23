@@ -15,34 +15,36 @@ Infima variables, so the pages read well without the theme. **Style the `fern-*`
 |---|---|
 | `index.ts` | `fernComponents` (the MDX map), plus `FernIcon`, `useIconRegistry`, `parseIcon`, `InlineMarkdown`, `MdxLink` |
 | `Accordion.tsx`, `Callout.tsx`, `Card.tsx`, `CodeBlocks.tsx`, `Frame.tsx`, `Icon.tsx`, `Misc.tsx`, `ParamField.tsx`, `Steps.tsx`, `Tabs.tsx` | The components |
-| `spec/SpecSnippets.tsx` | Frames for the five spec components. Their content is generated at build time |
-| `remark/index.ts` | `remark-fern`, registered in `config/components.ts` as a `beforeDefaultRemarkPlugin` |
+| `spec/` | The five spec components: `SpecSnippets.tsx` (the exports), `render.tsx` (fields and examples from the spec), `frames.tsx` (sections, "Show N properties", "OR", snippet frames), `data.ts` (loads the spec on demand) |
 | `icons/` | `parse.ts` (Fern icon strings), `plugin.ts` (build-time Font Awesome registry), `lucide.tsx` (Fern's default callout and UI icons) |
 | `utils/` | `slug.ts` (github-slugger-compatible ids), `InlineMarkdown.tsx`, `MdxLink.tsx`, `selectionSync.ts`, `useAnchor.ts` |
 | `tools/inventory.mjs` | Regenerates the tag and prop inventory: `node src/components/fern/tools/inventory.mjs` |
 | `../custom/` | Ported `fern/components`: VoiceWidget, Skeleton, SigmondWidget (`@/components/index`) |
-| `../../plugins/spec-data/`, `../../lib/spec/` | OpenAPI index and the expansion the spec components use |
+| `../../plugins/spec-data/`, `../../lib/spec/` | Loads the OpenAPI specs into one JSON module per API; the pure lookup and schema helpers the spec components use |
 
-## What remark-fern does
+## No build-time conversion
 
-Runs on every MDX file before Docusaurus builds heading ids and the TOC.
+There are no remark plugins: each Fern tag is a component of the same name that does its own
+work when it renders. The few things that are not component behavior happen once, in the
+content migration (`scripts/migrate`): `<Markdown src>` snippets are inlined, Fern fence meta
+becomes Docusaurus meta (`title="…"`), raw asset paths get the `/docs` base, and a multi-line
+`<p>`/heading tag is joined onto one line.
 
-1. **`<Markdown src="/snippets/…">`** is replaced by the parsed snippet, recursively. The
-   snippet's imports are hoisted. Docusaurus's MDX fallback loader has no remark plugins, so
-   snippets are inlined rather than imported.
-2. **Block components written inline.** A paragraph holding a callout, a Card, or a block HTML
-   tag is split, so no `<div>` lands inside a `<p>`. A raw `<img src="/assets/…">` becomes
-   `FernImg`, which resolves the path against `baseUrl`.
-3. **Spec components** are looked up in the OpenAPI specs and filled in as ordinary MDX: nested
-   `ParamField`s and fenced code. A failed lookup warns at build time and the component renders
-   nothing.
-4. **Code fences.** Fern meta becomes Docusaurus meta: bare words after the language become
-   `title="…"`. `{N}` highlights stay as they are. Other `key=value` pairs and flags stay in the
-   meta (`maxLines`, `startLine`, `wordWrap`, `npm2yarn`). Inside `<CodeBlocks>`, bare fences are
-   wrapped in `<CodeBlock>` so every tab has a title.
-5. **`<ParamField toc>`** gets a heading as its first child, with `id` = slug of `path` and depth
-   one below the preceding heading. The heading goes into the TOC, and the ParamField lifts it
-   into its header row.
+- **Block components written inline.** MDX parses `<Note>text</Note>` on one line (or Cards with
+  no blank line between them) as inline content of a paragraph. The `p` override in
+  `src/theme/MDXComponents.tsx` renders such block children on their own, so no `<div>` lands
+  inside a `<p>`.
+- **Spec components** look their target up in the OpenAPI specs while rendering. The spec loads
+  on demand with React's `use()` inside `<Suspense>`; the server render waits for it, so the HTML
+  holds every field. A failed lookup logs a warning and renders nothing.
+- **Code blocks.** `<CodeBlocks>` labels each tab with the `<CodeBlock>` title, else the fence's
+  `title="…"`, else its language, and hides the fence's own title bar. A standalone
+  `<CodeBlock title>` hands its title to the fence.
+- **`<ParamField toc>`** is accepted and ignored: Fern's "On this page" never lists fields.
+- **`<llms-only>` / `<llms-ignore>`** need no component: the llms-txt plugin applies them before
+  MDX runs, so the page never sees the tags.
+- **A new component needs a Markdown rule** in `scripts/platform/markdown/components.ts`, or the full
+  build stops at the first page that uses it.
 
 ## Classes and attributes
 
@@ -147,7 +149,7 @@ figure.fern-card.fern-frame
 ```
 div.fern-api-property.fern-param-field[data-fern-param-field]
   div.fern-api-property-header
-    h2–h6.anchor.fern-api-property-key#<slug(path)>   a TOC heading (toc) or h6 (no toc / generated)
+    h6.fern-api-property-key#<slug(path)>   or #<anchorId> for spec fields (`request.body.name`)
     div.fern-api-property-meta
       span.fern-api-property-type
       span.fern-api-property-required        "Required"
@@ -160,13 +162,7 @@ div.fern-api-property.fern-param-field[data-fern-param-field]
 div.fern-indent
 ```
 
-The key heading carries Docusaurus's `anchor` class, so the theme's hash link and TOC
-highlighting work. Its level follows the page outline, so style `.fern-api-property-key` at every
-level the same way.
-
-**TOC depth:** ParamFields nest one level below the heading before them. Set
-`tableOfContents.maxHeadingLevel` to 6 (or honor `toc_max_heading_level` from the page) so they
-show. Fern lists them all.
+Fields are not TOC entries, as on Fern.
 
 ### Spec components
 
@@ -243,8 +239,3 @@ directly, with no fallback. The theme must define: `--accent`, `--accent-a11`,
 `--interactive-link-default`, `--interactive-link-hover`, `--radius-xl`, `--status-success`,
 `--sw-fuchsia-rgb`, `--table-row-hover`, `--type-letter-spacing-eyebrow`. Content also uses
 `--status-success` and `--status-error` as `<Icon color>`.
-
-## Internal components
-
-Emitted by remark-fern, never written by authors: `FernSchemaSection`, `FernSchemaProperties`,
-`FernSchemaVariants`, `FernImg`. They are in the MDX map so the generated MDX resolves.

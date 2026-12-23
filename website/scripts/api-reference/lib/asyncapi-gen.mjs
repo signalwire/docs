@@ -17,7 +17,7 @@ function yamlString(s) {
   return JSON.stringify(String(s ?? ''));
 }
 
-function serverUrl(spec, channel) {
+export function serverUrl(spec, channel) {
   const ref = channel.servers?.[0]?.$ref;
   const server = ref ? resolvePointer(spec, ref) : Object.values(spec.servers ?? {})[0];
   if (!server) return null;
@@ -25,8 +25,11 @@ function serverUrl(spec, channel) {
   return `${server.protocol}://${server.host}${server.pathname ?? ''}${address}`;
 }
 
-/** Messages of a channel grouped into send / receive, with Fern's labels. */
-function channelMessages(spec, key) {
+/**
+ * Messages of a channel grouped into send / receive, with Fern's labels. `reply` marks a received
+ * message as the answer to a sent one. Also used by the Markdown exports (scripts/platform/markdown).
+ */
+export function channelMessages(spec, key) {
   const channel = spec.channels[key];
   const chRef = `#/channels/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`;
   const msgKey = (ref) => ref.split('/').pop();
@@ -42,7 +45,7 @@ function channelMessages(spec, key) {
     }
     for (const m of op.reply?.messages ?? []) {
       const k = msgKey(m.$ref);
-      if (!receive.has(k)) receive.set(k, {label: null});
+      if (!receive.has(k)) receive.set(k, {label: null, reply: true});
     }
   }
   // Messages no operation mentions are still part of the channel: Fern lists

@@ -128,6 +128,21 @@ export function resolveLayout(packages, apiNode) {
 
   const tree = walk(apiNode.node.layout, '', []);
 
+  // Fern shows a section's `availability` on every page under it, unless the
+  // endpoint sets its own (x-fern-availability, or `deprecated`).
+  const pageAvailability = new Map();
+  (function inherit(nodes, inherited) {
+    for (const node of nodes) {
+      if (node.type === 'page') {
+        const own = node.endpoint.availability ?? (node.endpoint.deprecated ? 'deprecated' : undefined);
+        if (own ?? inherited) pageAvailability.set(node.url, own ?? inherited);
+      } else {
+        inherit(node.children, node.availability ?? inherited);
+      }
+    }
+  })(tree);
+  for (const page of pages) page.availability = pageAvailability.get(page.url);
+
   let leftovers = [...packages.values()].filter((p) => !usedPackages.has(p.name) && remaining(p).length > 0);
   if (alphabetized) leftovers = leftovers.sort((a, b) => compareLabels(a.displayName, b.displayName));
   for (const pkg of leftovers) tree.push(packageNode(pkg, '', []));

@@ -145,6 +145,43 @@ function fixFrontMatterStrings(mdx, endpoint) {
 }
 
 /**
+ * The page's availability (its own, or its nav section's, as Fern resolves
+ * it; see layout.mjs) as `availability` front matter, which the page header
+ * shows as a badge next to the title.
+ */
+export function setAvailability(mdx, availability) {
+  if (!availability || /^availability: /m.test(mdx)) return mdx;
+  return mdx.replace(/^(slug: .*)$/m, `$1\navailability: ${availability}`);
+}
+
+/**
+ * Fern's section order, by removing two headings openapi-docs writes:
+ * - the `<Heading as="h1">` at the top: the title renders in the page header
+ *   (DocItem/Content) from front matter, with its availability badge;
+ * - the "Request" `<h2>` above the parameters: Fern lists path and query
+ *   parameters first and titles only the body "Request", so the body schema
+ *   takes that title instead of "Body".
+ */
+export function dropBodyTitle(mdx) {
+  return mdx
+    .replace(/^<Heading\n {2}as=\{"h1"\}\n {2}className=\{"openapi__heading"\}\n[\s\S]*?^<\/Heading>\n/m, '')
+    .replace(/^<Heading\n {2}id=\{"request"\}\n[\s\S]*?^<\/Heading>\n/m, '')
+    .replace(/^(<RequestSchema\n {2}title=)\{"Body"\}/m, '$1{"Request"}');
+}
+
+/**
+ * openapi-docs escapes the operation description's HTML, so the Fern callouts
+ * the specs put there (`<Warning title="Deprecated">` …) render as text. The
+ * callouts are global MDX components here: turn whole-line callout tags back
+ * into JSX. Only these tags, and only on lines of their own.
+ */
+const CALLOUT_TAGS = 'Warning|Note|Info|Tip|Check|Error|Success|Callout';
+export function unescapeCallouts(mdx) {
+  const tag = new RegExp(`^&lt;(/?)(${CALLOUT_TAGS})((?: [^&\\n]*)?)&gt;$`, 'gm');
+  return mdx.replace(tag, (_, close, name, attrs) => `<${close}${name}${attrs}>`);
+}
+
+/**
  * Move the generated pages for one API into the docs tree.
  * @returns {Map<string, string>} endpoint key -> doc id
  */
@@ -175,6 +212,9 @@ export function placePages({apiName, apiNode, pages, pageIds, docsRoot}) {
     if (!new RegExp(`^id: ${stagingId}$`, 'm').test(mdx)) throw new Error(`${apiName}: unexpected id in ${src}`);
     mdx = mdx.replace(new RegExp(`^id: ${stagingId}$`, 'm'), `id: ${id}`);
     mdx = fixFrontMatterStrings(mdx, page.endpoint);
+    mdx = setAvailability(mdx, page.availability);
+    mdx = dropBodyTitle(mdx);
+    mdx = unescapeCallouts(mdx);
     mdx = mdx.replace(/\n{3,}/g, '\n\n');
     fs.writeFileSync(path.join(destDir, `${id}.api.mdx`), mdx, 'utf8');
     docIds.set(page.endpoint.uid, ['api-reference', apiName, relDir === '.' ? '' : relDir, id].filter(Boolean).join('/'));

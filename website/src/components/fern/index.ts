@@ -8,15 +8,12 @@ import {Card, CardGroup, Cards} from './Card';
 import {CodeBlock, CodeBlocks} from './CodeBlocks';
 import {Frame} from './Frame';
 import Icon from './Icon';
-import {Badge, Button, FernImg, Markdown, Tooltip} from './Misc';
+import {Badge, Button, Markdown, Tooltip} from './Misc';
 import {Indent, ParamField} from './ParamField';
 import {
   EndpointRequestSnippet,
   EndpointResponseSnippet,
   EndpointSchemaSnippet,
-  FernSchemaProperties,
-  FernSchemaSection,
-  FernSchemaVariants,
   Schema,
   WebhookPayloadSnippet,
 } from './spec/SpecSnippets';
@@ -53,18 +50,12 @@ export const fernComponents = {
   Check,
   Error: ErrorCallout,
   Success,
-  // Spec-driven (filled in at build time by remark/index.ts + src/plugins/spec-data)
+  // Spec-driven: read the OpenAPI specs at render time (spec/SpecSnippets.tsx)
   EndpointSchemaSnippet,
   EndpointRequestSnippet,
   EndpointResponseSnippet,
   WebhookPayloadSnippet,
   Schema,
-  // Internal: emitted by the spec expansion, never written by authors
-  FernSchemaSection,
-  FernSchemaProperties,
-  FernSchemaVariants,
-  // Internal: raw <img src="/…"> renamed by remark-fern so the path gets baseUrl
-  FernImg,
 };
 
 export {FernIcon, useIconRegistry} from './Icon';
