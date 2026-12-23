@@ -5,11 +5,16 @@ using Types;
 
 @doc("SIP profile model.")
 model SipProfile {
-  @doc("A string representation of the fully qualified domain name for this profile.")
-  @example("your-space-example.sip.signalwire.com")
+  @doc("""
+    The fully qualified domain name for this profile. It includes your Space name and the
+    `domain_identifier`. Read the domain from this field instead of building it.
+    """)
+  @example("your-space--example.sip.signalwire.com")
   domain?: string;
 
-  @doc("String representing the domain_identifier portion of the profile. Must be unique across your project.")
+  @doc("""
+    The project-specific part of `domain`, up to 20 characters. Unique across the projects in your Space.
+    """)
   @example("example")
   domain_identifier?: string;
 

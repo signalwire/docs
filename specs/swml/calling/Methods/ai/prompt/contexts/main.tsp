@@ -89,10 +89,10 @@ model ContextObjectBase {
   isolated?: boolean = false;
 
   @doc("Filler phrases played when entering this context, keyed by language code.")
-  enter_fillers?: FunctionFillers;
+  enter_fillers?: FillerPhrases;
 
   @doc("Filler phrases played when leaving this context, keyed by language code.")
-  exit_fillers?: FunctionFillers;
+  exit_fillers?: FillerPhrases;
 }
 
 @summary("ContextsPOMObject")
