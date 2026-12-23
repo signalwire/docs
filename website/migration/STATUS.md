@@ -241,10 +241,8 @@ migration doesn't touch. `migrate:content` picks those fixes up.
 
 ### API reference
 
-15. **The `.md` exports of openapi-docs pages are thin.** The request section renders as empty
-    comments, and schemas come out as bullet lists (for example
-    `build/apis/rest/queues/list-queues.md`). Fern's exports carry full request and response
-    detail. Owners: api-reference and platform.
+15. **The llms-txt plugin is vendored** (`vendor/`). Replace the tarball with the npm version once
+    signalwire/docusaurus-plugins#51 is released.
 16. Relay `calling.ai` is about 840 KB of MDX and is the slowest page to build.
 17. **calling-rpc (OpenRPC) is not generated.** No nav entry uses it, so it has no live URLs
     either.
