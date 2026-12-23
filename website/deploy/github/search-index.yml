@@ -1,0 +1,52 @@
+# Rebuilds the docs search index from the live site.
+#
+# Lives in website/deploy/github/ during the migration: move it to
+# .github/workflows/ at cutover, not before. Until then https://signalwire.com/docs
+# is the Fern site, which lacks the elements the scraper reads: the run would find
+# too few records and keep the previous index (MIN_RECORDS in scrape.py).
+#
+# Secret: TYPESENSE_API_KEY, a key for typesense.signalwire.cloud that can write the
+# signalwire-docs collections (see website/migration/notes/platform.md#keys). The
+# browser's search-only key can't write.
+
+name: search-index
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 7 * * *'
+  # To index right after a deploy as well, name the workflow that deploys the site
+  # (docs-site only builds it):
+  # workflow_run:
+  #   workflows: [<deploy workflow>]
+  #   types: [completed]
+  #   branches: [main]
+
+concurrency:
+  group: search-index
+
+permissions:
+  contents: read
+
+jobs:
+  scrape:
+    name: Scrape the site into Typesense
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      # Fills a new collection, then points the signalwire-docs alias at it.
+      - name: Run the scraper
+        env:
+          TYPESENSE_API_KEY: ${{ secrets.TYPESENSE_API_KEY }}
+        run: |
+          docker run --rm \
+            -v "$PWD/website/deploy/search:/search:ro" \
+            -e TYPESENSE_API_KEY \
+            -e TYPESENSE_HOST=typesense.signalwire.cloud \
+            -e TYPESENSE_PORT=443 \
+            -e TYPESENSE_PROTOCOL=https \
+            --entrypoint pipenv typesense/docsearch-scraper:0.12.2 \
+            run python /search/scrape.py
