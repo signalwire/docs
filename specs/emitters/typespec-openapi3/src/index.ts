@@ -8,13 +8,15 @@ import {
   interpolatePath,
   navigateProgram,
   NoTarget,
+  serializeValueAsJson,
   type EmitContext,
   type Model,
+  type ModelProperty,
   type Namespace,
   type Program,
   type Type,
 } from "@typespec/compiler";
-import { getHttpOperation, isHeader, isStatusCode } from "@typespec/http";
+import { getAllHttpServices, getHttpOperation, isHeader, isStatusCode } from "@typespec/http";
 import {
   getOpenAPI3,
   resolveOptions,
@@ -140,6 +142,69 @@ function stripMetadataFromExamples(program: Program): void {
       }
     },
   });
+}
+
+/**
+ * Carry a path parameter's own `@example` onto the emitted parameter.
+ *
+ * The stock emitter only emits parameter examples from `@opExample`, and only
+ * behind its `experimental-parameter-examples` option; an `@example` on the
+ * `@path` property itself is dropped. With no example on the parameter, Fern
+ * fills generated code samples with the parameter's name, so every sample URL
+ * reads `/domain_applications/id` instead of an ID. Copying the property's first
+ * `@example` to the parameter's `example` gives the samples a real value.
+ *
+ * Shared parameters are emitted once under `components.parameters` and
+ * referenced with `$ref`, so the example is written to whichever object the
+ * operation's entry resolves to. A parameter that already has an `example` or
+ * `examples` keeps it.
+ */
+function attachPathParameterExamples(
+  program: Program,
+  document: OpenAPIDocument3_1,
+  serviceNamespace: Namespace,
+): void {
+  const [services] = getAllHttpServices(program);
+  for (const service of services) {
+    if (!isUnder(service.namespace, serviceNamespace)) continue;
+    for (const operation of service.operations) {
+      const pathItem = document.paths?.[operation.path] as Record<string, any> | undefined;
+      const emitted = pathItem?.[operation.verb]?.parameters as any[] | undefined;
+      if (!emitted) continue;
+
+      for (const parameter of operation.parameters.parameters) {
+        if (parameter.type !== "path") continue;
+        const example = firstExample(program, parameter.param);
+        if (!example) continue;
+
+        for (const entry of emitted) {
+          const target = resolveParameter(document, entry);
+          if (!target || target.in !== "path" || target.name !== parameter.name) continue;
+          if (target.example !== undefined || target.examples !== undefined) continue;
+          target.example = serializeValueAsJson(program, example.value, parameter.param.type);
+        }
+      }
+    }
+  }
+}
+
+/** The first `@example` on a property, following spread copies back to their source. */
+function firstExample(program: Program, property: ModelProperty) {
+  for (let current: ModelProperty | undefined = property; current; current = current.sourceProperty) {
+    const [example] = getExamples(program, current);
+    if (example) return example;
+  }
+  return undefined;
+}
+
+function resolveParameter(document: OpenAPIDocument3_1, entry: any): any {
+  const ref: unknown = entry?.$ref;
+  if (typeof ref !== "string") return entry;
+  const prefix = "#/components/parameters/";
+  if (!ref.startsWith(prefix)) return undefined;
+  return (document.components?.parameters as Record<string, any> | undefined)?.[
+    ref.slice(prefix.length)
+  ];
 }
 
 function sortObjectByKeys<T extends object>(obj: T): T {
@@ -284,6 +349,7 @@ export async function $onEmit(context: EmitContext): Promise<void> {
       fileType: "yaml" | "json",
       version?: string,
     ) => {
+      attachPathParameterExamples(program, document, service.type);
       liftWebhooks(program, document, service.type);
       assertNoLeakedRoutes(program, document);
       await emitFile(program, {
