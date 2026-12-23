@@ -4,15 +4,16 @@
  * the Docusaurus site.
  *
  * Writes
- *   generated/redirects.json             normalized rules in Fern order + flattened outputs
- *                                        (read by config/redirects.ts for plugin-client-redirects)
- *   deploy/redirects/nginx.conf          http-context maps (authoritative server layer)
- *   deploy/redirects/redirects-server.conf  server-context `return` rules
- *   deploy/redirects/_redirects          Netlify / Cloudflare Pages format
+ *   provisioning/nginx/redirects.map            308 rules, included by nginx.conf
+ *   provisioning/nginx/redirects-temporary.map  307 rules, included by nginx.conf
+ *   generated/redirects.json                    the same rules as data: normalized in Fern order,
+ *                                               and flattened (read by remark-redirect-links.ts)
+ *
+ * nginx is the only thing that redirects; the build contains no redirect pages.
  *
  * Inputs: fern/redirects.yml, fern/docs.yml (versions), migration/live-urls.txt,
  * scripts/redirects/data/fern-live.json (live Fern snapshot: landing redirects),
- * scripts/redirects/data/old-url-candidates.txt (wildcard expansion corpus).
+ * scripts/redirects/data/old-url-candidates.txt (test corpus).
  *
  * Usage (from website/): node scripts/redirects/generate.mjs [--quiet]
  * Exits 1 when fern/redirects.yml can't be parsed. Rule problems are reported by check.mjs.
@@ -20,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {buildModel} from './lib/model.mjs';
-import {emitNetlify, emitNginx, emitNginxServer, flatten} from './lib/emit.mjs';
+import {emitNginxMaps, flatten} from './lib/emit.mjs';
 import {
   PATHS,
   SITE_DIR,
@@ -76,7 +77,6 @@ export function render(gen = generate()) {
       patternsDerived: flat.patterns.filter((p) => p.derivedFrom).length,
       liveExclusions: flat.exclusions.length,
     },
-    client: flat.client.length,
   };
   const countsLine = `fern rules ${counts.fernRules} (exact ${counts.fernByClass.exact}, param ${counts.fernByClass.param}, wildcard ${counts.fernByClass.wildcard}, external ${counts.fernByClass.externalDestination}); implicit ${counts.implicitRules.landing} landings + ${counts.implicitRules.defaultVersionAlias} version alias; server exact ${counts.server.exact}, patterns ${counts.server.patterns}`;
 
@@ -110,33 +110,31 @@ export function render(gen = generate()) {
       return out;
     }),
     server: {exact: flat.exact, patterns: flat.patterns, exclusions: flat.exclusions},
-    client: flat.client,
     problems: flat.problems,
   };
 
   const files = {
     [PATHS.generatedJson]: JSON.stringify(json, null, 2) + '\n',
-    [path.join(PATHS.deployDir, 'nginx.conf')]: emitNginx(flat, {counts: countsLine}),
-    [path.join(PATHS.deployDir, 'redirects-server.conf')]: emitNginxServer(),
-    [path.join(PATHS.deployDir, '_redirects')]: emitNetlify(flat, {counts: countsLine}),
+    ...Object.fromEntries(
+      Object.entries(emitNginxMaps(flat, fernRules)).map(([name, content]) => [path.join(PATHS.nginxDir, name), content]),
+    ),
   };
   return {files, counts, countsLine, model, flat};
 }
 
 function main() {
-  const {files, counts, countsLine, model, flat} = render();
+  const {files, countsLine, model, flat} = render();
   for (const [file, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, content);
   }
   const rel = (p) => path.relative(SITE_DIR, p);
   log(`gen:redirects  ${countsLine}`);
-  log(`  client redirects: ${counts.client}`);
   for (const w of model.warnings) log(`  warning: ${w}`);
   const pr = flat.problems;
   if (pr.shadowingExact.length || pr.unresolved.length || pr.cycles.length)
     log(`  problems: ${pr.shadowingExact.length} sources shadow live pages, ${pr.unresolved.length} unresolved, ${pr.cycles.length} cycles (run scripts/redirects/check.mjs)`);
-  log(`  wrote ${rel(PATHS.generatedJson)}, ${rel(PATHS.deployDir)}/{nginx.conf,redirects-server.conf,_redirects}`);
+  log(`  wrote ${Object.keys(files).map(rel).join(', ')}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

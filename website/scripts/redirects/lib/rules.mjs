@@ -27,6 +27,8 @@ import YAML from 'yaml';
  * @property {'fern' | 'implicit'} origin
  * @property {string} [note]
  * @property {number} [status]     HTTP status Fern answers with (308 for redirects.yml)
+ * @property {string[]} [comment]  the comment above the rule's group in fern/redirects.yml
+ * @property {number} [group]      line the group starts on: rules up to the next comment share one
  */
 
 const PARAM_RE = /^:([A-Za-z_][A-Za-z0-9_]*)(\*)?$/;
@@ -116,6 +118,15 @@ export function parseFernRedirects(file) {
     }
     return lo + 1;
   };
+  // A comment block directly above an entry opens a group; the map keeps both.
+  const lines = text.split('\n');
+  const commentAbove = (line) => {
+    const out = [];
+    for (let i = line - 2; i >= 0 && /^\s*#/.test(lines[i]); i--) out.unshift(lines[i].replace(/^\s*# ?/, ''));
+    return out;
+  };
+  let comment = [];
+  let group = 0;
   const problems = [];
   const seq = doc.get('redirects', true);
   if (!seq || !Array.isArray(seq.items)) throw new Error(`${file}: no top-level "redirects:" list`);
@@ -124,6 +135,8 @@ export function parseFernRedirects(file) {
     const destination = String(item.get('destination') ?? '');
     const permanent = item.get('permanent');
     const line = item.range ? lineOf(item.range[0]) : 0;
+    const above = commentAbove(line);
+    if (above.length) [comment, group] = [above, line];
     if (!source.startsWith('/')) problems.push(`line ${line}: source "${source}" is not an absolute path`);
     if (!destination) problems.push(`line ${line}: source "${source}" has no destination`);
     return {
@@ -136,6 +149,8 @@ export function parseFernRedirects(file) {
       origin: 'fern',
       // Fern answers 308 unless `permanent: false` (307).
       status: permanent === false ? 307 : 308,
+      comment,
+      group,
     };
   });
   return {rules, problems};

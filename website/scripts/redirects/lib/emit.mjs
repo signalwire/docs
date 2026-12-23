@@ -1,5 +1,5 @@
 /**
- * Emitters: generated/redirects.json, nginx and Netlify-format rules.
+ * Emitters: the flattened rule sets and the nginx maps built from them.
  * Everything is derived from the model (lib/model.mjs); nothing here decides
  * semantics.
  */
@@ -8,11 +8,10 @@ import {isExternal, tokenize} from './rules.mjs';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Compute the flattened rule sets every host needs.
+ * Compute the flattened rule sets the maps need.
  * @returns {{exact: {from:string,to:string,status:number,why:string}[],
  *            patterns: {source:string,template:string,status:number,rule:number,derivedFrom?:number[]}[],
- *            exclusions: string[], client: {from:string,to:string,why:string}[],
- *            problems: object}}
+ *            exclusions: string[], problems: object}}
  */
 export function flatten(model) {
   const {resolve, live} = model;
@@ -50,177 +49,115 @@ export function flatten(model) {
   // Live pages a pattern would capture get an explicit "no redirect" entry.
   const exclusions = model.shadowedLive.filter((s) => s.kind !== 'exact').map((s) => s.path);
 
-  // Client-side (HTML meta refresh) redirects: concrete sources only, ending on
-  // a live page or an external URL, never on a live source.
-  const client = [];
-  const seen = new Set();
-  const pushClient = (from, why) => {
-    if (seen.has(from) || live.has(from)) return;
-    const res = resolve(from);
-    if (!res.hops.length || !res.resolved) return;
-    seen.add(from);
-    client.push({from, to: res.to, why});
-  };
-  for (const e of exact) if (e.resolved) pushClient(e.from, e.why);
-  for (const [p, why] of model.expansions) pushClient(p, why);
-
-  return {exact, patterns, exclusions, client, problems};
+  return {exact, patterns, exclusions, problems};
 }
 
 // -----------------------------------------------------------------------------
-// nginx
+// nginx maps: one `from to;` per line, included by provisioning/nginx/nginx.conf
 // -----------------------------------------------------------------------------
 
-/** PCRE for a Fern pattern, against a trailing-slash-stripped $uri. */
-function nginxRegex(source, ruleNo) {
-  const names = {};
+/**
+ * PCRE for a Fern pattern. `:slug*` captures its leading slash, and only printable
+ * ASCII: `$uri` is decoded and `return` doesn't re-encode, so a captured "%0d%0a"
+ * would otherwise end up in the Location header.
+ */
+function nginxRegex(source) {
   let re = '^';
   for (const t of tokenize(source)) {
     if (t.lit !== undefined) re += '/' + escapeRe(t.lit);
-    else {
-      const v = `swr${ruleNo}_${t.param}`;
-      names[t.param] = v;
-      re += t.star ? `(?<${v}>/.+)?` : `/(?<${v}>[^/]+)`;
+    else re += t.star ? `(?<r_${t.param}>/[!-~]+)?` : `/(?<r_${t.param}>[!-.0-~]+)`;
+  }
+  return re + '$';
+}
+
+/** nginx expands `$` in map values; a literal `$` (131 live URLs end in one) is ${dollar}. */
+const nginxLiteral = (s) => s.replace(/\$/g, '${dollar}');
+
+function nginxValue(template, source) {
+  if (isExternal(template)) return nginxLiteral(template);
+  const params = new Set(tokenize(source).map((t) => t.param));
+  return tokenize(template)
+    .map((t) => {
+      if (t.lit !== undefined) return '/' + nginxLiteral(t.lit);
+      if (!params.has(t.param)) return `/:${t.param}${t.star ? '*' : ''}`;
+      return t.star ? `$r_${t.param}` : `/$r_${t.param}`;
+    })
+    .join('');
+}
+
+const line = (from, to) => {
+  for (const s of [from, to])
+    if (/[\s;"'#]/.test(s)) throw new Error(`redirect "${from}" -> "${to}": character that needs quoting in an nginx map`);
+  return `${from} ${to};`;
+};
+
+/** Exact entries, grouped: redirects.yml rules in file order under their comments, then the implied ones. */
+function exactLines(entries, ruleBySource) {
+  const L = [];
+  const groups = [
+    ['rule', 'fern/redirects.yml, in file order, chains flattened'],
+    ['landing', 'Section and product roots without a page of their own: go to their first page'],
+    ['default-version-alias', 'Default Browser SDK version: /v4/ URLs go to the unversioned page'],
+    ['derived', 'Old prefixes whose new URL is redirected again: go straight to the final page'],
+    ['wildcard-root', 'Wildcard rules, without a slug'],
+  ];
+  for (const [why, title] of groups) {
+    const list = entries.filter((e) => e.why === why);
+    if (!list.length) continue;
+    L.push('', '# ' + '-'.repeat(76), `# ${title} (${list.length})`, '# ' + '-'.repeat(76));
+    let group = null;
+    for (const e of list) {
+      const rule = why === 'rule' ? ruleBySource.get(e.from) : null;
+      if (rule && rule.group !== group) {
+        group = rule.group;
+        L.push('', ...(rule.comment ?? []).map((c) => `# ${c}`.trimEnd()));
+      }
+      L.push(line(e.from, nginxLiteral(e.to)));
     }
   }
-  return {re: re + '$', names};
+  const known = new Set(groups.map(([why]) => why));
+  const lost = entries.find((e) => !known.has(e.why));
+  if (lost) throw new Error(`no map group for "${lost.why}" (${lost.from})`);
+  return L;
 }
 
-/** nginx expands `$` in map values; a literal `$` (131 live URLs end in one) comes from $sw_dollar. */
-const nginxLiteral = (s) => s.replace(/\$/g, '${sw_dollar}');
+const HEADER = [
+  '# GENERATED by `yarn --cwd website gen:redirects` from fern/redirects.yml. Do not edit.',
+  '# Included by nginx.conf. One "from to;" per line. Trailing slashes and ".md" are',
+  '# stripped before the lookup, and the query string is added back after it.',
+];
 
-function nginxValue(template, names) {
-  if (isExternal(template)) return nginxLiteral(template);
-  let out = '';
-  for (const t of tokenize(template)) {
-    if (t.lit !== undefined) out += '/' + nginxLiteral(t.lit);
-    else if (names[t.param]) out += t.star ? `$${names[t.param]}` : `/$${names[t.param]}`;
-    else out += `/:${t.param}${t.star ? '*' : ''}`;
-  }
-  return out || '/';
-}
+/** @returns {Record<string, string>} file name -> content */
+export function emitNginxMaps(flat, fernRules) {
+  // First rule wins when a source is listed twice, as in Fern.
+  const ruleBySource = new Map();
+  for (const r of fernRules) if (!ruleBySource.has(r.source)) ruleBySource.set(r.source, r);
 
-const q = (s) => `"${s.replace(/(["\\])/g, '\\$1')}"`;
-
-export function emitNginx(flat, meta) {
-  const perm = flat.exact.filter((e) => e.status === 308);
-  const temp = flat.exact.filter((e) => e.status === 307);
-  const L = [];
-  L.push(
-    '# GENERATED by `yarn --cwd website gen:redirects` from fern/redirects.yml. Do not edit.',
-    `# ${meta.counts}`,
+  const temporary = [
+    ...HEADER,
     '#',
-    '# http-context include. Pair it with redirects-server.conf inside the server block that',
-    '# serves /docs (see website/migration/notes/redirects.md):',
-    '#',
-    '#   http {',
-    '#     include /etc/nginx/redirects/nginx.conf;',
-    '#     server { include /etc/nginx/redirects/redirects-server.conf; ... }',
-    '#   }',
-    '#',
-    '# Semantics match Fern: first match wins, a trailing slash is ignored, the query string is kept.',
-    '# nginx checks exact map keys before regex keys, so every exact key below already carries the',
-    '# result of full first-match evaluation (chains flattened); regex keys keep Fern order.',
-    '',
-    'map_hash_bucket_size 256;',
-    'map_hash_max_size 16384;',
-    '',
-    '# A literal "$" for map values (geo values are not variable-expanded).',
-    'geo $sw_dollar {',
-    '    default "$";',
-    '}',
-    '',
-    '# $uri without trailing slashes ("/docs/x/" -> "/docs/x").',
-    'map $uri $sw_redirect_key {',
-    '    default $uri;',
-    '    "~^(?<sw_redirect_trimmed>/.*?)/+$" $sw_redirect_trimmed;',
-    '}',
-    '',
-    `# Temporary (307): Fern section/product roots that answer with their first page. ${temp.length} entries.`,
-    'map $sw_redirect_key $sw_redirect_temporary {',
-    '    default "";',
-  );
-  for (const e of temp) L.push(`    ${q(e.from)} ${q(nginxLiteral(e.to))};`);
-  L.push('}', '');
-  L.push(
-    `# Permanent (308): ${perm.length} exact, ${flat.exclusions.length} live-page exclusions, ${flat.patterns.length} patterns.`,
-    'map $sw_redirect_key $sw_redirect_permanent {',
-    '    default "";',
-    '',
-    '    # Live pages that a pattern below would capture: never redirect a live page.',
-  );
-  for (const p of flat.exclusions) L.push(`    ${q(p)} "";`);
-  L.push('', '    # Exact sources (fern rules, derived twins, wildcard roots), already flattened.');
-  for (const e of perm) L.push(`    ${q(e.from)} ${q(nginxLiteral(e.to))};`);
-  L.push('', '    # Pattern rules in Fern order (derived twins sit right before their parent).');
-  flat.patterns.forEach((p, i) => {
-    const {re, names} = nginxRegex(p.source, i);
-    const tag = p.derivedFrom ? `derived: rule ${p.derivedFrom[0]} then rule ${p.derivedFrom[1]}` : `rule ${p.rule}`;
-    L.push(`    # ${p.source} -> ${p.template}  (${tag})`);
-    L.push(`    ${q('~' + re)} ${q(nginxValue(p.template, names))};`);
-  });
-  L.push('}', '');
-  return L.join('\n');
-}
-
-export function emitNginxServer() {
-  return [
-    '# GENERATED by `yarn --cwd website gen:redirects`. Do not edit.',
-    '# server-context include for the block that serves /docs. Requires nginx.conf (same folder)',
-    '# in the http context. Place it before any location that serves files: these rules must run',
-    '# before try_files, and they never match a live page.',
-    '',
-    '# Emit relative Location headers so the redirect keeps the public scheme/host behind a proxy.',
-    'absolute_redirect off;',
-    '',
-    'if ($sw_redirect_temporary) {',
-    '    return 307 $sw_redirect_temporary$is_args$args;',
-    '}',
-    'if ($sw_redirect_permanent) {',
-    '    return 308 $sw_redirect_permanent$is_args$args;',
-    '}',
-    '',
-  ].join('\n');
-}
-
-// -----------------------------------------------------------------------------
-// Netlify / Cloudflare Pages `_redirects`
-// -----------------------------------------------------------------------------
-
-function netlifyPattern(source) {
-  // Netlify: `:name` = one segment, `*` only at the end, replayed as `:splat`.
-  const toks = tokenize(source);
-  return '/' + toks.map((t) => (t.lit !== undefined ? t.lit : t.star ? '*' : `:${t.param}`)).join('/');
-}
-
-function netlifyTarget(template, source) {
-  if (isExternal(template)) return template;
-  const star = tokenize(source).find((t) => t.star)?.param;
-  return '/' + tokenize(template).map((t) => (t.lit !== undefined ? t.lit : t.param === star ? ':splat' : `:${t.param}`)).join('/');
-}
-
-/**
- * `_redirects` is first-match in file order, like Fern, and serves an existing
- * file before any non-forced rule (so live pages are never shadowed). Order:
- * exact entries first (each already carries Fern's full first-match result),
- * then pattern rules in Fern order. Status codes: 301 / 302, the two every
- * `_redirects` host accepts (Fern sends 308 / 307).
- */
-export function emitNetlify(flat, meta) {
-  const L = [
-    '# GENERATED by `yarn --cwd website gen:redirects` from fern/redirects.yml. Do not edit.',
-    `# ${meta.counts}`,
-    '# Netlify / Cloudflare Pages format. First match wins; existing files win over these rules.',
-    '# Assumes the published root is the site root and the build is served under /docs.',
+    '# 307 Temporary Redirect.',
+    ...exactLines(flat.exact.filter((e) => e.status === 307), ruleBySource),
     '',
   ];
-  const width = Math.min(90, Math.max(...flat.exact.map((e) => e.from.length)) + 2);
-  for (const e of flat.exact) L.push(`${e.from.padEnd(width)} ${e.to}  ${e.status === 307 ? 302 : 301}`);
-  L.push('');
-  for (const p of flat.patterns) {
-    const src = netlifyPattern(p.source);
-    L.push(`${src.padEnd(width)} ${netlifyTarget(p.template, p.source)}  ${p.status === 307 ? 302 : 301}`);
+
+  const permanent = [
+    ...HEADER,
+    '#',
+    '# 308 Permanent Redirect. nginx tries the exact paths before the patterns ("~"), so',
+    '# each exact line already holds the result of Fern\'s first-match order.',
+    ...exactLines(flat.exact.filter((e) => e.status === 308), ruleBySource),
+  ];
+  if (flat.exclusions.length) {
+    permanent.push('', '# Live pages that a pattern below would match: not redirected.');
+    for (const p of flat.exclusions) permanent.push(`${p} "";`);
   }
-  L.push('');
-  return L.join('\n');
+  permanent.push('', '# ' + '-'.repeat(76), `# Wildcard rules, in first-match order (${flat.patterns.length})`, '# ' + '-'.repeat(76));
+  for (const p of flat.patterns) {
+    if (p.status !== 308) throw new Error(`${p.source}: temporary wildcard rules are not supported (none exist today)`);
+    permanent.push('', `# ${p.source} -> ${p.template}`, line('~' + nginxRegex(p.source), nginxValue(p.template, p.source)));
+  }
+  permanent.push('');
+
+  return {'redirects.map': permanent.join('\n'), 'redirects-temporary.map': temporary.join('\n')};
 }

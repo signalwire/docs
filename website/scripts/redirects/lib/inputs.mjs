@@ -25,7 +25,7 @@ export const PATHS = {
   liveSnapshot: fromSite('scripts/redirects/data/fern-live.json'),
   candidates: fromSite('scripts/redirects/data/old-url-candidates.txt'),
   generatedJson: fromSite('generated/redirects.json'),
-  deployDir: fromSite('deploy/redirects'),
+  nginxDir: fromSite('provisioning/nginx'),
 };
 
 const readLines = (file) =>

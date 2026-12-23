@@ -1,7 +1,7 @@
 /**
  * The redirect model: Fern rules plus implicit Fern behaviors, in first-match
  * order, with a Fern-faithful resolver (follow every hop, as a browser would)
- * and the flattened, host-agnostic outputs every emitter consumes.
+ * and the flattened outputs the nginx maps are written from.
  */
 import {isExternal, matchRule, normalizePath, substitute, tokenize} from './rules.mjs';
 
@@ -245,7 +245,7 @@ export function buildModel({fernRules, live, snapshot, aliases, candidates, buil
   // Zero-segment form of each wildcard (`/a/:x*` also matches `/a`).
   for (const r of rules) if (r.kind === 'wildcard') addExact(r.source.split('/:')[0], 'wildcard-root');
 
-  // Expansion corpus for client-side redirects: old URL candidates, plus the
+  // Test corpus (check.mjs, test-nginx.mjs): old URL candidates, plus the
   // inverse image of live pages under each slug-preserving wildcard (a renamed
   // tree: every page under the new prefix existed, or is reachable, under the old).
   const expansions = new Map();

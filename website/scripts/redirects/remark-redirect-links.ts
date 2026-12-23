@@ -2,9 +2,9 @@
  * Remark plugin: point internal links at the page they end up on.
  *
  * migrate:content already rewrites links in the MDX it converts. Some links only
- * appear at build time, though: OpenAPI descriptions expanded by remark-fern's
- * spec components (for example `/docs/browser-sdk/v4` in the subscriber-token
- * description), and anything else injected after conversion. Those would hit a
+ * appear at build time, though: anything injected after conversion. (OpenAPI
+ * descriptions, such as `/docs/browser-sdk/v4` in the subscriber-token
+ * description, go through `rewriteLink` in src/plugins/spec-data.) Those would hit a
  * redirect (or fail the broken-link check), so this plugin rewrites every
  * Markdown link whose path is the source of a one-hop server redirect in
  * generated/redirects.json to that redirect's internal destination, keeping the
@@ -45,21 +45,22 @@ function redirectMap(): Map<string, string> {
   return cache;
 }
 
+/** The URL an internal link should use: its redirect destination, or a `pathname://` file link. */
+export function rewriteLink(url: string): string {
+  const m = /^(\/docs(?:\/[^?#]*)?)([?#].*)?$/.exec(url);
+  if (!m) return url;
+  const [, rawPath, rest = ''] = m;
+  if (FILE_RE.test(rawPath)) return `pathname://${rawPath}${rest}`;
+  const p = rawPath.length > 5 ? rawPath.replace(/\/+$/, '') : rawPath;
+  const to = redirectMap().get(p);
+  return to ? to + rest : url;
+}
+
 export default function remarkRedirectLinks() {
   return (tree: unknown): void => {
-    const map = redirectMap();
     visit(tree as never, (node: LinkNode) => {
       if ((node.type !== 'link' && node.type !== 'definition') || !node.url) return;
-      const m = /^(\/docs(?:\/[^?#]*)?)([?#].*)?$/.exec(node.url);
-      if (!m) return;
-      const [, rawPath, rest = ''] = m;
-      if (FILE_RE.test(rawPath)) {
-        node.url = `pathname://${rawPath}${rest}`;
-        return;
-      }
-      const p = rawPath.length > 5 ? rawPath.replace(/\/+$/, '') : rawPath;
-      const to = map.get(p);
-      if (to) node.url = to + rest;
+      node.url = rewriteLink(node.url);
     });
   };
 }

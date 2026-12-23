@@ -1,34 +1,50 @@
-# Local run of the Docusaurus docs image (Dockerfile.docusaurus).
+# Local run of the Docusaurus docs site. Both services answer on http://localhost:8080/docs.
 #
-#   docker compose -f docker-compose.docusaurus.yml up --build
-#   open http://localhost:8080/docs
+# Serve the build you already have in website/build (starts in a second; nothing is built).
+# Restart it after a rebuild, or after a change to nginx.conf or the redirect maps:
 #
-# Search (optional): the `search` profile starts an empty local Typesense and
-# a DocSearch scraper that indexes the running docs container with
-# website/deploy/search/typesense-scraper.json, the same pair the legacy
-# Docusaurus site used. Build the docs against it with:
+#   docker compose -f docker-compose.docusaurus.yml up docs-local
+#   docker compose -f docker-compose.docusaurus.yml restart docs-local
 #
-#   TYPESENSE_HOST=localhost TYPESENSE_PORT=8108 TYPESENSE_PROTOCOL=http \
-#   TYPESENSE_COLLECTION_NAME=signalwire-docs TYPESENSE_API_SEARCH_KEY=local-dev-api-key \
-#   docker compose -f docker-compose.docusaurus.yml --profile search up --build
+# Build and run the real image (Dockerfile.docusaurus, a full site build):
+#
+#   docker compose -f docker-compose.docusaurus.yml up --build docs
+#
+# Check either one:  yarn --cwd website test:nginx --url http://localhost:8080
+# Stop:              docker compose -f docker-compose.docusaurus.yml --profile '*' down
+#
+# The site searches SignalWire's production Typesense server. To try a change to
+# website/deploy/search/ first, run the scraper against a local one (about 3 minutes):
+#
+#   docker compose -f docker-compose.docusaurus.yml --profile local --profile search \
+#     run --rm docs-scraper
+#
+# Then query it at http://localhost:8108 with the API key local-dev-api-key.
 
 services:
   docs:
     build:
       context: .
       dockerfile: Dockerfile.docusaurus
-      args:
-        TYPESENSE_HOST: ${TYPESENSE_HOST:-}
-        TYPESENSE_PORT: ${TYPESENSE_PORT:-}
-        TYPESENSE_PROTOCOL: ${TYPESENSE_PROTOCOL:-https}
-        TYPESENSE_COLLECTION_NAME: ${TYPESENSE_COLLECTION_NAME:-}
-        TYPESENSE_API_SEARCH_KEY: ${TYPESENSE_API_SEARCH_KEY:-}
     ports:
       - "8080:80"
 
+  # Same nginx image and config as Dockerfile.docusaurus's serve stage, on the host's build.
+  docs-local:
+    profiles: [local]
+    image: nginx:1.31-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./website/provisioning/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./website/provisioning/nginx/redirects.map:/etc/nginx/redirects.map:ro
+      - ./website/provisioning/nginx/redirects-temporary.map:/etc/nginx/redirects-temporary.map:ro
+      - ./website/build:/usr/share/nginx/html/docs:ro
+
   typesense:
     profiles: [search]
-    image: typesense/typesense:30.2
+    # The production server behaves like 26 or 27; newer versions accept options it rejects.
+    image: typesense/typesense:27.1
     command: "--data-dir /data --api-key=local-dev-api-key --enable-cors"
     ports:
       - "8108:8108"
@@ -38,23 +54,16 @@ services:
   docs-scraper:
     profiles: [search]
     image: typesense/docsearch-scraper:0.12.2
-    depends_on: [docs, typesense]
+    depends_on: [docs-local, typesense]
     environment:
       TYPESENSE_API_KEY: local-dev-api-key
       TYPESENSE_HOST: typesense
       TYPESENSE_PORT: "8108"
       TYPESENSE_PROTOCOL: http
-      CONFIG: /tmp/typesense.local.json
+      SCRAPE_ORIGIN: http://docs-local
     volumes:
-      - ./website/deploy/search:/tmp/search:ro
-    entrypoint: []
-    # Point the production config at the local container, wait for it, then scrape.
-    command: >
-      sh -c "
-        sed -e 's|https://signalwire.com/docs|http://docs/docs|g' /tmp/search/typesense-scraper.json > /tmp/typesense.local.json &&
-        until wget --spider --quiet http://docs/docs; do echo 'waiting for docs...'; sleep 3; done &&
-        pipenv run python -m src.index
-      "
+      - ./website/deploy/search:/search:ro
+    entrypoint: [pipenv, run, python, /search/scrape.py]
 
 volumes:
   typesense-data:
