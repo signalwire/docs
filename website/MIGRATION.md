@@ -338,7 +338,7 @@ Installed once by Foundation. These are the latest versions compatible with Docu
   openapi-docs peers), `module-type-aliases`, `tsconfig`, `types`
 - `docusaurus-plugin-openapi-docs` / `docusaurus-theme-openapi-docs` ^5.3.0 (upstream), with their
   peers `docusaurus-plugin-sass` ^0.2.7 and `sass` ^1
-- `@signalwire/docusaurus-plugin-llms-txt` **2.0.0-alpha.7.vendor.3**, a tarball in `website/vendor/`
+- `@signalwire/docusaurus-plugin-llms-txt` **2.0.0-alpha.7.vendor.5**, a tarball in `website/vendor/`
   with the source pipeline and the `<llms-only>` tags that aren't on npm yet (`README.md`, "Markdown exports"), and
   `@signalwire/docusaurus-theme-llms-txt` **1.0.0-alpha.9**. 2.0.0-alpha.7 is the newest published
   plugin, and they're the pair `~/projects/docusaurus-plugins` and the legacy site use. On npm

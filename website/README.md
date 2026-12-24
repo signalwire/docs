@@ -55,12 +55,16 @@ Exports are written from the MDX source, never from the built HTML, by
 
 | Pages | Written by |
 |---|---|
-| REST and Compatibility endpoints, webhooks | `api-page.ts`, from the OpenAPI specs |
+| Everything not below, REST pages included | `prepass.ts` (source fixes), `components.ts` (one rule per component), `finish.ts` (links, tables) |
 | Relay methods and events | `relay-page.ts`, from the AsyncAPI specs |
 | Changelog list | `changelog.ts`, from the entries |
-| Everything else | `prepass.ts` (source fixes), `components.ts` (one rule per component), `finish.ts` (links, tables) |
 
-`fields.ts` prints every field list, and `snippets.ts` uses it for the spec components in guides.
+**REST, Compatibility and webhook pages** are MDX that docusaurus-plugin-openapi-docs generates: a
+description and four components (`MethodEndpoint`, `ParamsDetails`, `RequestSchema`, `StatusCodes`).
+`api-page.ts` has the components' rules. Fields are printed by that plugin's own formatter, which
+`api-schema.ts` prepares schemas for, and `examples.ts` builds the example requests and responses.
+
+`fields.ts` prints the field lists of Relay pages and of the spec components in guides (`snippets.ts`).
 `index.ts` puts it together and adds the preamble, title and description.
 
 **New component.** Add its rule to `components.ts`: `'unwrap'` keeps the children, `'remove'` drops it, a

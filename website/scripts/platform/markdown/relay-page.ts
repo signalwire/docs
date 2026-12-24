@@ -8,10 +8,12 @@ import type {SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public'
 import type {JsonSchema, LoadedApi} from '../../../src/lib/spec/types';
 import {exampleFor, resolve} from '../../../src/lib/spec/schema';
 import {channelMessages, serverUrl} from '../../api-reference/lib/asyncapi-gen.mjs';
-import {reference, withOneOf} from './api-page';
+import {unsaid} from '../../api-reference/lib/descriptions.mjs';
+import {reference} from './api-page';
+import {withOneOf} from './examples';
 import {FieldRenderer} from './fields';
 import {RELAY_SPECS, relayApi, type RelayApi} from './specs';
-import {blocks, descriptionMarkdown, json, unsaid} from './text';
+import {blocks, descriptionMarkdown, json} from './text';
 
 interface Message {
   label: string;

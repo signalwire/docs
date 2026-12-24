@@ -8,7 +8,7 @@
  *   tables     every row has the header's cells, and no column is empty
  *   links      internal links resolve to a built file, and page links end in .md
  *   API pages  the method and URL, and the sections the operation needs
- *   types      a named type is defined on the page, and a type under "## Types" is used there
+ *   types      on Relay pages, a named type is defined, and a type under "## Types" is used
  *   paths      no field path repeats its own names (`a[].b[].a[].b[].c`)
  *   size       nothing over 100 KB that isn't in LARGE
  *   golden     40 pages keep the fields, types, flags and headings of Fern's exports
@@ -91,10 +91,47 @@ function normalType(type) {
   return m[1] + (PRIMITIVES.has(m[2]) && m[2] !== 'object' ? m[2] : '@');
 }
 
-/** Fields of either grammar: `` **`path`** `type` — required `` and `` - `name` (type, required) ``. */
-function fieldsOf(lines) {
+/** The same for the wording on REST pages: `string<uuid>`, `integer<int32>[]`, `Name (string)`, `any of`. */
+function normalOpenApiType(type, facts) {
+  const m = /^(?:\(?([\w. ]+) \(([^)]*)\)\)?|(.*?))((?:\[\])*)$/.exec(type);
+  const lists = 'list of '.repeat(m[4].length / 2);
+  const [, base, format] = /^(\w+)(?:<([^>]*)>)?$/.exec(m[2] ?? m[3]) ?? [];
+  if (/^(?:string|integer|number|boolean)$/.test(base) && /(?:possible (?:item )?values|value): /.test(facts)) return `${lists}enum`;
+  const known = {string: {'date-time': 'datetime', date: 'date'}, integer: {int64: 'long'}, number: {float: 'float'}}[base];
+  return lists + (known?.[format] ?? {string: 'string', integer: 'integer', number: 'double', boolean: 'boolean', any: 'any'}[base] ?? '@');
+}
+
+/** A REST page's field: `` - `path.to[].name` (type, required, facts) ``. */
+function openApiField(line) {
+  const m = /^\s*- `([^`]+)` \(((?:[^(),`]|\([^()]*\)(?:\[\])*)+)(.*)\)$/.exec(line);
+  if (!m || /^circular reference/.test(m[2])) return [];
+  const [, path, type, facts] = m;
+  const name = path.replace(/(?:\[\])+$/, '').split('.').pop();
+  const flag = (word) => (new RegExp(`^, (?:required, )?${word}\\b`).test(facts) ? word : '');
+  const only = /, possible values: `([^`]+)`(?!, `)/.exec(facts)?.[1];
+  return [
+    ['field', name, normalOpenApiType(type.trim(), facts), flag('required') || 'optional', flag('deprecated')].join('|'),
+    ...(only ? [`tag|${name}|${only}`] : []),
+  ];
+}
+
+/** `{type: object, additionalProperties: T}`: Fern's "map from string to T", a `<key>` field below its parent here. */
+function openApiMap(line, parents) {
+  const m = /^\s*- `(.+)\.<key>` \((.+?), additional property/.exec(line);
+  const parent = m && parents.get(m[1]);
+  return parent ? [parent.replace(/^([^|]*\|[^|]*\|)@/, (_, start) => `${start}map from string to ${normalOpenApiType(m[2], '')}`)] : [];
+}
+
+/** Fields of any of the grammars: `` **`path`** `type` — required ``, `` - `name` (type, required) `` and the REST pages'. */
+function fieldsOf(lines, isOpenApi = false) {
   const out = new Set();
+  const byPath = new Map();
   for (const line of lines) {
+    if (isOpenApi) {
+      const fields = openApiField(line);
+      if (fields.length) byPath.set(/`([^`]+)`/.exec(line)[1], fields[0]);
+      [...fields, ...openApiMap(line, byPath)].forEach((f) => out.add(f));
+    }
     const param = /^\*\*(`+) ?(.+?) ?\1\*\*(?: (`+)(.+?)\3)?(?: — (.*))?$/.exec(line.trim());
     // Without a type it is a code sample's title.
     if (param && !param[4]) continue;
@@ -114,7 +151,7 @@ function fieldsOf(lines) {
 // --- golden pages -------------------------------------------------------------------------------
 
 /** Headings Fern generates around spec content, which our exports word differently. */
-const FERN_HEADINGS = /^(?:schema.*|request|response(?: \d+)?|payload|asyncapi specification|sdk code|\d{3}.*|types|examples)$/;
+const FERN_HEADINGS = /^(?:schema.*|request|response(?: \d+)?|payload|asyncapi specification|sdk code|\d{3}.*|errors|types|examples)$/;
 
 function goldenEntry(page, text) {
   const {lines} = readLines(text);
@@ -156,7 +193,7 @@ const GOLDEN_EXCEPTIONS = {
   'apis/rest/calls/call-commands': [/^field\|type\|@\|required/],
 };
 
-function checkGolden(build, report) {
+function checkGolden(build, operations, report) {
   const {pages} = JSON.parse(fs.readFileSync(GOLDEN_FILE, 'utf8'));
   let compared = 0;
   for (const {page, headings, fields, properties = []} of pages) {
@@ -167,7 +204,7 @@ function checkGolden(build, report) {
     }
     const text = fs.readFileSync(file, 'utf8');
     const {lines} = readLines(text);
-    const ours = [...fieldsOf(lines)];
+    const ours = [...fieldsOf(lines, operations.has(page))];
     const have = new Set(ours);
     const except = GOLDEN_EXCEPTIONS[page] ?? [];
     for (const field of fields) {
@@ -185,7 +222,7 @@ function checkGolden(build, report) {
       if (!names.has(p) && !except.some((re) => re.test(p))) report(page, `property of Fern's export is missing: ${p}`);
     }
     const words = headingText(`# ${lines.join(' ')}`);
-    for (const h of headings) if (!words.includes(h)) report(page, `heading of Fern's export is missing: ${h}`);
+    for (const h of headings) if (!FERN_HEADINGS.test(h) && !words.includes(h)) report(page, `heading of Fern's export is missing: ${h}`);
   }
   return {pages: pages.length, compared};
 }
@@ -259,7 +296,7 @@ function checkTables(lines, report) {
   }
 }
 
-/** Named types of a page's fields: each is defined under "## Types" or where a field first uses it. */
+/** Named types of a Relay page's fields: each is defined under "## Types" or where a field first uses it. */
 function checkTypes(lines, report) {
   const used = new Map();
   const defined = new Set();
@@ -310,20 +347,20 @@ function checkApiPage(text, operation, report) {
   if (!has('Reference: https://signalwire\\.com/docs/')) report('no Reference line');
   if (kind === 'webhooks') {
     if (!text.includes('SignalWire sends this request to your URL')) report('webhook page does not say who sends the request');
-    if (op.requestBody && !has('### Payload\\n\\n(?:- |One of:)')) report('webhook page has no payload fields');
+    if (op.requestBody && !has('## Payload\\n\\n[\\s\\S]*?^- `')) report('webhook page has no payload fields');
     return;
   }
   if (!new RegExp(`^${method} https://\\S*\\.signalwire\\.com\\S*${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm').test(text)) report(`no "${method} ...${url}" line`);
   if (!has('```bash\\ncurl ')) report('no cURL example');
-  if ((op.requestBody || params.length) && !has('## Request$')) report('no Request section');
-  if (op.requestBody && !has('### Body \\([\\w/+-]+\\)')) report('no Body section');
+  for (const where of new Set(params.map((p) => p.in).filter(Boolean))) {
+    if (!has(`## ${where[0].toUpperCase()}${where.slice(1)} parameters$`)) report(`no ${where} parameters`);
+  }
+  if (op.requestBody && !has('## Request body$')) report('no Request body section');
   const codes = Object.keys(op.responses ?? {});
   for (const code of codes) {
     if (!has(`### ${code}\\b`)) report(`response ${code} is missing`);
   }
-  for (const [title, re] of [['## Response', /^[123]/], ['## Errors', /^[45]/]]) {
-    if (codes.some((c) => re.test(c)) && !has(`${title}$`)) report(`no ${title.slice(3)} section`);
-  }
+  if (codes.length && !has('## Responses$')) report('no Responses section');
   if (Object.entries(op.responses ?? {}).some(([c, r]) => /^2/.test(c) && r.content?.['application/json']) && !text.includes('```json')) report('no response example');
 }
 
@@ -374,7 +411,7 @@ function main() {
       for (const [re, what] of RESIDUE) if (re.test(line)) report(`${what}: ${line.trim().slice(0, 100)}`);
     });
     checkTables(lines, report);
-    if (/^Reference: /m.test(text)) checkTypes(lines, report);
+    if (/^## Types$/m.test(text)) checkTypes(lines, report);
     checkPaths(lines, report);
 
     const source = sources.get(page);
@@ -407,7 +444,7 @@ function main() {
   // A build of the fixtures has neither the golden nor the API pages.
   const full = files.length > 1000;
   if (full && operations.size && apiPages !== operations.size) errors.push(`${apiPages} API pages exported, the specs have ${operations.size}`);
-  const golden = full ? checkGolden(build, (page, message) => errors.push(`${page}.md: ${message}`)) : {pages: 0, compared: 0};
+  const golden = full ? checkGolden(build, operations, (page, message) => errors.push(`${page}.md: ${message}`)) : {pages: 0, compared: 0};
 
   for (const e of errors) console.log(`error  ${e}`);
   console.log(

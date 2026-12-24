@@ -78,8 +78,9 @@ None of these is visible on a rendered page. Humans decide whether any of them m
 3. **Exports have more in them, in fewer bytes.** Like Fern's they come from the MDX source and the
    specs. Unlike Fern's:
    - Links inside exports point at `.md` URLs, and links to a redirect go to its destination.
-   - Nested types are listed once and named, not repeated in full wherever they appear (`calling.ai`:
-     182 KB, Fern 1,015 KB). Enum values, defaults, limits and formats are kept.
+   - On Relay pages, nested types are listed once and named, not repeated in full wherever they appear
+     (`calling.ai`: 182 KB, Fern 1,015 KB). REST pages show each field with its full path
+     (`data[].e164`), as openapi-docs prints it. Enum values, defaults, limits and formats are kept.
    - API pages have one cURL request and the example response, where Fern repeats the request in eight
      languages. The Server SDK reference pages have the SDK calls.
    - Relay pages say who sends each message, list the parameters of every `type`, and keep SWML

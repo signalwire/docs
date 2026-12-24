@@ -3,6 +3,8 @@
  * nest under one.
  */
 
+import {BLOCK_LINE} from '../../api-reference/lib/descriptions.mjs';
+
 const CALLOUT = /^<(Note|Warning|Info|Tip|Check|Error|Success)(?:\s+title="([^"]*)")?\s*>\s*([\s\S]*?)\s*<\/\1>\s*$/gm;
 
 /** `<Warning title="Beta">` in a spec description, as the blockquote every other callout becomes. */
@@ -24,29 +26,6 @@ const EXPLORER_LINK = /\[([^\]]+)\]\(#schema\/[^)]*\)/g;
 /** A spec description as Markdown of its own. */
 export const descriptionMarkdown = (text: string | undefined): string =>
   escapeTags(convertCallouts((text ?? '').replace(/\r\n/g, '\n').replace(EXPLORER_LINK, '$1'))).trim();
-
-/** Letters and digits only, to tell whether a text was said already. Link targets don't count. */
-const spoken = (text: string): string => text.replace(/\]\([^)\s]*\)/g, ']').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
-
-/** After a full stop that ends a sentence (not "vs. machine"), or a colon before a list. */
-const SENTENCE_END = /(?<=[.!?])(?<!\b(?:e\.g|i\.e|vs)\.)\s+(?=[^\p{Ll}])|(?<=:)\s*\n(?=\s*[-*|])/u;
-
-/**
- * What a type's description adds to `said`. The first sentence only names the type ("The status of a
- * room."), so it adds nothing.
- */
-export function unsaid(description: string | undefined, said: string): string {
-  const text = (description ?? '').trim();
-  const sentences = text.split(SENTENCE_END);
-  const known = spoken(said);
-  const fresh = sentences.slice(1).filter((s) => !known.includes(spoken(s)));
-  if (!fresh.length) return '';
-  // A description with a list or a table stays whole.
-  return text.split('\n').some((line) => BLOCK_LINE.test(line)) ? text : fresh.join(' ');
-}
-
-/** A line that can't be folded into the paragraph before it. */
-const BLOCK_LINE = /^\s*(?:[-*+]\s|\d+[.)]\s|\||#{1,6}\s|```|~~~|>)/;
 
 /** Splits a description into the prose that fits on the field's line and the blocks below it. */
 export function splitDescription(text: string | undefined): {lead: string; rest: string} {

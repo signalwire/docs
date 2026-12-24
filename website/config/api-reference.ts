@@ -46,6 +46,9 @@ const openapiPlugin: PluginConfig = [
           template: 'scripts/api-reference/templates/api.mustache',
           sidebarOptions: {groupPathsBy: 'tag'},
           showSchemas: false,
+          // Schemas go to JSON files next to each page. Inline, MDX parses them as JavaScript, which
+          // takes a minute for the largest. It is the documented default, but the CLI skips defaults.
+          externalJsonProps: true,
         },
       ]),
     ),

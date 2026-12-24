@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {ComponentHandler, ComponentRule, MdastNode, MdxJsxElement} from '@signalwire/docusaurus-plugin-llms-txt/public';
 import {SNIPPETS_DIR} from '../../../config/paths';
+import {apiComponents} from './api-page';
 import {blockquote, heading, inlineCode, paragraph, strong, text} from './mdast';
 import {iconWord, type PrepassData} from './prepass';
 import * as snippets from './snippets';
@@ -145,6 +146,7 @@ const rules: Record<string, ComponentRule> = {
     return ctx.parse(fs.readFileSync(path.join(SNIPPETS_DIR, src), 'utf8'));
   },
 
+  ...apiComponents,
   EndpointSchemaSnippet: (node, ctx) => snippets.endpointSchema(ctx.attributes(node)),
   EndpointRequestSnippet: (node, ctx) => snippets.endpointRequest(ctx.attributes(node)),
   EndpointResponseSnippet: (node, ctx) => {

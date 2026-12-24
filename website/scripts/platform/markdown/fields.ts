@@ -15,7 +15,8 @@
  */
 import type {JsonSchema, LoadedApi, ParameterObject} from '../../../src/lib/spec/types';
 import {resolve, unionVariants, type Resolved} from '../../../src/lib/spec/schema';
-import {blocks, bullet, code, oneLine, splitDescription, unsaid} from './text';
+import {unsaid} from '../../api-reference/lib/descriptions.mjs';
+import {blocks, bullet, code, oneLine, splitDescription} from './text';
 
 /** Inline objects nest this deep under a field before they move to their own type. */
 const MAX_INLINE_DEPTH = 2;
@@ -52,15 +53,6 @@ interface NamedType {
   name: string;
   schema: JsonSchema;
   level: number;
-}
-
-/** One alternative of a union whose branches a property tells apart. */
-export interface TaggedVariant {
-  property: string;
-  value: unknown;
-  description?: string;
-  /** Its other fields, as bullets. */
-  fields: string[];
 }
 
 export interface FieldRendererOptions {
@@ -280,21 +272,6 @@ export class FieldRenderer {
     return variants
       ? blocks('One of:', this.variants(r.schema, variants, scope).join('\n'))
       : this.fields(r, scope).join('\n');
-  }
-
-  /** The alternatives of a body whose branches a property tells apart, to write under a heading each. */
-  taggedVariants(schema: JsonSchema | undefined): TaggedVariant[] | undefined {
-    const union = resolve(this.api, schema);
-    const variants = unionVariants(union);
-    const tag = variants && this.discriminator(union.schema, variants);
-    if (!tag) return undefined;
-    const about = this.branchDescriptions(variants, tag.property);
-    return variants.map((variant, i) => {
-      const r = resolve(this.api, variant);
-      const value = tag.values[i];
-      const scope: Scope = {path: '', root: String(value), depth: 0, exclude: new Set([tag.property])};
-      return {property: tag.property, value, description: about[i], fields: this.fields(r, scope)};
-    });
   }
 
   /**

@@ -1,34 +1,45 @@
 /**
- * The Markdown export of an API page, from a small made-up spec to the finished text.
+ * The Markdown export of an API page, from a small made-up spec to the finished text: the spec is
+ * completed as in `yarn gen:api`, docusaurus-plugin-openapi-docs writes the MDX page, and the llms-txt
+ * plugin turns that into Markdown with our rules.
  *
  * Run with `yarn test:unit`. Needs no build, generated files or network.
  */
-import test from 'node:test';
+import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {createRequire} from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {deflateSync} from 'node:zlib';
+import {fixExplorerLinks, shareTypeDescriptions} from '../../api-reference/lib/descriptions.mjs';
+import {dropBodyTitle, unescapeCallouts} from '../../api-reference/lib/openapi-gen.mjs';
 
 // The exporter is TypeScript with extensionless imports. Docusaurus loads it through jiti too.
-const load = createRequire(import.meta.url)('jiti')(fileURLToPath(import.meta.url), {interopDefault: true, cache: false});
-const {renderOperation} = load('./api-page.ts');
+const require = createRequire(import.meta.url);
+const load = require('jiti')(fileURLToPath(import.meta.url), {interopDefault: true, cache: false});
+const {default: components} = load('./components.ts');
 const {renderChannel} = load('./relay-page.ts');
-const {pageOperations, parseRelayApi} = load('./specs.ts');
+const {parseRelayApi} = load('./specs.ts');
 const {descriptionMarkdown} = load('./text.ts');
 
 const ref = (name) => ({$ref: `#/components/schemas/${name}`});
 const jsonBody = (schema) => ({content: {'application/json': {schema}}});
 const text = {type: 'string'};
+const literal = (value) => ({type: 'string', enum: [value]});
 
 /** A command of a union: `{command: <value>, ...properties}`. */
 const command = (value, description, properties = {}) => ({
   type: 'object',
   description,
   required: ['command', 'id', ...Object.keys(properties)],
-  properties: {command: {type: 'string', enum: [value]}, id: {...text, description: 'The call to control.', example: 'call-1'}, ...properties},
+  properties: {command: literal(value), id: {...text, description: 'The call to control.', example: 'call-1'}, ...properties},
 });
 
 const doc = {
   openapi: '3.1.0',
+  info: {title: 'Widgets', version: '1'},
   servers: [{url: 'https://{space}.signalwire.com', variables: {space: {default: 'your_space_name'}}}],
   security: [{Basic: []}],
   paths: {
@@ -36,8 +47,10 @@ const doc = {
       parameters: [{name: 'id', in: 'path', required: true, description: 'The widget to update.', schema: text}],
       put: {
         'x-sw-slug': '/apis/rest/widgets/update-widget',
+        operationId: 'update_widget',
+        tags: ['Widgets'],
         summary: 'Update widget',
-        description: 'Changes a widget.\n\n<Warning title="Careful">This cannot be undone.</Warning>',
+        description: 'Changes a widget. See [the callback](#tag/widgets/webhook/widgetStatus).\n\n<Warning title="Careful">\nThis cannot be undone.\n</Warning>',
         parameters: [{name: 'notify', in: 'query', description: 'Whether to send an email.', schema: {type: 'boolean', default: false}}],
         requestBody: jsonBody(ref('WidgetUpdate')),
         responses: {
@@ -52,6 +65,8 @@ const doc = {
     '/api/commands': {
       post: {
         'x-sw-slug': '/apis/rest/commands/send',
+        operationId: 'send',
+        tags: ['Commands'],
         summary: 'Send a command',
         description: 'Controls a call.',
         requestBody: jsonBody(ref('Command')),
@@ -63,6 +78,8 @@ const doc = {
     widgetStatus: {
       post: {
         'x-sw-slug': '/apis/rest/widgets/webhooks/widget-status',
+        operationId: 'widget_status',
+        tags: ['Widgets'],
         summary: 'Widget status',
         description: 'Sent when a widget changes.',
         requestBody: jsonBody(ref('Widget')),
@@ -87,12 +104,12 @@ const doc = {
       PhoneTarget: {
         type: 'object',
         required: ['type', 'number'],
-        properties: {type: {type: 'string', enum: ['phone']}, number: {...text, description: 'The number to call.'}},
+        properties: {type: literal('phone'), number: {...text, description: 'The number to call.'}},
       },
       UrlTarget: {
         type: 'object',
         required: ['type', 'url'],
-        properties: {type: {type: 'string', enum: ['url']}, url: {...text, description: 'The address to post to.'}},
+        properties: {type: literal('url'), url: {...text, description: 'The address to post to.'}},
       },
       Widget: {
         type: 'object',
@@ -100,12 +117,13 @@ const doc = {
         properties: {
           id: {...text, description: 'The ID of the widget.', example: 'w-1'},
           status: {allOf: [ref('Status')], description: 'Where the widget is.'},
-          note: {type: ['string', 'null'], description: 'A note, if there is one.'},
+          note: {anyOf: [{...text, maxLength: 9}, {type: 'null'}], description: 'A note, if there is one.'},
+          related: {type: 'array', description: 'Widgets like it.', items: ref('Widget')},
         },
       },
       Status: {type: 'string', enum: ['queued', 'shipped'], description: 'The status of a widget. A lost widget stays `queued`.'},
       AuthError: {type: 'object', properties: {error: {...text, description: 'What went wrong.'}}},
-      Command: {oneOf: ['Dial', 'Play', 'Pause', 'End'].map(ref)},
+      Command: {description: 'One of the commands.', oneOf: ['Dial', 'Play', 'Pause', 'End'].map(ref)},
       Dial: command('dial', 'Calls a number.', {to: {...text, description: 'Who to call.', example: '+15551230000'}}),
       Play: command('play', 'Plays a file.', {url: {...text, description: 'The file to play.', example: 'https://example.com/a.mp3'}}),
       Pause: command('pause', 'Pauses playback.'),
@@ -164,15 +182,58 @@ components:
       properties: {result: {type: string, description: Always \`pong\`., example: pong}}
 `;
 
-const operations = pageOperations({name: 'widgets', doc, referenceBase: '/docs/apis/rest'});
+// --- the pages, as `yarn gen:api` and the build make them -----------------------------------------
 
-/** What the generated MDX page of an operation holds: its description, then components. */
-function page(slug, extra = '') {
-  const found = operations.get(slug);
-  const {summary: title, description} = found.kind === 'endpoint' ? found.match.operation : found.operation;
-  const ctx = {title, content: `${description}\n\n${extra}`, frontMatter: {slug}, sourcePath: `${slug}.mdx`, routePath: `/docs${slug}`};
-  return renderOperation(ctx, found);
+const siteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'markdown-test-'));
+after(() => fs.rmSync(siteDir, {recursive: true}));
+
+/** The generated MDX of every operation, with its props in JSON files next to it. Returns them by slug. */
+async function writePages() {
+  const {readOpenapiFiles, processOpenapiFiles} = require('docusaurus-plugin-openapi-docs/lib/openapi/openapi');
+  const {createApiPageMD} = require('docusaurus-plugin-openapi-docs/lib/markdown');
+  const {loadMarkdownParser, runWithExternalization} = require('docusaurus-plugin-openapi-docs/lib/markdown/utils');
+  shareTypeDescriptions(doc);
+  fixExplorerLinks(doc);
+  const specFile = path.join(siteDir, 'spec.json');
+  fs.writeFileSync(specFile, JSON.stringify(doc));
+  const [items] = await processOpenapiFiles(await readOpenapiFiles(specFile), {}, {});
+  const parser = await loadMarkdownParser();
+  const pages = items.filter((item) => item.type === 'api').map((item) => {
+    const {result, files} = runWithExternalization(item.id, () => createApiPageMD(item, parser));
+    for (const {filename, content} of files) fs.writeFileSync(path.join(siteDir, filename), content);
+    const frontMatter = {title: item.title, api_method: item.api.method, api: deflateSync(JSON.stringify(item.api)).toString('base64')};
+    fs.writeFileSync(path.join(siteDir, `${item.id}.mdx`), `---\n${JSON.stringify(frontMatter)}\n---\n\n${unescapeCallouts(dropBodyTitle(result))}`);
+    return [item.api['x-sw-slug'], `${item.id}.mdx`];
+  });
+  return new Map(pages);
 }
+
+/** Exports pages with the plugin, as during a build, with our component rules. */
+function createExporter(pages) {
+  const plugin = path.dirname(require.resolve('@signalwire/docusaurus-plugin-llms-txt'));
+  const {createSourceProcessor} = load(`${plugin}/transformation/source-file-processor.js`);
+  const {getConfig} = load(`${plugin}/config/index.js`);
+  const routes = [...pages].map(([slug, file]) => ({path: `/docs${slug}`, htmlPath: `${slug}.html`, contentType: 'docs', isUnlisted: false, contentSelectors: [], sourceFilePath: file}));
+  const ignore = () => {};
+  const processor = createSourceProcessor({
+    config: getConfig({markdown: {contentSource: 'source', source: {components}}}),
+    siteConfig: {baseUrl: '/docs/'},
+    siteDir,
+    outDir: path.join(siteDir, 'build'),
+    siteUrl: 'https://signalwire.com/docs/',
+    logger: {reportRouteError: ignore, error: ignore, warn: ignore, info: ignore, debug: ignore, success: ignore, report: ignore},
+    routeLookup: new Map(routes.map((r) => [r.path, r])),
+    sourceLookup: new Map(routes.map((r) => [path.join(siteDir, r.sourceFilePath), r])),
+  });
+  return async (slug) => {
+    const result = await processor.process(routes.find((r) => r.path === `/docs${slug}`));
+    assert.equal(result.kind, 'source', JSON.stringify(result));
+    return fs.readFileSync(path.join(siteDir, 'build', result.doc.markdownFile), 'utf8');
+  };
+}
+
+const exported = writePages().then(createExporter);
+const page = async (slug) => (await exported)(slug);
 
 /** The text under a heading, up to the next one of the same level or above. */
 function section(markdown, heading) {
@@ -182,65 +243,59 @@ function section(markdown, heading) {
   return rest.split(new RegExp(`\n#{1,${level}} `))[0].trim();
 }
 
-test('an endpoint page has every part of the operation', () => {
-  const md = page('/apis/rest/widgets/update-widget');
+test('an endpoint page has every part of the operation', async () => {
+  const md = await page('/apis/rest/widgets/update-widget');
   assert.match(md, /^# Update widget\n\n```http\nPUT https:\/\/\S+\.signalwire\.com\/api\/widgets\/\{id\}\nContent-Type: application\/json\n```/);
   assert.match(md, /\nReference: https:\/\/signalwire\.com\/docs\/apis\/rest\/widgets\/update-widget\n/);
-  assert.match(section(md, '## Authentication'), /basic auth, required\) — Project ID and API token\./);
-  assert.equal(section(md, '### Path parameters'), '- `id` (string, required) — The widget to update.');
-  assert.equal(section(md, '### Query parameters'), '- `notify` (boolean, optional, default: `false`) — Whether to send an email.');
-  assert.match(section(md, '## Examples'), /curl -X PUT [\s\S]*"name": "Blue widget"[\s\S]*\*\*Response\*\*[\s\S]*"id": "w-1"/);
+  assert.match(section(md, '## Authentication'), /basic auth, required\): Project ID and API token\./);
+  assert.equal(section(md, '## Path parameters'), '- `id` (string, required)\n  The widget to update.');
+  assert.equal(section(md, '## Query parameters'), '- `notify` (boolean, default: `false`)\n  Whether to send an email.');
+  assert.match(section(md, '## Example request'), /curl -X PUT [\s\S]*"name": "Blue widget"/);
+  assert.match(section(md, '### 200'), /Example:\n\n```json\n\{\n {2}"id": "w-1"/);
 });
 
-test('fields keep their type, flags, limits and description', () => {
-  const body = section(page('/apis/rest/widgets/update-widget'), '### Body (application/json)');
-  assert.match(body, /^- `name` \(string, required, max length: 20\) — The new name\.$/m);
-  assert.match(body, /^- `size` \(integer, optional, default: `5`, min: 1\) — How big it is\.$/m);
+test('fields keep their type, flags, limits and description, at every level', async () => {
+  const body = section(await page('/apis/rest/widgets/update-widget'), '## Request body');
+  assert.match(body, /^- `name` \(string, required, max length: 20, example: `Blue widget`\)\n {2}The new name\.$/m);
+  assert.match(body, /^- `size` \(integer, >= 1, default: `5`\)\n {2}How big it is\.$/m);
+  assert.match(body, /^- `parts` \(object\[\]\)\n {2}What it is made of\.\n {2}- `parts\[\]\.sku` \(string, required\)\n {4}The stock number\.$/m);
+  assert.match(body, /`target\.number` \(string, required\)\n\s+The number to call\.[\s\S]*`target\.url` \(string, required\)\n\s+The address to post to\./);
 });
 
-test('a named type is defined on the page, and the branches of a union where it is used', () => {
-  const md = page('/apis/rest/widgets/update-widget');
-  assert.match(md, /^- `parts` \(list of Part, optional\) — What it is made of\.$/m);
-  assert.equal(section(md, '### Part'), '- `sku` (string, required) — The stock number.');
-  assert.match(
-    md,
-    /- `target` .*\n  - One of:\n    - `type`: `phone`\n      - `number` .* The number to call\.\n    - `type`: `url`\n      - `url` .* The address to post to\./,
-  );
-});
-
-test('a response has its fields, allowed values and what the shared type says about them', () => {
-  const ok = section(page('/apis/rest/widgets/update-widget'), '### 200');
+test('a response has its fields, allowed values and what the shared type says about them', async () => {
+  const ok = section(await page('/apis/rest/widgets/update-widget'), '### 200');
   assert.match(ok, /^The widget was updated\.$/m);
-  assert.match(ok, /- `status` \(enum, required\) — Where the widget is\. A lost widget stays `queued`\.\n  - Allowed values: `queued`, `shipped`/);
-  assert.match(ok, /- `note` \(string, optional, nullable\)/);
+  assert.match(ok, /- `status` \(Status \(string\), required, possible values: `queued`, `shipped`\)\n {2}Where the widget is\.\n\n {2}A lost widget stays `queued`\./);
+  assert.match(ok, /- `note` \(string, nullable, max length: 9\)\n {2}A note, if there is one\./);
+  assert.match(ok, /`related\[\]` \(circular reference to Widget\)/);
 });
 
-test('an error lists its JSON fields and its plain text form', () => {
-  const error = section(page('/apis/rest/widgets/update-widget'), '### 401 Unauthorized Error');
-  assert.match(error, /- `error` \(string, optional\) — What went wrong\./);
-  assert.match(error, /Or plain text: `Unauthorized`\./);
+test('an error lists its JSON fields and its plain text form', async () => {
+  const error = section(await page('/apis/rest/widgets/update-widget'), '### 401 Unauthorized');
+  assert.match(error, /- `error` \(string\)\n {2}What went wrong\./);
+  assert.match(error, /`text\/plain` body: `string` \(possible values: `Unauthorized`\)/);
 });
 
-test('callouts in a description become blockquotes, on one line or several', () => {
-  assert.match(page('/apis/rest/widgets/update-widget'), /^> \*\*Warning: Careful\*\*\n>\n> This cannot be undone\.$/m);
-  assert.equal(descriptionMarkdown('<Note>\nRead this.\n</Note>'), '> **Note**\n>\n> Read this.');
+test('callouts become blockquotes, and links for the old API explorer go to the page', async () => {
+  const md = await page('/apis/rest/widgets/update-widget');
+  assert.match(md, /^> \*\*Warning: Careful\*\*\n>\n> This cannot be undone\.$/m);
+  assert.match(md, /\[the callback\]\(\/docs\/apis\/rest\/widgets\/webhooks\/widget-status\.md\)/);
+  assert.equal(descriptionMarkdown('<Note>Read this.</Note>'), '> **Note**\n>\n> Read this.');
 });
 
-test('a body with many alternatives has a section for each', () => {
-  const md = page('/apis/rest/commands/send');
-  assert.match(md, /These fields go with every `command`:\n\n- `id` \(string, required\) — The call to control\./);
-  for (const name of ['dial', 'play', 'pause', 'end']) assert.match(section(md, `#### ${name}`), new RegExp(`- \`command\`: \`${name}\``));
-  const dial = section(md, '#### dial');
-  assert.match(dial, /^Calls a number\./);
-  assert.match(dial, /- `to` \(string, required\) — Who to call\./);
-  assert.match(dial, /"to": "\+15551230000"/);
+test('a body with many alternatives has a section for each', async () => {
+  const md = await page('/apis/rest/commands/send');
+  assert.match(md, /One of the commands\.\n\nThese fields go with every `command`:\n\n- `id` \(string, required, example: `call-1`\)\n {2}The call to control\./);
+  for (const name of ['dial', 'play', 'pause', 'end']) assert.match(section(md, `### ${name}`), new RegExp(`- \`command\`: \`${name}\``));
+  assert.match(section(md, '### dial'), /^Calls a number\.\n\nFields:\n\n- `command`: `dial`\n- `to` \(string, required, example: `\+15551230000`\)\n {2}Who to call\./);
+  assert.match(section(md, '## Example request'), /curl -X POST [\s\S]*"command": "dial"[\s\S]*"to": "\+15551230000"/);
 });
 
-test('a webhook page has its payload and an example', () => {
-  const md = page('/apis/rest/widgets/webhooks/widget-status');
+test('a webhook page has its payload and an example', async () => {
+  const md = await page('/apis/rest/widgets/webhooks/widget-status');
   assert.match(md, /SignalWire sends this request to your URL \(`POST`, `application\/json`\)\./);
-  assert.match(section(md, '### Payload'), /- `id` \(string, required\) — The ID of the widget\./);
-  assert.match(section(md, '## Examples'), /"status": "queued"/);
+  assert.match(section(md, '## Payload'), /- `id` \(string, required, example: `w-1`\)\n {2}The ID of the widget\.[\s\S]*"status": "queued"/);
+  assert.match(section(md, '### 200'), /^Received\./);
 });
 
 test('a Relay page has the request, the response and the types they use', () => {
@@ -255,8 +310,4 @@ test('a Relay page has the request, the response and the types they use', () => 
   const device = section(md, '### Device');
   assert.match(device, /`type`: `phone`\n  - `number` .* The number to reach\./);
   assert.match(device, /`type`: `sip`\n  - `address` .* The SIP address to reach\./);
-});
-
-test('text on the page that the spec does not have is an error, not a silent loss', () => {
-  assert.throws(() => page('/apis/rest/widgets/update-widget', 'A paragraph someone added by hand.'), /not in its OpenAPI operation/);
 });

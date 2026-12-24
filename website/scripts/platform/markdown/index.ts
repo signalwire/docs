@@ -2,9 +2,10 @@
  * Markdown exports from MDX source: everything SignalWire-specific that
  * @signalwire/docusaurus-plugin-llms-txt needs for `contentSource: 'source'`.
  *
- *   API pages      api-page.ts, relay-page.ts   written from the specs (fields.ts)
+ *   pages          prepass.ts → components.ts → finish.ts, with rules for the API reference (api-page.ts)
+ *                  and for spec components (snippets.ts)
+ *   Relay pages    relay-page.ts                written whole from the specs (fields.ts)
  *   changelog      changelog.ts                 the list page, which has no source file
- *   other pages    prepass.ts → components.ts (snippets.ts for spec components) → finish.ts
  *   every page     envelope below: preamble, `# Title`, `> description`
  */
 import crypto from 'node:crypto';
@@ -12,7 +13,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {PluginOptions, SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public';
 import {fromSite} from '../../../config/paths';
-import {availability, renderApiPage} from './api-page';
 import {changelogFiles, renderChangelogIndex} from './changelog';
 import components from './components';
 import markdownFinish from './finish';
@@ -32,16 +32,21 @@ const description = (ctx: SourceContext): string => {
   return value ? `> ${String(value).trim().replace(/\s*\n\s*/g, ' ')}` : '';
 };
 
+/** An API page starts with its full description, and front matter has the first sentence of it. */
+const isApiPage = (ctx: SourceContext): boolean => Boolean(ctx.frontMatter.api_method);
+
+const availability = (ctx: SourceContext): string =>
+  typeof ctx.frontMatter.availability === 'string' ? `Availability: ${ctx.frontMatter.availability}` : '';
+
 /** Pages rendered whole write their own description. */
-const writesOwnHead = (ctx: SourceContext): boolean =>
-  !ctx.sourcePath || Boolean(ctx.frontMatter.api_method) || ctx.frontMatter.api_kind === 'websocket';
+const writesOwnHead = (ctx: SourceContext): boolean => !ctx.sourcePath || ctx.frontMatter.api_kind === 'websocket';
 
 /** Preamble, title, description, body: a document always starts with its `# Title` line. */
 function envelope(markdown: string, ctx: SourceContext, preamble: string): string {
   if (writesOwnHead(ctx)) return preamble + markdown;
   const end = markdown.indexOf('\n');
   const title = end === -1 ? markdown : markdown.slice(0, end);
-  const about = description(ctx);
+  const about = isApiPage(ctx) ? '' : description(ctx);
   const head = [title, about, availability(ctx)].filter(Boolean).join('\n\n');
   const blocks = (end === -1 ? '' : markdown.slice(end).trimStart()).split('\n\n');
   // Reference pages often open with their description, sometimes below the signature.
@@ -67,6 +72,7 @@ function cacheKey(): string {
     fromSite('scripts/platform/llms-indexes.ts'),
     fromSite('scripts/redirects/remark-redirect-links.ts'),
     fromSite('scripts/api-reference/lib/asyncapi-gen.mjs'),
+    fromSite('scripts/api-reference/lib/descriptions.mjs'),
     ...sources(fromSite('src/lib/spec')),
     ...sources(fromSite('scripts/platform/markdown')),
   ]) {
@@ -81,8 +87,10 @@ export function markdownFromSource(input: EnvelopeInput): Pick<MarkdownOptions, 
     contentSource: 'source',
     source: {
       components,
+      // Without this a component that has no rule stays in the Markdown as its tag.
+      unknownComponents: 'fallback',
       remarkPlugins: [markdownPrepass],
-      renderPage: async (ctx) => renderApiPage(ctx) ?? renderRelayPage(ctx) ?? (await renderChangelogIndex(ctx)),
+      renderPage: async (ctx) => renderRelayPage(ctx) ?? (await renderChangelogIndex(ctx)),
       transformOutput: (markdown, ctx) => envelope(markdown, ctx, input.preamble(ctx.routePath)),
       description: 'omit',
       links: 'resolve',

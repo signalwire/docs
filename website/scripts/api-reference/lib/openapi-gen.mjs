@@ -4,7 +4,8 @@
  * 1. prepareSpec(): copy the Fern spec to api-docs/specs/<api>.json, stamping
  *    every operation and webhook with `x-sw-slug` (its live URL without /docs)
  *    and `x-sw-source`. The page template (templates/api.mustache) writes them
- *    to `slug` and `fern_source` frontmatter.
+ *    to `slug` and `fern_source` frontmatter. Descriptions are completed on the
+ *    way (descriptions.mjs), for the page and its Markdown export alike.
  * 2. runPluginCli(): `docusaurus gen-api-docs <api> --plugin-id openapi`, which
  *    writes flat `<kebab(operationId)>.api.mdx` files (plus externalised JSON
  *    props) to api-docs/openapi-out/<api>/.
@@ -19,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
+import {fixExplorerLinks, shareTypeDescriptions} from './descriptions.mjs';
 import {camelCase, fromSite, kebabCase, writeJson} from './util.mjs';
 
 const require = createRequire(import.meta.url);
@@ -61,6 +63,8 @@ export function prepareSpec({apiName, spec, specFile, pages}) {
     pageIds.set(uid, pageId);
   }
   pruneUnreachableComponents(processed);
+  shareTypeDescriptions(processed);
+  fixExplorerLinks(processed);
   writeJson(path.join(STAGING_SPECS, `${apiName}.json`), processed);
   return pageIds;
 }
@@ -160,14 +164,16 @@ export function setAvailability(mdx, availability) {
  *   (DocItem/Content) from front matter, with its availability badge;
  * - the "Request" `<h2>` above the parameters: Fern lists path and query
  *   parameters first and titles only the body "Request", so the body schema
- *   takes that title instead of "Body".
+ *   takes that title instead of "Body" (see titleBody).
  */
 export function dropBodyTitle(mdx) {
   return mdx
     .replace(/^<Heading\n {2}as=\{"h1"\}\n {2}className=\{"openapi__heading"\}\n[\s\S]*?^<\/Heading>\n/m, '')
-    .replace(/^<Heading\n {2}id=\{"request"\}\n[\s\S]*?^<\/Heading>\n/m, '')
-    .replace(/^(<RequestSchema\n {2}title=)\{"Body"\}/m, '$1{"Request"}');
+    .replace(/^<Heading\n {2}id=\{"request"\}\n[\s\S]*?^<\/Heading>\n/m, '');
 }
+
+/** The props of `<RequestSchema>`, retitled. */
+const titleBody = (json) => json.replace(/^\{"title":"Body"/, '{"title":"Request"');
 
 /**
  * openapi-docs escapes the operation description's HTML, so the Fern callouts
@@ -205,7 +211,8 @@ export function placePages({apiName, apiNode, pages, pageIds, docsRoot}) {
     for (const f of files) {
       if (f.startsWith(`${stagingId}.`) && f.endsWith('.json')) {
         const renamed = id + f.slice(stagingId.length);
-        fs.copyFileSync(path.join(srcDir, f), path.join(destDir, renamed));
+        const json = fs.readFileSync(path.join(srcDir, f), 'utf8');
+        fs.writeFileSync(path.join(destDir, renamed), f.endsWith('.RequestSchema.json') ? titleBody(json) : json);
         mdx = mdx.split(`./${f}`).join(`./${renamed}`);
       }
     }

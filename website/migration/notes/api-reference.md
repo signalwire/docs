@@ -86,6 +86,12 @@ prints them as notes.
   model (1144 schemas, including a recursive 47-schema SWML cycle), and openapi-docs dereferences
   every component. That blows past V8's maximum string length. Only components that an operation
   or webhook reaches are kept, so rendered output is unchanged.
+- **Descriptions are completed in the processed spec** (`lib/descriptions.mjs`). openapi-docs replaces
+  each `$ref` with its type and keeps only the field's own description, so what the type's description
+  says besides is appended first. Links for the old API explorer (`#tag/…/webhook/…`) become page links.
+- **Schemas are JSON files next to each page** (`externalJsonProps`), which the page `require`s.
+  Inline, MDX parses them as JavaScript: `call-commands` alone took about a minute. The option is on
+  by default upstream, but the CLI reads the raw site config, so it has to be set.
 - **The REST spec has a duplicate operationId**: `create_token` is used by both PubSub Tokens and
   Project Tokens. openapi-docs names pages by operationId, so the processed spec suffixes duplicates
   (`create_token__pubSubTokens`), and the page is renamed back to its live slug when it's placed.
