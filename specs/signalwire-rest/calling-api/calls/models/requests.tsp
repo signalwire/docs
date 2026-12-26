@@ -870,6 +870,7 @@ model PlayRingtoneParams {
 }
 
 @doc("Play an audio file from a URL.")
+@summary("audio")
 model PlayAudioItem {
   @doc("The type of media to play.")
   @example(PlayMediaType.audio)
@@ -881,6 +882,7 @@ model PlayAudioItem {
 }
 
 @doc("Play text-to-speech. Per-item `language`/`voice`/`gender` override the request-level fallbacks.")
+@summary("tts")
 model PlayTtsItem {
   @doc("The type of media to play.")
   @example(PlayMediaType.tts)
@@ -896,6 +898,7 @@ model PlayTtsItem {
 }
 
 @doc("Play silence for a fixed duration.")
+@summary("silence")
 model PlaySilenceItem {
   @doc("The type of media to play.")
   @example(PlayMediaType.silence)
@@ -907,6 +910,7 @@ model PlaySilenceItem {
 }
 
 @doc("Play a country-coded ringtone cadence.")
+@summary("ringtone")
 model PlayRingtoneItem {
   @doc("The type of media to play.")
   @example(PlayMediaType.ringtone)
