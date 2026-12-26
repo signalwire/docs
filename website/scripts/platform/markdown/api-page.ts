@@ -61,7 +61,7 @@ function operationOf(ctx: SourceContext): Operation {
     const page = JSON.parse(inflateSync(Buffer.from(String(ctx.frontMatter.api), 'base64')).toString()) as PageApi;
     const {method, path, servers, securitySchemes} = page;
     const isWebhook = method === 'event';
-    const api: LoadedApi = {name: '', referenceBase: '', doc: {openapi: '', servers, components: {securitySchemes}}};
+    const api: LoadedApi = {name: '', doc: {openapi: '', servers, components: {securitySchemes}}};
     const body = jsonMedia(page.requestBody?.content);
     found = {
       api,
@@ -154,7 +154,7 @@ const requestSchema: ComponentHandler = (node, ctx) => {
   const command = ({name, value}: Example) =>
     blocks(
       commands.length > 1 && name && `### ${name}`,
-      fence('bash', curl(new SpecIndex([api], []), match, value, body?.type, {braces: true, urlencode: true})),
+      fence('bash', curl(new SpecIndex([api]), match, value, body?.type, {braces: true, urlencode: true})),
     );
 
   return blocks(

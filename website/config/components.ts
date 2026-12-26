@@ -5,8 +5,8 @@
  * - `@/components` alias: Fern MDX imports custom components as
  *   `import { VoiceWidget } from "@/components/index"`; this maps them to src/components/custom.
  * - signalwire-fern-icons: build-time Font Awesome registry for Fern icon strings.
- * - signalwire-spec-data: loads the Fern OpenAPI specs and writes one JSON module per API, which
- *   the spec components (<Schema>, <EndpointSchemaSnippet> …) load on demand.
+ * - signalwire-spec-data: a small JSON module for each endpoint, webhook or schema that a page shows
+ *   with the spec components (<Schema>, <EndpointSchemaSnippet> …).
  *
  * No remark plugins: Fern components are registered under their Fern names in
  * src/theme/MDXComponents.tsx and do their own work at render time.
@@ -40,7 +40,7 @@ const iconOptions: IconPluginOptions = {
 
 const components: AreaConfig = {
   // PluginConfig types content as unknown; these plugins type their own content.
-  plugins: [fernComponentAliasPlugin, [fernIconsPlugin as PluginModule, iconOptions as unknown as PluginOptions], specDataPlugin as PluginModule],
+  plugins: [fernComponentAliasPlugin, [fernIconsPlugin as PluginModule, iconOptions as unknown as PluginOptions], [specDataPlugin as PluginModule, {dirs: [fromSite(DOCS_PATH), SNIPPETS_DIR]}]],
 };
 
 export default components;

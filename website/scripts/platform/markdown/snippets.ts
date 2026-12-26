@@ -15,9 +15,8 @@ import {
   successResponse,
   truthyProp,
 } from '../../../src/lib/spec/snippets';
-import {slugify} from '../../../src/components/fern/utils/slug';
 import {FieldRenderer} from './fields';
-import {operationForEndpoint, snippetIndex} from './specs';
+import {snippetIndex} from './specs';
 import {blocks, code, descriptionMarkdown, fence, json} from './text';
 
 type Props = Record<string, unknown>;
@@ -49,7 +48,6 @@ export function endpointSchema(props: Props): string {
   };
   const request = jsonMedia(operation.requestBody?.content);
   const response = successResponse(operation);
-  const page = operationForEndpoint(method, path) ?? index.referenceUrl(match, slugify);
   return blocks(
     code(`${method} ${serverUrl(api, 'spec')}${path}`),
     where('path', 'path', 'Path parameters'),
@@ -61,7 +59,7 @@ export function endpointSchema(props: Props): string {
     response &&
       want('response.body') &&
       blocks(`**Response** (${response.code})`, response.media?.schema ? fields.body(response.media.schema) : 'No body.'),
-    page && `Permissions, errors and every nested type: [${operation.summary ?? 'API reference'}](${page})`,
+    `Permissions, errors and every nested type: [${operation.summary ?? 'API reference'}](/docs${operation['x-sw-slug']})`,
   );
 }
 

@@ -17,15 +17,15 @@
  * Used by the SchemaTabs and DiscriminatorTabs wrappers inside request and
  * response schemas only (InSchemaList); elsewhere the theme's tabs stay.
  */
-import React, {createContext, isValidElement, useState, type ReactElement, type ReactNode} from 'react';
+import React, {createContext, isValidElement, useContext, useState, type ReactElement, type ReactNode} from 'react';
 import {getSchemaName} from 'docusaurus-theme-openapi-docs/lib/markdown/schema';
 import {FieldAnchorScope, useFieldAnchor} from '@theme/utils/fieldAnchors';
 import {FieldName} from '@theme/utils/schemaParents';
 import PropertyRow from './PropertyRow';
 import type {DiscriminatorInfo} from './discriminators';
 
-/** True below RequestSchema / ResponseSchema (src/theme wrappers). */
-export const InSchemaList = createContext(false);
+/** Set below RequestSchema / ResponseSchema (src/theme wrappers). `mounted` keeps closed variants in the HTML. */
+export const InSchemaList = createContext<boolean | 'mounted'>(false);
 
 type TabItemElement = ReactElement<{label?: ReactNode; value?: string; children?: ReactNode}>;
 
@@ -131,10 +131,14 @@ function Variant({
   discriminator?: DiscriminatorInfo;
 }): ReactNode {
   const [open, setOpen] = useState(false);
+  const mounted = useContext(InSchemaList) === 'mounted';
   const {label, children} = item.props;
   const schema = findSchema(children);
   const [description, rest] = splitDescription(children);
   const value = typeof label === 'string' ? label : String(item.props.label ?? '');
+  // With every variant in the page, a variant's name keeps the ids of its fields apart.
+  const segment = value.replace(/\s+/g, '-');
+  const anchorId = useFieldAnchor(segment);
 
   // A primitive variant is a single row already: show it as it is.
   if (!discriminator && !isNested(schema)) {
@@ -151,7 +155,7 @@ function Variant({
   const showLabel = count === undefined ? 'Show details' : count === 1 ? 'Show 1 property' : `Show ${count} properties`;
   const hideLabel = count === undefined ? 'Hide details' : count === 1 ? 'Hide 1 property' : `Hide ${count} properties`;
   return (
-    <div className="fern-api-property sw-api-variant">
+    <div className="fern-api-property sw-api-variant" id={mounted ? anchorId : undefined}>
       <div className="fern-api-property-header">
         <span className="fern-api-property-key">{label}</span>
         <span className="fern-api-property-meta">
@@ -169,10 +173,10 @@ function Variant({
           showLabel={showLabel}
           hideLabel={hideLabel}
         />
-        {open && (
-          <div className="fern-collapsible">
+        {(open || mounted) && (
+          <div className="fern-collapsible" hidden={!open}>
             {discriminator && <DiscriminatorField info={discriminator} value={value} />}
-            {rest}
+            {mounted && !discriminator ? <FieldAnchorScope name={segment}>{rest}</FieldAnchorScope> : rest}
           </div>
         )}
       </div>

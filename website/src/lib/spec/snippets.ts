@@ -1,21 +1,20 @@
 /**
- * What the spec components show, as data: which response, which example, which request line.
- *
- * Pure functions shared by the React components (src/components/fern/spec) and the Markdown
- * exports (scripts/platform/markdown), so a page and its `.md` file resolve the same thing.
+ * What the spec components show: which response, which example, which request line. Shared by the
+ * components' data (src/plugins/spec-data) and the Markdown exports (scripts/platform/markdown), so a
+ * page and its `.md` file resolve the same thing.
  */
 import type {EndpointMatch, LoadedApi, MediaType, OperationObject} from './types';
 import {exampleFor, type ExampleOptions} from './schema';
 import type {SpecIndex} from './specIndex';
-
-/** Fern's API order: a lookup without an `api` prop takes the first hit. */
-export const API_ORDER = ['signalwire-rest', 'compatibility'] as const;
 
 /** Splits Fern's `api-name::value` namespace prefix off a lookup string. */
 export function splitApi(value: string | undefined, api?: string): {value: string; api?: string} {
   const m = /^([\w-]+)::\s*(.*)$/.exec((value ?? '').trim());
   return m ? {value: m[2], api: api ?? m[1]} : {value: (value ?? '').trim(), api};
 }
+
+/** What a spec component looks up: its target, with the `api` prop as Fern's prefix. */
+export const lookupKey = (value: string, api?: string): string => (api ? `${api}::${value}` : value);
 
 /** Fern list props arrive as arrays (`exclude={["a"]}`); accept a JSON or comma string too. */
 export function listProp(value: unknown): string[] | undefined {
@@ -31,12 +30,6 @@ export function listProp(value: unknown): string[] | undefined {
 }
 
 export const truthyProp = (v: unknown): boolean => v === true || v === '' || v === 'true';
-
-export function scalarDefault(v: unknown): string | undefined {
-  if (v === undefined || v === null) return undefined;
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v);
-}
 
 /** The media type to show: JSON first, then a form, then whatever is there. */
 export function jsonMedia(content?: Record<string, MediaType>): {type: string; media: MediaType} | null {
@@ -139,7 +132,8 @@ export function curl(
   if (auth) lines.push(auth);
   if (hasBody) {
     if (bodyType && /form/.test(bodyType) && body && typeof body === 'object') {
-      for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
+      const fields = Object.entries(body).flatMap(([k, v]): [string, unknown][] => (Array.isArray(v) ? v : [v]).map((item) => [k, item]));
+      for (const [k, v] of fields) {
         const value = typeof v === 'object' ? JSON.stringify(v) : String(v);
         lines.push(options.urlencode ? `--data-urlencode '${k}=${shellQuote(value)}'` : `-d ${k}=${value}`);
       }

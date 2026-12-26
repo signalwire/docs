@@ -10,10 +10,15 @@ declare module '@theme/ApiExplorer/TryItDrawer/events' {
 }
 
 declare module '@theme/utils/fieldAnchors' {
-  import type {ReactNode} from 'react';
-  export function useFieldAnchor(name?: string): string | undefined;
-  export function FieldAnchorScope(props: {prefix?: string; name?: string; disabled?: boolean; children: ReactNode}): ReactNode;
-  export function FieldAnchorLink(props: {id?: string; name?: string}): ReactNode;
+  export * from '@site/src/theme/utils/fieldAnchors';
+}
+
+declare module '@theme/Schema' {
+  export {default} from 'docusaurus-theme-openapi-docs/lib/theme/Schema';
+}
+
+declare module '@theme-original/utils/fieldAnchors' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/utils/fieldAnchors';
 }
 
 declare module '@theme/utils/qualifierMessage' {

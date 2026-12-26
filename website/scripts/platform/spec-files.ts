@@ -10,6 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {parse} from 'yaml';
 import {fromRepo} from '../../config/paths';
+import {API_SPECS} from '../api-reference/lib/fern-nav.mjs';
 
 export interface SpecFile {
   kind: 'OpenAPI' | 'AsyncAPI';
@@ -26,28 +27,28 @@ export const SPEC_FILES: SpecFile[] = [
   {
     kind: 'AsyncAPI',
     title: 'SignalWire Relay server',
-    source: 'fern/apis/relay-server/relay-server.yaml',
+    source: API_SPECS['relay-server'].spec,
     urlPath: '/docs/asyncapi/signalwire-relay-server',
     scopes: [{path: '/docs/apis'}, {path: '/docs/apis/relay'}, {path: '/docs/apis/relay/server', deep: true}],
   },
   {
     kind: 'AsyncAPI',
     title: 'SignalWire Relay client',
-    source: 'fern/apis/relay-client/relay-client.yaml',
+    source: API_SPECS['relay-client'].spec,
     urlPath: '/docs/asyncapi/signalwire-relay-client',
     scopes: [{path: '/docs/apis'}, {path: '/docs/apis/relay'}, {path: '/docs/apis/relay/client', deep: true}],
   },
   {
     kind: 'OpenAPI',
     title: 'SignalWire REST API',
-    source: 'fern/apis/signalwire-rest/openapi.yaml',
+    source: API_SPECS['signalwire-rest'].spec,
     urlPath: '/docs/openapi/signalwire-rest-api',
     scopes: [{path: '/docs/apis'}, {path: '/docs/apis/rest', deep: true}],
   },
   {
     kind: 'OpenAPI',
     title: 'Compatibility REST API',
-    source: 'fern/apis/compatibility/openapi.yaml',
+    source: API_SPECS.compatibility.spec,
     urlPath: '/docs/openapi/compatibility-rest-api',
     scopes: [{path: '/docs/compatibility-api'}, {path: '/docs/compatibility-api/rest', deep: true}],
   },

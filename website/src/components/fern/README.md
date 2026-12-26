@@ -15,12 +15,12 @@ Infima variables, so the pages read well without the theme. **Style the `fern-*`
 |---|---|
 | `index.ts` | `fernComponents` (the MDX map), plus `FernIcon`, `useIconRegistry`, `parseIcon`, `InlineMarkdown`, `MdxLink` |
 | `Accordion.tsx`, `Callout.tsx`, `Card.tsx`, `CodeBlocks.tsx`, `Frame.tsx`, `Icon.tsx`, `Misc.tsx`, `ParamField.tsx`, `Steps.tsx`, `Tabs.tsx` | The components |
-| `spec/` | The five spec components: `SpecSnippets.tsx` (the exports), `render.tsx` (fields and examples from the spec), `frames.tsx` (sections, "Show N properties", "OR", snippet frames), `data.ts` (loads the spec on demand) |
+| `spec/` | The five spec components: `SpecSnippets.tsx`, which `index.tsx` loads on demand. The OpenAPI theme draws the fields |
 | `icons/` | `parse.ts` (Fern icon strings), `plugin.ts` (build-time Font Awesome registry), `lucide.tsx` (Fern's default callout and UI icons) |
 | `utils/` | `slug.ts` (github-slugger-compatible ids), `InlineMarkdown.tsx`, `MdxLink.tsx`, `selectionSync.ts`, `useAnchor.ts` |
 | `tools/inventory.mjs` | Regenerates the tag and prop inventory: `node src/components/fern/tools/inventory.mjs` |
 | `../custom/` | Ported `fern/components`: VoiceWidget, Skeleton, SigmondWidget (`@/components/index`) |
-| `../../plugins/spec-data/`, `../../lib/spec/` | Loads the OpenAPI specs into one JSON module per API; the pure lookup and schema helpers the spec components use |
+| `../../plugins/spec-data/`, `../../lib/spec/` | Writes a small JSON module for each endpoint, webhook and schema that the pages name; the lookups over the specs |
 
 ## No build-time conversion
 
@@ -34,9 +34,9 @@ becomes Docusaurus meta (`title="…"`), raw asset paths get the `/docs` base, a
   no blank line between them) as inline content of a paragraph. The `p` override in
   `src/theme/MDXComponents.tsx` renders such block children on their own, so no `<div>` lands
   inside a `<p>`.
-- **Spec components** look their target up in the OpenAPI specs while rendering. The spec loads
-  on demand with React's `use()` inside `<Suspense>`; the server render waits for it, so the HTML
-  holds every field. A failed lookup logs a warning and renders nothing.
+- **Spec components** get their data from `src/plugins/spec-data`, which looks each target up in the
+  specs that `yarn gen:api` writes. A name that is not in the specs fails the build. The components
+  and their data load on demand; the server render waits for them, so the HTML holds every field.
 - **Code blocks.** `<CodeBlocks>` labels each tab with the `<CodeBlock>` title, else the fence's
   `title="…"`, else its language, and hides the fence's own title bar. A standalone
   `<CodeBlock title>` hands its title to the fence.
@@ -149,16 +149,14 @@ figure.fern-card.fern-frame
 ```
 div.fern-api-property.fern-param-field[data-fern-param-field]
   div.fern-api-property-header
-    h6.fern-api-property-key#<slug(path)>   or #<anchorId> for spec fields (`request.body.name`)
+    h6.fern-api-property-key#<slug(path)>
     div.fern-api-property-meta
       span.fern-api-property-type
       span.fern-api-property-required        "Required"
       span.fern-api-property-default         "Defaults to X" (omitted for an empty default)
       span.fern-api-property-deprecated      "Deprecated"
       span.fern-api-property-availability
-      span.fern-api-property-constraint      spec-generated: `format: "uuid"`, `>=1`
   div.fern-api-property-description
-    div.fern-api-property-enum               spec-generated "Allowed values:"
 div.fern-indent
 ```
 
@@ -167,30 +165,26 @@ Fields are not TOC entries, as on Fern.
 ### Spec components
 
 ```
-div.fern-endpoint-schema-snippet                     EndpointSchemaSnippet
-  div.fern-endpoint-section#path|query|headers|request|response
+div.fern-endpoint-schema-snippet.sw-api-page         EndpointSchemaSnippet
+  section.sw-api-section#path|query|headers|request|response
     h3.fern-endpoint-section-title                   "Path parameters", "Request", "Response"…
-    div.fern-api-property …                          ids like path.id, response.body.url
+    …the fields                                      ids like path.id, response.body.url
 
-div.fern-schema-snippet#<Type.Name>                  Schema
-  div.fern-api-property …                            ids like Calling.CallTransferRequest.id
-  div.fern-schema-variants                           top-level union
-    div.fern-api-property …
-    div.fern-schema-variant-divider[role=separator] > span   "OR"
-
-div.fern-api-property-children                       nested properties
-  button.fern-expand-button                          "Show N properties" / "Hide N properties"
-  div.fern-api-property-children-body                `hidden` when collapsed; still in the HTML
+div.fern-schema-snippet.sw-api-page#<Type.Name>      Schema
+  …the fields                                        ids like Calling.CallTransferRequest.id
 
 div.fern-endpoint-snippet.fern-endpoint-request-snippet | .fern-endpoint-response-snippet | .fern-webhook-payload-snippet
   div.fern-endpoint-snippet-header
     span.fern-endpoint-method[data-method=GET|POST|PUT|PATCH|DELETE]
     span.fern-endpoint-url                           /api/…/:id
     span.fern-endpoint-language                      "cURL"
-    a.fern-endpoint-reference-link                   API reference page (when known)
+    a.fern-endpoint-reference-link                   API reference page
     — or the label "Response" / "Payload"
   div.fern-endpoint-snippet-body > theme CodeBlock
 ```
+
+The fields are the OpenAPI theme's, as on the reference pages. `.sw-api-page` puts both under the
+same styles, in `src/theme/ApiItem/api-reference.css`.
 
 ### Inline pieces
 

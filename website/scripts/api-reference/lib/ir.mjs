@@ -41,7 +41,7 @@ export function openapiPackages(spec) {
       uid: `${pkgName}.${op.operationId}`,
       slug: kebabCase(op.operationId),
       label: op.summary ?? op.operationId,
-      // openapi-docs' frontmatter description: the first line of the description.
+      // The page's meta description: the first line of the operation's.
       description: (op.description ?? op.summary ?? '').split(/\r?\n/).find((l) => l.trim())?.trim() ?? '',
       method,
       kind,

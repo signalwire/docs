@@ -2,10 +2,9 @@
  * JSON Schema -> MDX built from the Fern components the components area
  * provides (<ParamField>, <Indent>), plus Fern-style example payloads.
  *
- * Used for spec formats that have no maintained Docusaurus plugin (Relay's
- * AsyncAPI specs). Fern renders these payloads as an expandable property tree;
- * here each property is a ParamField, and the properties of an object, array
- * item or oneOf variant sit in an <Indent> below it.
+ * For Relay's AsyncAPI specs: docusaurus-asyncapi puts a whole spec on one page and renders it in
+ * the browser only. Each property is a ParamField, and the properties of an object, array item or
+ * oneOf variant sit in an <Indent> below it.
  */
 import {resolvePointer} from './util.mjs';
 

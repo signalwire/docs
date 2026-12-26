@@ -1,41 +1,27 @@
 /**
- * Answers the lookups Fern's spec components make, over parsed OpenAPI documents:
+ * Answers the lookups the spec components make, over parsed OpenAPI documents:
  *
  *   endpoint="POST /api/calling/calls"   → operation (method + literal path, as Fern matches it)
  *   type="Calling.CallResponse"          → components.schemas["Calling.CallResponse"]
  *   webhook="recording_status_callback"  → the webhook whose operationId matches
  *
  * Fern searches its APIs in docs.yml order and takes the first hit; signalwire-rest comes first,
- * then compatibility. An `api` prop (or Fern's `api::endpoint` namespace prefix) pins one API.
- *
- * Pure: runs in the browser (src/components/fern/spec) and at build time (src/plugins/spec-data).
+ * then compatibility. An API name pins one of them.
  */
 import type {EndpointMatch, JsonSchema, LoadedApi, OperationObject, ParameterObject} from './types';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'options', 'head', 'trace'];
 
 export class SpecIndex {
-  readonly apis: LoadedApi[];
-  private liveUrls: string[];
-
-  constructor(apis: LoadedApi[], liveUrls: string[]) {
-    this.apis = apis;
-    this.liveUrls = liveUrls;
-  }
+  constructor(private readonly apis: LoadedApi[]) {}
 
   private pick(apiName?: string): LoadedApi[] {
     return apiName ? this.apis.filter((a) => a.name === apiName) : this.apis;
   }
 
-  /** "POST /api/x/{id}" (optionally "api-name::POST /api/x/{id}") */
+  /** "POST /api/x/{id}" */
   findEndpoint(endpoint: string, apiName?: string): EndpointMatch | null {
-    let spec = endpoint.trim();
-    const ns = /^([\w-]+)::\s*(.*)$/.exec(spec);
-    if (ns) {
-      apiName = apiName ?? ns[1];
-      spec = ns[2];
-    }
-    const m = /^([A-Za-z]+)\s+(\S+)$/.exec(spec);
+    const m = /^([A-Za-z]+)\s+(\S+)$/.exec(endpoint);
     if (!m) return null;
     const method = m[1].toLowerCase();
     const wanted = m[2];
@@ -63,13 +49,7 @@ export class SpecIndex {
     return null;
   }
 
-  findWebhook(id: string, apiName?: string): {api: LoadedApi; name: string; operation: OperationObject} | null {
-    let wanted = id.trim();
-    const ns = /^([\w-]+)::\s*(.*)$/.exec(wanted);
-    if (ns) {
-      apiName = apiName ?? ns[1];
-      wanted = ns[2];
-    }
+  findWebhook(wanted: string, apiName?: string): {api: LoadedApi; name: string; operation: OperationObject} | null {
     for (const api of this.pick(apiName)) {
       for (const [name, item] of Object.entries(api.doc.webhooks ?? {})) {
         for (const method of METHODS) {
@@ -96,29 +76,5 @@ export class SpecIndex {
     const merged = new Map<string, ParameterObject>();
     for (const p of [...match.pathParameters, ...own]) merged.set(`${p.in}:${p.name}`, p);
     return [...merged.values()];
-  }
-
-  /**
-   * Live URL of the operation's API reference page. Fern builds the page slug from the
-   * operationId (kebab-cased) under tag and sub-package segments, so rather than recomputing the
-   * navigation this finds the live page whose last segment matches, preferring one under the tag.
-   * The operation summary slug is a fallback for operations without an operationId.
-   */
-  referenceUrl(match: EndpointMatch, slug: (s: string) => string): string | undefined {
-    const {operationId, summary} = match.operation;
-    const leaves = [
-      operationId ? slug(operationId.replace(/_/g, '-').replace(/([a-z0-9])([A-Z])/g, '$1-$2')) : '',
-      summary ? slug(summary) : '',
-    ].filter(Boolean);
-    const base = match.api.referenceBase + '/';
-    const tag = match.operation.tags?.[0];
-    const tagSlug = tag ? '/' + slug(tag) + '/' : '';
-    for (const leaf of leaves) {
-      const candidates = this.liveUrls.filter((u) => u.startsWith(base) && u.endsWith('/' + leaf));
-      if (candidates.length === 1) return candidates[0];
-      const underTag = candidates.find((u) => tagSlug && u.includes(tagSlug));
-      if (underTag) return underTag;
-    }
-    return undefined;
   }
 }

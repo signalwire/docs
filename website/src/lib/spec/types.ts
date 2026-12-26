@@ -1,7 +1,4 @@
-/**
- * Types shared by the spec-data build step (src/plugins/spec-data) and anything else that wants
- * to read the Fern OpenAPI specs. Node-only data; nothing here ships to the browser.
- */
+/** The parts of an OpenAPI document that src/plugins/spec-data and the Markdown exports read. */
 export type JsonSchema = {
   $ref?: string;
   type?: string | string[];
@@ -64,6 +61,8 @@ export type OperationObject = {
   requestBody?: {$ref?: string; required?: boolean; description?: string; content?: Record<string, MediaType>};
   responses?: Record<string, {$ref?: string; description?: string; content?: Record<string, MediaType>}>;
   security?: Record<string, string[]>[];
+  /** The URL of its reference page, without /docs. `yarn gen:api` adds it. */
+  'x-sw-slug'?: string;
 };
 
 export type OpenApiDoc = {
@@ -87,8 +86,6 @@ export interface LoadedApi {
   /** Fern api name: the folder under fern/apis (`signalwire-rest`, `compatibility`). */
   name: string;
   doc: OpenApiDoc;
-  /** Live URL prefix of this API's reference pages, e.g. /docs/apis/rest */
-  referenceBase: string;
 }
 
 export interface EndpointMatch {

@@ -376,7 +376,7 @@ From the repo root, run `yarn install` once. Then, in `website/`:
 | `yarn typecheck` | `tsc --noEmit` over the config and `src/` |
 | `yarn clear` | Clears `.docusaurus/` and the caches |
 
-After `build:full`: `yarn verify:slugs`, `node scripts/api-reference/verify-build.mjs build`,
+After `build:full`: `yarn verify:slugs`,
 `yarn check:redirects --build build` (the redirects area's checks; `check:redirects:rules` is
 platform's lint of the raw `fern/redirects.yml`), and `yarn check:build`. Integration status and
 numbers: `migration/STATUS.md`.

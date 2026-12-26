@@ -16,7 +16,7 @@ import {
   EndpointSchemaSnippet,
   Schema,
   WebhookPayloadSnippet,
-} from './spec/SpecSnippets';
+} from './spec';
 import {Step, Steps} from './Steps';
 import {Tab, Tabs} from './Tabs';
 
@@ -50,7 +50,7 @@ export const fernComponents = {
   Check,
   Error: ErrorCallout,
   Success,
-  // Spec-driven: read the OpenAPI specs at render time (spec/SpecSnippets.tsx)
+  // Drawn from the OpenAPI specs
   EndpointSchemaSnippet,
   EndpointRequestSnippet,
   EndpointResponseSnippet,

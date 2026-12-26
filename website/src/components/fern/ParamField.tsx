@@ -14,9 +14,6 @@
  * made unique on the page (`status`, `status-1`; utils/pageIds).
  *
  * `toc` is accepted and ignored: Fern's "On this page" list never shows fields either.
- *
- * Extra props set only by the spec components (spec/render.tsx): `constraints` (JSON string
- * array), `enumValues` (JSON string array), `anchorId`.
  */
 import React, {type ReactNode} from 'react';
 import clsx from 'clsx';
@@ -38,10 +35,6 @@ export interface ParamFieldProps {
   deprecated?: boolean | string;
   toc?: boolean | string;
   availability?: string;
-  constraints?: string;
-  enumValues?: string;
-  /** Anchor id override (spec snippets use Fern's `response.body.id` style ids). */
-  anchorId?: string;
   className?: string;
   children?: ReactNode;
 }
@@ -50,24 +43,12 @@ function truthy(v: unknown): boolean {
   return v === true || v === 'true' || v === '';
 }
 
-function parseList(json?: string): string[] {
-  if (!json) return [];
-  try {
-    const v = JSON.parse(json);
-    return Array.isArray(v) ? v.map(String) : [];
-  } catch {
-    return [];
-  }
-}
-
 export function ParamField(props: ParamFieldProps) {
   const {type, required, deprecated, availability, className, children} = props;
   const name = props.path ?? props.query ?? props.body ?? props.header ?? props.param ?? '';
   const def = props.default;
-  const ownId = usePageId('field', props.anchorId ?? (name ? slugify(name) : undefined));
+  const ownId = usePageId('field', name ? slugify(name) : undefined);
   useAnchor(ownId);
-  const constraints = parseList(props.constraints);
-  const enumValues = parseList(props.enumValues);
 
   const hasBody = React.Children.toArray(children).length > 0;
 
@@ -92,25 +73,10 @@ export function ParamField(props: ParamFieldProps) {
           {availability ? (
             <span className={clsx('fern-api-property-availability', styles.paramAvailability)}>{availability}</span>
           ) : null}
-          {constraints.map((c) => (
-            <code key={c} className={clsx('fern-api-property-constraint', styles.paramConstraint)}>
-              {c}
-            </code>
-          ))}
         </div>
       </div>
-      {hasBody || enumValues.length > 0 ? (
-        <div className={clsx('fern-api-property-description', 'fern-prose', styles.paramBody)}>
-          {children}
-          {enumValues.length > 0 ? (
-            <div className={clsx('fern-api-property-enum', styles.paramEnum)}>
-              <span>Allowed values: </span>
-              {enumValues.map((v) => (
-                <code key={v}>{v}</code>
-              ))}
-            </div>
-          ) : null}
-        </div>
+      {hasBody ? (
+        <div className={clsx('fern-api-property-description', 'fern-prose', styles.paramBody)}>{children}</div>
       ) : null}
     </div>
   );

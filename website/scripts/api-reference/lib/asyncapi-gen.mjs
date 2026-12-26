@@ -11,7 +11,7 @@
  */
 import path from 'node:path';
 import {SchemaRenderer, jsxAttr, mdxText} from './schema-mdx.mjs';
-import {resolvePointer, writeText} from './util.mjs';
+import {fromSite, resolvePointer, writeText} from './util.mjs';
 
 function yamlString(s) {
   return JSON.stringify(String(s ?? ''));
@@ -115,13 +115,12 @@ export function renderChannelPage({spec, specFile, key, url}) {
  * Write every Relay page for one API.
  * @returns {Map<string, string>} channel key -> doc id
  */
-export function writeRelayPages({apiName, apiNode, spec, specFile, pages, docsRoot}) {
+export function writeRelayPages({apiNode, spec, specFile, pages}) {
   const docIds = new Map();
   for (const page of pages) {
-    const rel = page.url.slice(apiNode.baseUrl.length).replace(/^\//, '');
-    const file = path.join(docsRoot, apiName, `${rel}.mdx`);
-    writeText(file, renderChannelPage({spec, specFile, key: page.endpoint.key, url: page.url}));
-    docIds.set(page.endpoint.uid, ['api-reference', apiName, rel].join('/'));
+    const docId = path.posix.join('api-reference', apiNode.apiName, path.posix.relative(apiNode.baseUrl, page.url));
+    writeText(fromSite(`docs/${docId}.mdx`), renderChannelPage({spec, specFile, key: page.endpoint.key, url: page.url}));
+    docIds.set(page.endpoint.uid, docId);
   }
   return docIds;
 }

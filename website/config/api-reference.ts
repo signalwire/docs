@@ -1,36 +1,24 @@
 /**
- * Area: api-reference. Owner: api-reference agent (see website/MIGRATION.md).
+ * API reference.
  *
- * - docusaurus-plugin-openapi-docs (upstream) turns the two OpenAPI specs into
- *   MDX. It only adds the `gen-api-docs` / `clean-api-docs` CLI commands; it does
- *   nothing during `docusaurus build`. `yarn gen:api`
- *   (scripts/api-reference/index.mjs) drives it: it writes processed specs to
- *   api-docs/specs/, runs the CLI into api-docs/openapi-out/, then moves each
- *   page to docs/api-reference/<api-name>/<live URL path>.api.mdx with its live
- *   `slug`.
- * - docusaurus-theme-openapi-docs renders those pages. Its ApiItem becomes the
- *   docs plugin's docItemComponent; our ApiItem swizzle (src/theme/ApiItem)
- *   hands every non-API doc straight to @theme/DocItem, so the rest of the site
- *   renders exactly as style's DocItem would.
- * - Relay (AsyncAPI) pages are plain MDX written by the same script with the
- *   Fern components (ParamField, CodeBlock, ...). They need no plugin.
- *
- * Output contract (MIGRATION.md "API reference splice"): generated API MDX goes
- * into the main docs instance under <docs>/api-reference/**, and sidebar items
- * for each Fern `api:` node go to website/generated/api-sidebars/<api-name>.json
- * for content to inline.
+ * - docusaurus-plugin-openapi-docs only adds the `gen-api-docs` command, which `yarn gen:api`
+ *   (scripts/api-reference) runs: one entry per folder of docs/api-reference, whose spec is the file
+ *   of the same name in api-docs/api-reference.
+ * - docusaurus-theme-openapi-docs renders the pages. Its ApiItem is the docs plugin's
+ *   docItemComponent; ours (src/theme/ApiItem) hands every other doc to @theme/DocItem.
+ * - Relay (AsyncAPI) pages are plain MDX written by the same script.
  */
+import fs from 'node:fs';
 import type {Plugin, PluginConfig} from '@docusaurus/types';
+import {createApiPageMD} from '../scripts/api-reference/api-page';
+import {exists, fromSite} from './paths';
 import type {AreaConfig} from './types';
 
-/** Staging dirs written by `yarn gen:api` (gitignored, under website/api-docs/). */
-export const OPENAPI_STAGING = {
-  specs: 'api-docs/specs',
-  out: 'api-docs/openapi-out',
-};
+const SPECS = 'api-docs/api-reference';
 
-/** The OpenAPI specs Fern renders, keyed by Fern `api-name`. */
-export const OPENAPI_APIS = ['signalwire-rest', 'compatibility'] as const;
+const specs = exists(fromSite(SPECS))
+  ? fs.readdirSync(fromSite(SPECS), {recursive: true, encoding: 'utf8'}).filter((file) => file.endsWith('.json'))
+  : [];
 
 const openapiPlugin: PluginConfig = [
   'docusaurus-plugin-openapi-docs',
@@ -38,19 +26,24 @@ const openapiPlugin: PluginConfig = [
     id: 'openapi',
     docsPluginId: 'classic',
     config: Object.fromEntries(
-      OPENAPI_APIS.map((apiName) => [
-        apiName,
-        {
-          specPath: `${OPENAPI_STAGING.specs}/${apiName}.json`,
-          outputDir: `${OPENAPI_STAGING.out}/${apiName}`,
-          template: 'scripts/api-reference/templates/api.mustache',
-          sidebarOptions: {groupPathsBy: 'tag'},
-          showSchemas: false,
-          // Schemas go to JSON files next to each page. Inline, MDX parses them as JavaScript, which
-          // takes a minute for the largest. It is the documented default, but the CLI skips defaults.
-          externalJsonProps: true,
-        },
-      ]),
+      specs.map((file) => {
+        const folder = file.replace(/\.json$/, '');
+        return [
+          folder,
+          {
+            specPath: `${SPECS}/${file}`,
+            outputDir: `docs/api-reference/${folder}`,
+            template: 'scripts/api-reference/templates/api.mustache',
+            markdownGenerators: {createApiPageMD},
+            showInfoPage: false,
+            // scripts/platform/markdown writes the Markdown of every page.
+            markdownExport: false,
+            // Schemas go to JSON files next to each page: MDX takes a minute to parse the largest
+            // inline. It is the documented default, but the command skips defaults.
+            externalJsonProps: true,
+          },
+        ];
+      }),
     ),
   },
 ];

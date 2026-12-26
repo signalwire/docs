@@ -1,65 +1,36 @@
 /**
- * spec-data: hands the Fern OpenAPI specs to the spec components (<EndpointSchemaSnippet>,
- * <EndpointRequestSnippet>, <EndpointResponseSnippet>, <WebhookPayloadSnippet>, <Schema>).
- *
- * It converts nothing in the pages. For each API it writes one JSON module,
- * `@generated/signalwire-spec-data/default/<api>.json`: the parsed spec plus the live URLs of that
- * API's reference pages (for the request snippet's reference link). The components
- * (src/components/fern/spec) load the module on demand, so only pages that use a spec component
- * download it, and the server render waits for it, so the fields are in the page's HTML.
- *
- * Markdown links in descriptions are pointed at their redirect destinations here, the same
- * rewrite remark-redirect-links does for page content.
- *
- * `docusaurus start` reloads when a spec changes.
+ * Gives the spec components in guides (src/components/fern/spec) their data, one small JSON file per
+ * endpoint, webhook or schema that a page names. The specs are those of the reference pages, so a
+ * field has the same description in both. A name that is not in the specs fails the build.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import type {LoadContext, Plugin} from '@docusaurus/types';
-import type {LoadedApi} from '../../lib/spec/types';
-import {SPEC_FILES, loadApi, loadLiveUrls, specFilePaths} from './specIndex';
-import {rewriteLink} from '../../../scripts/redirects/remark-redirect-links';
+// The plugin has no public export for this step, which it runs before it writes a page: the theme
+// draws schemas without `$ref`s.
+import {loadAndResolveSpec} from 'docusaurus-plugin-openapi-docs/lib/openapi/utils/loadAndResolveSpec';
+import {SpecIndex} from '../../lib/spec/specIndex';
+import {loadApis, specPaths} from '../../lib/spec/specs';
+import {specModules} from './data';
 
-/** Rewrites `](/docs/…)` link targets in every `description` string, in place. */
-function rewriteDescriptionLinks(value: unknown): void {
-  if (Array.isArray(value)) {
-    value.forEach(rewriteDescriptionLinks);
-    return;
-  }
-  if (!value || typeof value !== 'object') return;
-  const obj = value as Record<string, unknown>;
-  for (const [key, v] of Object.entries(obj)) {
-    if (key === 'description' && typeof v === 'string') {
-      obj[key] = v.replace(/\]\((\/docs[^)\s]*)/g, (_m, url: string) => `](${rewriteLink(url)}`);
-    } else {
-      rewriteDescriptionLinks(v);
-    }
-  }
+export interface SpecDataOptions {
+  /** Folders with the MDX that uses the components. */
+  dirs: string[];
 }
 
-/** What each generated `<api>.json` holds. `null` when the spec file is missing. */
-export type SpecData = (LoadedApi & {referenceUrls: string[]}) | null;
-
-type Content = {name: string; data: SpecData}[];
-
-export default function specDataPlugin(_context: LoadContext): Plugin<Content> {
+export default function specDataPlugin(_context: LoadContext, {dirs}: SpecDataOptions): Plugin<Map<string, string>> {
+  const mdxFiles = (dir: string): string[] =>
+    fs.readdirSync(dir, {recursive: true, encoding: 'utf8'}).flatMap((file) => (file.endsWith('.mdx') ? [path.join(dir, file)] : []));
   return {
     name: 'signalwire-spec-data',
-    getPathsToWatch: () => specFilePaths(),
+    getPathsToWatch: () => [...specPaths(), ...dirs.map((dir) => `${dir}/**/*.mdx`)],
     async loadContent() {
-      const liveUrls = loadLiveUrls();
-      const content = SPEC_FILES.map((spec) => {
-        const api = loadApi(spec);
-        if (!api) return {name: spec.name, data: null};
-        const {info: _info, tags: _tags, ...doc} = api.doc as typeof api.doc & {info?: unknown; tags?: unknown};
-        rewriteDescriptionLinks(doc);
-        const base = `${spec.referenceBase}/`;
-        return {name: spec.name, data: {...api, doc, referenceUrls: liveUrls.filter((u) => u.startsWith(base))}};
-      });
-      const paths = content.reduce((n, c) => n + Object.keys(c.data?.doc.paths ?? {}).length, 0);
-      console.info(`[spec-data] loaded ${content.filter((c) => c.data).map((c) => c.name).join(', ')} (${paths} paths)`);
-      return content;
+      const apis = await Promise.all(loadApis().map(async ({name, doc}) => ({name, doc: await loadAndResolveSpec(doc)})));
+      const sources = dirs.flatMap(mdxFiles).map((file) => fs.readFileSync(file, 'utf8'));
+      return specModules(new SpecIndex(apis), sources);
     },
     async contentLoaded({content, actions}) {
-      await Promise.all(content.map(({name, data}) => actions.createData(`${name}.json`, JSON.stringify(data))));
+      await Promise.all([...content].map(([name, code]) => actions.createData(name, code)));
     },
   };
 }

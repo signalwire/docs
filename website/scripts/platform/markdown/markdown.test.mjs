@@ -14,12 +14,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {deflateSync} from 'node:zlib';
 import {fixExplorerLinks, shareTypeDescriptions} from '../../api-reference/lib/descriptions.mjs';
-import {dropBodyTitle, unescapeCallouts} from '../../api-reference/lib/openapi-gen.mjs';
 
 // The exporter is TypeScript with extensionless imports. Docusaurus loads it through jiti too.
 const require = createRequire(import.meta.url);
 const load = require('jiti')(fileURLToPath(import.meta.url), {interopDefault: true, cache: false});
 const {default: components} = load('./components.ts');
+const {createApiPageMD} = load('../../api-reference/api-page.ts');
 const {renderChannel} = load('./relay-page.ts');
 const {parseRelayApi} = load('./specs.ts');
 const {descriptionMarkdown} = load('./text.ts');
@@ -190,7 +190,6 @@ after(() => fs.rmSync(siteDir, {recursive: true}));
 /** The generated MDX of every operation, with its props in JSON files next to it. Returns them by slug. */
 async function writePages() {
   const {readOpenapiFiles, processOpenapiFiles} = require('docusaurus-plugin-openapi-docs/lib/openapi/openapi');
-  const {createApiPageMD} = require('docusaurus-plugin-openapi-docs/lib/markdown');
   const {loadMarkdownParser, runWithExternalization} = require('docusaurus-plugin-openapi-docs/lib/markdown/utils');
   shareTypeDescriptions(doc);
   fixExplorerLinks(doc);
@@ -202,7 +201,7 @@ async function writePages() {
     const {result, files} = runWithExternalization(item.id, () => createApiPageMD(item, parser));
     for (const {filename, content} of files) fs.writeFileSync(path.join(siteDir, filename), content);
     const frontMatter = {title: item.title, api_method: item.api.method, api: deflateSync(JSON.stringify(item.api)).toString('base64')};
-    fs.writeFileSync(path.join(siteDir, `${item.id}.mdx`), `---\n${JSON.stringify(frontMatter)}\n---\n\n${unescapeCallouts(dropBodyTitle(result))}`);
+    fs.writeFileSync(path.join(siteDir, `${item.id}.mdx`), `---\n${JSON.stringify(frontMatter)}\n---\n\n${result}`);
     return [item.api['x-sw-slug'], `${item.id}.mdx`];
   });
   return new Map(pages);

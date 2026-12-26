@@ -1,6 +1,6 @@
 /**
- * Schema helpers: $ref resolution, nullable/union flattening, Fern-style type labels, and
- * example synthesis. Pure functions over the parsed OpenAPI document.
+ * Schema helpers: $ref resolution, nullable/union flattening and example synthesis. Pure functions
+ * over the parsed OpenAPI document.
  */
 import type {JsonSchema, LoadedApi} from './types';
 
@@ -95,80 +95,6 @@ function stripUndefined<T extends object>(o: T): Partial<T> {
 export function unionVariants(r: Resolved): JsonSchema[] | null {
   const v = r.schema.oneOf ?? r.schema.anyOf;
   return v && v.length > 1 ? v : null;
-}
-
-const PLURAL: Record<string, string> = {
-  string: 'strings',
-  integer: 'integers',
-  double: 'doubles',
-  boolean: 'booleans',
-  object: 'objects',
-  enum: 'enums',
-  datetime: 'datetimes',
-  date: 'dates',
-  any: 'any',
-};
-
-/** Fern's type wording: `string`, `string or null`, `list of objects`, `map from strings to any`, `enum`, `"media"`. */
-export function typeLabel(api: LoadedApi, input: JsonSchema | undefined, depth = 0): string {
-  const r = resolve(api, input);
-  const s = r.schema;
-  let label: string;
-  const variants = unionVariants(r);
-  // A one-value enum is a literal, which Fern shows quoted (`"media"`), like a const.
-  const literal = s.const !== undefined ? s.const : s.enum?.filter((v) => v !== null).length === 1 ? s.enum.find((v) => v !== null) : undefined;
-  if (literal !== undefined) label = typeof literal === 'string' ? `"${literal}"` : String(literal);
-  else if (s.enum) label = 'enum';
-  else if (s.const !== undefined) label = typeof s.const === 'string' ? `"${s.const}"` : String(s.const);
-  else if (variants && depth < 3) {
-    const labels = [...new Set(variants.map((v) => typeLabel(api, v, depth + 1)))];
-    label = labels.length <= 3 && labels.every((l) => !l.includes(' ')) ? labels.join(' or ') : 'object';
-  } else if (Array.isArray(s.type)) label = s.type.join(' or ');
-  else
-    switch (s.type) {
-      case 'string':
-        label = s.format === 'date-time' ? 'datetime' : s.format === 'date' ? 'date' : 'string';
-        break;
-      case 'integer':
-        label = 'integer';
-        break;
-      case 'number':
-        label = 'double';
-        break;
-      case 'boolean':
-        label = 'boolean';
-        break;
-      case 'array': {
-        const item = depth < 3 ? typeLabel(api, s.items, depth + 1) : 'any';
-        label = `list of ${PLURAL[item] ?? item}`;
-        break;
-      }
-      case 'object':
-        if (!s.properties && s.additionalProperties && typeof s.additionalProperties === 'object') {
-          label = `map from strings to ${depth < 3 ? typeLabel(api, s.additionalProperties, depth + 1) : 'any'}`;
-        } else if (!s.properties && s.additionalProperties === true) label = 'map from strings to any';
-        else label = 'object';
-        break;
-      default:
-        label = 'any';
-    }
-  return r.nullable && label !== 'any' ? `${label} or null` : label;
-}
-
-/** Constraint chips Fern shows next to the type: `format: "uuid"`, `>=1`, `<=100`. */
-export function constraints(api: LoadedApi, input: JsonSchema | undefined): string[] {
-  const s = resolve(api, input).schema;
-  const out: string[] = [];
-  if (s.format && !['date-time', 'date', 'int32', 'int64', 'double', 'float'].includes(s.format)) out.push(`format: "${s.format}"`);
-  if (s.minimum !== undefined) out.push(`>=${s.minimum}`);
-  if (s.exclusiveMinimum !== undefined) out.push(`>${s.exclusiveMinimum}`);
-  if (s.maximum !== undefined) out.push(`<=${s.maximum}`);
-  if (s.exclusiveMaximum !== undefined) out.push(`<${s.exclusiveMaximum}`);
-  if (s.minLength !== undefined) out.push(`>=${s.minLength} character${s.minLength === 1 ? '' : 's'}`);
-  if (s.maxLength !== undefined) out.push(`<=${s.maxLength} character${s.maxLength === 1 ? '' : 's'}`);
-  if (s.minItems !== undefined) out.push(`>=${s.minItems} item${s.minItems === 1 ? '' : 's'}`);
-  if (s.maxItems !== undefined) out.push(`<=${s.maxItems} item${s.maxItems === 1 ? '' : 's'}`);
-  return out;
 }
 
 // --- examples ----------------------------------------------------------------------------------

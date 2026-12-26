@@ -1,51 +1,31 @@
 /**
  * The API specs the exports read, parsed once per build.
  *
- * - Spec snippets: the Fern OpenAPI files through src/plugins/spec-data, as on the page, and the
- *   processed specs `yarn gen:api` writes to api-docs/specs, where `x-sw-slug` is an operation's page.
+ * - Spec snippets: the completed OpenAPI specs in api-docs/specs, as on the page.
  * - Relay pages: the Fern AsyncAPI files.
  */
 import fs from 'node:fs';
 import {load as loadYaml} from 'js-yaml';
-import {fromRepo, fromSite} from '../../../config/paths';
-import {SPEC_FILES, loadApi, loadLiveUrls, specFilePaths} from '../../../src/plugins/spec-data/specIndex';
+import {fromRepo} from '../../../config/paths';
+import {API_SPECS} from '../../api-reference/lib/fern-nav.mjs';
 import {SpecIndex} from '../../../src/lib/spec/specIndex';
+import {loadApis, specPaths} from '../../../src/lib/spec/specs';
 import type {JsonSchema, LoadedApi, OpenApiDoc} from '../../../src/lib/spec/types';
 
-const processedFile = (name: string): string => fromSite('api-docs/specs', `${name}.json`);
-
 export const RELAY_SPECS = ['relay-server', 'relay-client'] as const;
-const relayFile = (name: string): string => fromRepo('fern/apis', name, `${name}.yaml`);
+type RelaySpec = (typeof RELAY_SPECS)[number];
+const relayFile = (name: RelaySpec): string => fromRepo(API_SPECS[name].spec);
 
 /** Every file the exports depend on besides the pages themselves. API pages hold their own operation. */
-export const specFiles = (): string[] => [
-  ...SPEC_FILES.map((s) => processedFile(s.name)),
-  ...specFilePaths(),
-  ...RELAY_SPECS.map(relayFile),
-];
+export const specFiles = (): string[] => [...specPaths(), ...RELAY_SPECS.map(relayFile)];
 
 const memo = <T>(load: () => T): (() => T) => {
   let value: {v: T} | undefined;
   return () => (value ??= {v: load()}).v;
 };
 
-/** The page of an endpoint, from `POST` and `/api/x/{id}`. */
-export function operationForEndpoint(method: string, path: string): string | undefined {
-  for (const doc of processedSpecs()) {
-    const operation = doc.paths?.[path]?.[method.toLowerCase()] as {'x-sw-slug'?: string} | undefined;
-    if (operation?.['x-sw-slug']) return `/docs${operation['x-sw-slug']}`;
-  }
-  return undefined;
-}
-
-const processedSpecs = memo((): OpenApiDoc[] =>
-  SPEC_FILES.map((s) => processedFile(s.name))
-    .filter((file) => fs.existsSync(file))
-    .map((file) => JSON.parse(fs.readFileSync(file, 'utf8')) as OpenApiDoc),
-);
-
-/** What the spec snippets look things up in, APIs in Fern's order. */
-export const snippetIndex = memo((): SpecIndex => new SpecIndex(SPEC_FILES.flatMap((s) => loadApi(s) ?? []), loadLiveUrls()));
+/** What the spec snippets look things up in. */
+export const snippetIndex = memo((): SpecIndex => new SpecIndex(loadApis()));
 
 // --- Relay ----------------------------------------------------------------------------------------
 
@@ -113,10 +93,10 @@ export function parseRelayApi(name: string, yaml: string): RelayApi {
   const doc = loadYaml(yaml) as AsyncApiDoc;
   unionsFromBases(doc.components!.schemas!);
   nullsFromEmpty(doc.components!.schemas!);
-  return {api: {name, doc, referenceBase: ''}, spec: loadYaml(yaml) as AsyncApiDoc};
+  return {api: {name, doc}, spec: loadYaml(yaml) as AsyncApiDoc};
 }
 
-export function relayApi(name: string): RelayApi {
+export function relayApi(name: RelaySpec): RelayApi {
   let loaded = relayApis.get(name);
   if (!loaded) {
     loaded = parseRelayApi(name, fs.readFileSync(relayFile(name), 'utf8'));

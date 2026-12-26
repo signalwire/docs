@@ -1,5 +1,7 @@
 /**
- * Fern's spec components, under Fern's names and props:
+ * The spec components in guides, under Fern's names and props. src/plugins/spec-data looks each
+ * target up at build time; the theme draws the fields, so a field looks the same here and on its
+ * reference page.
  *
  *   <EndpointSchemaSnippet endpoint="GET /api/video/streams/{id}" selector="request.body" />
  *   <EndpointRequestSnippet endpoint="POST /api/calling/calls" example="calling.end" />
@@ -7,173 +9,121 @@
  *   <WebhookPayloadSnippet webhook="recording_status_callback" />
  *   <Schema type="Calling.CallResponse" api="signalwire-rest" exclude={["command"]} />
  *
- * Each looks its target up in the OpenAPI specs (fern/apis/signalwire-rest, fern/apis/compatibility,
- * in that order, as Fern searches them; `api` or an `api::` prefix pins one) and renders it with the
- * same components as hand-written content: <ParamField>s for fields, the theme CodeBlock for
- * examples. The spec is loaded on demand (spec/data.ts); the server render waits for it, so the
- * HTML holds every field. A target that isn't in the specs renders nothing and logs a warning.
+ * index.tsx loads this module on demand.
  */
-import React, {Component, type ReactNode} from 'react';
+import React, {use, type ReactNode} from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
+import CodeBlock from '@theme/CodeBlock';
+import Markdown from '@theme/Markdown';
+import ParamsItem from '@theme/ParamsItem';
+import ThemeSchema from '@theme/Schema';
+import {DottedAnchorScope} from '@theme/utils/fieldAnchors';
+import loaders from '@generated/signalwire-spec-data/default/index';
+import {InSchemaList} from '@site/src/components/api/Variants';
+import {DiscriminatorIndex} from '@site/src/components/api/discriminators';
+import {listProp, lookupKey, truthyProp} from '../../../lib/spec/snippets';
+import type {JsonSchema, ParameterObject} from '../../../lib/spec/types';
+import type {Example, SpecData} from '../../../plugins/spec-data/data';
 import Lucide from '../icons/lucide';
 import {useAnchor} from '../utils/useAnchor';
 import styles from '../styles.module.css';
-import {listProp, splitApi, truthyProp} from '../../../lib/spec/snippets';
-import {useSpecLookup} from './data';
-import {SnippetFrame} from './frames';
-import {endpointRequest, endpointResponse, endpointSchema, schemaFields, warn, webhookPayload} from './render';
-import {slugify} from '../utils/slug';
 
-/** A spec problem never takes the page down: it renders nothing and logs why. */
-class SpecBoundary extends Component<{what: string; children: ReactNode}, {failed: boolean}> {
-  state = {failed: false};
-  static getDerivedStateFromError() {
-    return {failed: true};
-  }
-  componentDidCatch(error: Error) {
-    warn(`${this.props.what}: ${error.message}`);
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
+const loaded = new Map<string, Promise<unknown>>();
 
 /**
- * No <Suspense> here on purpose. React streams any boundary over ~12.8 KB out of place (a
- * placeholder plus content moved in by a script), which the Markdown export and non-JS readers
- * see as empty. The server has the spec before rendering (spec/data.ts), so nothing suspends
- * there; in the browser a first load suspends up to the root, and during hydration React keeps
- * the server HTML until the spec arrives.
+ * Suspends while the data loads. There is no <Suspense> around it on purpose: the server would move
+ * a large boundary to the end of the HTML, and in the browser the server's HTML stays until then.
  */
-function Spec({what, children}: {what: string; children: ReactNode}) {
-  return <SpecBoundary what={what}>{children}</SpecBoundary>;
+function useSpecData<T>(target: string, api?: string): T {
+  const key = lookupKey(target, api);
+  if (!loaded.has(key)) loaded.set(key, loaders[key]!().then((module) => module.default));
+  return use(loaded.get(key) as Promise<T>);
 }
 
-function notFound(what: string): null {
-  warn(`${what} not found in the OpenAPI specs.`);
-  return null;
-}
+type EndpointProps = {endpoint: string; api?: string; className?: string};
 
-// --- EndpointSchemaSnippet ----------------------------------------------------------------------
+const useEndpoint = <C extends keyof SpecData['endpoint']>(_component: C, {endpoint, api}: EndpointProps) =>
+  useSpecData<SpecData['endpoint'][C]>(endpoint, api);
 
-type EndpointProps = {endpoint?: string; api?: string; className?: string};
+// --- fields -------------------------------------------------------------------------------------
 
-function useEndpoint({endpoint, api}: EndpointProps) {
-  const target = splitApi(endpoint, api);
-  return useSpecLookup(target.api, (index) => index.findEndpoint(target.value));
-}
-
-function EndpointSchemaBody(props: EndpointProps & {selector?: string}) {
-  const found = useEndpoint(props);
-  if (!found) return notFound(`Endpoint "${props.endpoint}"`);
+/** The classes that the theme's and our styles for API pages apply to (theme/ApiItem/api-reference.css). */
+function Fields({className, id, children}: {className: string; id?: string; children: ReactNode}) {
   return (
-    <div className={clsx('fern-endpoint-schema-snippet', styles.schemaSnippet, props.className)}>
-      {endpointSchema(found.index, found.hit, props.selector)}
+    <div className={clsx('openapi-layout--modern sw-api-page', styles.schemaSnippet, className)} id={id}>
+      <div className="theme-api-markdown">{children}</div>
     </div>
   );
 }
 
+function Section({title, id, className, children}: {title: string; id: string; className?: string; children: ReactNode}) {
+  useAnchor(id);
+  return (
+    <section className={clsx('sw-api-section', className)} id={id}>
+      <h3 className="fern-endpoint-section-title">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function SchemaFields({schema, type, anchor}: {schema: JsonSchema; type: 'request' | 'response'; anchor: string}) {
+  // The theme would show the description of a union, and of nothing else.
+  const {description: _description, ...fields} = schema;
+  return (
+    <InSchemaList.Provider value="mounted">
+      <DiscriminatorIndex body={{content: {json: {schema: fields}}}}>
+        <DottedAnchorScope prefix={anchor}>
+          <div className="openapi-body__fields">
+            <ThemeSchema schema={fields} schemaType={type} />
+          </div>
+        </DottedAnchorScope>
+      </DiscriminatorIndex>
+    </InSchemaList.Provider>
+  );
+}
+
+const PARAMETERS: {in: ParameterObject['in']; id: string; title: string}[] = [
+  {in: 'path', id: 'path', title: 'Path parameters'},
+  {in: 'query', id: 'query', title: 'Query parameters'},
+  {in: 'header', id: 'headers', title: 'Headers'},
+];
+
 export function EndpointSchemaSnippet(props: EndpointProps & {selector?: string}) {
+  const {parameters, request, response} = useEndpoint('EndpointSchemaSnippet', props);
+  const {selector} = props;
+  const want = (part: string) => !selector || `${part}.`.startsWith(`${selector}.`) || selector.startsWith(`${part}.`);
   return (
-    <Spec what={`<EndpointSchemaSnippet endpoint="${props.endpoint}">`}>
-      <EndpointSchemaBody {...props} />
-    </Spec>
+    <Fields className={clsx('fern-endpoint-schema-snippet', props.className)}>
+      {PARAMETERS.map(({in: where, id, title}) => {
+        const params = parameters.filter((param) => param.in === where);
+        return params.length > 0 && want(`request.${id}`) ? (
+          <Section key={id} title={title} id={id}>
+            <DottedAnchorScope prefix={id}>
+              {params.map((param) => (
+                <ParamsItem key={param.name} param={param} />
+              ))}
+            </DottedAnchorScope>
+          </Section>
+        ) : null;
+      })}
+      {request?.schema && want('request.body') && (
+        <Section title="Request" id="request">
+          {request.description && <Markdown>{request.description}</Markdown>}
+          <SchemaFields schema={request.schema} type="request" anchor="request.body" />
+        </Section>
+      )}
+      {response && want('response.body') && (
+        <Section title="Response" id="response" className="sw-api-section--response">
+          <SchemaFields schema={response} type="response" anchor="response.body" />
+        </Section>
+      )}
+    </Fields>
   );
 }
-
-// --- EndpointRequestSnippet ---------------------------------------------------------------------
-
-function EndpointRequestBody(props: EndpointProps & {example?: string}) {
-  const found = useEndpoint(props);
-  if (!found) return notFound(`Endpoint "${props.endpoint}"`);
-  const {hit: match, index} = found;
-  const path = match.path.replace(/\{([^}]+)\}/g, ':$1');
-  const href = index.referenceUrl(match, slugify);
-  const header = (
-    <>
-      <span className={clsx('fern-endpoint-method', styles.method)} data-method={match.method.toLowerCase()}>
-        {match.method}
-      </span>
-      <span className={clsx('fern-endpoint-url', styles.endpointUrl)}>{path}</span>
-      <span className={styles.endpointSpacer} />
-      <span className={clsx('fern-endpoint-language', styles.endpointLanguage)}>cURL</span>
-      {href ? (
-        <Link to={href} className={clsx('fern-endpoint-reference-link', styles.endpointRefLink)} aria-label={`API reference for ${match.method} ${path}`}>
-          <Lucide name="external-link" />
-        </Link>
-      ) : null}
-    </>
-  );
-  return (
-    <SnippetFrame kind="fern-endpoint-request-snippet" header={header} className={props.className}>
-      {endpointRequest(index, match, props.example)}
-    </SnippetFrame>
-  );
-}
-
-export function EndpointRequestSnippet(props: EndpointProps & {example?: string}) {
-  return (
-    <Spec what={`<EndpointRequestSnippet endpoint="${props.endpoint}">`}>
-      <EndpointRequestBody {...props} />
-    </Spec>
-  );
-}
-
-// --- EndpointResponseSnippet --------------------------------------------------------------------
-
-function EndpointResponseBody(props: EndpointProps & {example?: string; highlight?: unknown}) {
-  const found = useEndpoint(props);
-  if (!found) return notFound(`Endpoint "${props.endpoint}"`);
-  const body = endpointResponse(found.hit, props.example, props.highlight);
-  if (!body) return null;
-  return (
-    <SnippetFrame kind="fern-endpoint-response-snippet" header={<span className={styles.snippetLabel}>Response</span>} className={props.className}>
-      {body}
-    </SnippetFrame>
-  );
-}
-
-export function EndpointResponseSnippet(props: EndpointProps & {example?: string; highlight?: unknown}) {
-  return (
-    <Spec what={`<EndpointResponseSnippet endpoint="${props.endpoint}">`}>
-      <EndpointResponseBody {...props} />
-    </Spec>
-  );
-}
-
-// --- WebhookPayloadSnippet ----------------------------------------------------------------------
-
-type WebhookProps = {webhook?: string; api?: string; className?: string};
-
-function WebhookPayloadBody({webhook, api, className}: WebhookProps) {
-  const target = splitApi(webhook, api);
-  const found = useSpecLookup(target.api, (index) => index.findWebhook(target.value));
-  if (!found) return notFound(`Webhook "${webhook}"`);
-  const {api: spec, name, operation} = found.hit;
-  // Fern frames the payload like a request snippet, headed "Payload".
-  return (
-    <SnippetFrame
-      kind="fern-endpoint-request-snippet fern-webhook-payload-snippet"
-      header={<span className={styles.snippetLabel}>Payload</span>}
-      className={className}>
-      {webhookPayload(spec, name, operation)}
-    </SnippetFrame>
-  );
-}
-
-export function WebhookPayloadSnippet(props: WebhookProps) {
-  return (
-    <Spec what={`<WebhookPayloadSnippet webhook="${props.webhook}">`}>
-      <WebhookPayloadBody {...props} />
-    </Spec>
-  );
-}
-
-// --- Schema -------------------------------------------------------------------------------------
 
 type SchemaProps = {
-  type?: string;
+  type: string;
   api?: string;
   exclude?: unknown;
   include?: unknown;
@@ -182,27 +132,91 @@ type SchemaProps = {
   className?: string;
 };
 
-function SchemaBody(props: SchemaProps) {
-  const target = splitApi(props.type, props.api);
-  const found = useSpecLookup(target.api, (index) => index.findSchema(target.value));
-  // Fern anchors the schema at its type name.
-  useAnchor(found ? target.value : undefined);
-  if (!found) return notFound(`Schema "${props.type}"`);
+/** The schema with only the properties that `keep` accepts. */
+function withProperties(schema: JsonSchema, keep: (name: string) => boolean): JsonSchema {
+  return {
+    ...schema,
+    ...(schema.properties && {properties: Object.fromEntries(Object.entries(schema.properties).filter(([name]) => keep(name)))}),
+    ...(schema.allOf && {allOf: schema.allOf.map((part) => withProperties(part, keep))}),
+  };
+}
+
+export function Schema({type, api, exclude, include, showDescription, description, className}: SchemaProps) {
+  const {schema} = useSpecData<SpecData['type']['Schema']>(type, api);
+  useAnchor(type);
+  const [excluded, included] = [listProp(exclude), listProp(include)];
   return (
-    <div className={clsx('fern-schema-snippet', styles.schemaSnippet, props.className)} id={target.value}>
-      {schemaFields(found.hit.api, found.hit.schema, target.value, {
-        exclude: listProp(props.exclude),
-        include: listProp(props.include),
-        description: truthyProp(props.showDescription) || truthyProp(props.description),
-      })}
+    <Fields className={clsx('fern-schema-snippet', className)} id={type}>
+      {(truthyProp(showDescription) || truthyProp(description)) && <Markdown>{schema.description}</Markdown>}
+      <SchemaFields
+        schema={withProperties(schema, (name) => !excluded?.includes(name) && (!included || included.includes(name)))}
+        type="response"
+        anchor={type}
+      />
+    </Fields>
+  );
+}
+
+// --- examples -----------------------------------------------------------------------------------
+
+function SnippetFrame({kind, header, className, children}: {kind: string; header: ReactNode; className?: string; children: ReactNode}) {
+  return (
+    <div className={clsx(kind, 'fern-endpoint-snippet', styles.endpointSnippet, className)}>
+      <div className={clsx('fern-endpoint-snippet-header', styles.endpointSnippetHeader)}>{header}</div>
+      <div className={clsx('fern-endpoint-snippet-body', styles.endpointSnippetBody)}>{children}</div>
     </div>
   );
 }
 
-export function Schema(props: SchemaProps) {
+/** The example with that key or summary, or the first one. */
+function pick(examples: Example[], wanted?: string): string {
+  const found = wanted ? examples.find(({name, summary}) => wanted === name || wanted === summary) : examples[0];
+  if (!found) throw new Error(`The OpenAPI spec has no example ${wanted ?? ''}`);
+  return found.code;
+}
+
+export function EndpointRequestSnippet(props: EndpointProps & {example?: string}) {
+  const {method, path, href, requests} = useEndpoint('EndpointRequestSnippet', props);
+  const url = path.replace(/\{([^}]+)\}/g, ':$1');
+  const header = (
+    <>
+      <span className={clsx('fern-endpoint-method', styles.method)} data-method={method.toLowerCase()}>
+        {method}
+      </span>
+      <span className={clsx('fern-endpoint-url', styles.endpointUrl)}>{url}</span>
+      <span className={styles.endpointSpacer} />
+      <span className={clsx('fern-endpoint-language', styles.endpointLanguage)}>cURL</span>
+      <Link to={href} className={clsx('fern-endpoint-reference-link', styles.endpointRefLink)} aria-label={`API reference for ${method} ${url}`}>
+        <Lucide name="external-link" />
+      </Link>
+    </>
+  );
   return (
-    <Spec what={`<Schema type="${props.type}">`}>
-      <SchemaBody {...props} />
-    </Spec>
+    <SnippetFrame kind="fern-endpoint-request-snippet" header={header} className={props.className}>
+      <CodeBlock language="bash">{pick(requests, props.example)}</CodeBlock>
+    </SnippetFrame>
+  );
+}
+
+const label = (text: string) => <span className={styles.snippetLabel}>{text}</span>;
+
+/** `highlight` is a line number, a list of them, or a range like "1-3,5". */
+export function EndpointResponseSnippet(props: EndpointProps & {example?: string; highlight?: number | number[] | string}) {
+  const {responses} = useEndpoint('EndpointResponseSnippet', props);
+  return (
+    <SnippetFrame kind="fern-endpoint-response-snippet" header={label('Response')} className={props.className}>
+      <CodeBlock language="json" metastring={props.highlight ? `{${String(props.highlight)}}` : undefined}>
+        {pick(responses, props.example)}
+      </CodeBlock>
+    </SnippetFrame>
+  );
+}
+
+export function WebhookPayloadSnippet({webhook, api, className}: {webhook: string; api?: string; className?: string}) {
+  const {payload} = useSpecData<SpecData['webhook']['WebhookPayloadSnippet']>(webhook, api);
+  return (
+    <SnippetFrame kind="fern-endpoint-request-snippet fern-webhook-payload-snippet" header={label('Payload')} className={className}>
+      <CodeBlock language="json">{payload}</CodeBlock>
+    </SnippetFrame>
   );
 }

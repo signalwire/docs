@@ -69,21 +69,13 @@ Code fence meta (after the language): `{N}` 2107, `title="…"` 206, `title="…
   before it. remark-fern gives each one a real heading (`h2`–`h6`, the Docusaurus `anchor` class).
   The Docusaurus TOC, hash links, and broken-anchor check then work without changes. A field
   before the page's first heading sits at the page's top TOC level.
-- **Spec components are expanded at build time,** not rendered from JSON in the browser. The
-  remark plugin reads `fern/apis/signalwire-rest/openapi.yaml` and
-  `fern/apis/compatibility/openapi.yaml` and writes plain MDX. Schema fields become `ParamField`s
-  and examples become fenced code, so the fields are in the HTML, in search, and in llms.txt. All
-  1021 spec components in the content resolve. The corpus run warned on none, and none rendered
-  empty.
-- **cURL output matches Fern byte for byte** on the call-queues page: the request line, header
-  order, 5-space continuation indent, `-u "<project_id>:<api_token>"`, path params written as
-  bare names, request bodies with required properties only (`-d '{}'` when none are required),
-  and response JSON with generated values (`"string"`) for fields with no example.
-  EndpointSchemaSnippet output on `video/streams/get` matches field by field (ids, types,
-  `Required`, `format: "uuid"`).
-- **API reference links** in request snippets are found by matching the kebab-cased operationId
-  (`retrieve_queue_member` → `/docs/apis/rest/queue-members/retrieve-queue-member`) against
-  `migration/live-urls.txt`. This avoids re-deriving Fern's API navigation.
+- **Spec components** draw their fields with the OpenAPI theme's schema components, as the reference
+  pages do. `src/plugins/spec-data` writes one small JSON module for each endpoint, webhook and
+  schema that a page names. A name that is not in the specs fails the build.
+- **cURL output matches Fern** on the call-queues page: the request line, header order, 5-space
+  continuation indent, `-u "<project_id>:<api_token>"`, and path params written as bare names.
+- **API reference links** in request snippets are the `x-sw-slug` that `yarn gen:api` writes on every
+  operation.
 - **`<Markdown src>` is inlined by remark-fern,** recursively, with the snippet's imports
   hoisted. It is not compiled as a separate module, because Docusaurus's MDX fallback loader
   (used for files outside the content dirs) applies no remark plugins.
@@ -160,9 +152,6 @@ so they couldn't be checked live.
   (`?explorer=true`). There is no explorer here, so the link is left out.
 - **"Show property path" button.** Fern's spec field headers have a small popover with the
   field's full path. It is not ported.
-- **One reference link missing.** `POST /api/relay/rest/phone_numbers/{id}/e911_address` (on
-  `platform/phone-numbers/e911`) has no page in `live-urls.txt`, so its snippet renders without
-  the link. The link appears once api-reference's URL list includes the page.
 - **`showDescription` on an object `<Schema>`** prints the schema description above the fields.
   Live, all five uses are unions or schemas with no description, and Fern shows none. So the
   object case is unverified.
