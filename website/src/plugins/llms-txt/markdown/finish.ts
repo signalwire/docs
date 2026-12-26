@@ -4,11 +4,10 @@
  * - Absolute links to this site become internal ones.
  * - `<Info>one line</Info>` has bare text in it, which becomes a paragraph.
  * - Neighbouring cards become one list.
- * - Backticks that MDX escaped, as generated reference tables do, become code again.
  * - Tables lose the columns that are empty in every row, and short rows get their missing cells.
  */
 import type {MdastNode} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {inlineCode, paragraph, plainText, text} from './mdast';
+import {paragraph, plainText} from './mdast';
 
 const SITE = /^https:\/\/signalwire\.com(?=\/docs(?:[/?#]|$))/;
 
@@ -28,14 +27,6 @@ function joinNeighbours(children: MdastNode[]): MdastNode[] {
     else if (!(node.type === 'thematicBreak' && previous?.type === 'thematicBreak')) out.push(node);
   }
   return out;
-}
-
-function codeInText(node: MdastNode): MdastNode[] {
-  if (node.type !== 'text' || !String(node.value).includes('`')) return [node];
-  return String(node.value)
-    .split(/`([^`\n]+)`/)
-    .map((part, i) => (i % 2 ? inlineCode(part) : text(part)))
-    .filter((part) => part.value);
 }
 
 const PHRASING = new Set(['text', 'inlineCode', 'emphasis', 'strong', 'delete', 'link', 'image', 'break', 'footnoteReference']);
@@ -80,7 +71,7 @@ export default function markdownFinish() {
     if (node.type === 'table') finishTable(node);
     if (!node.children) return;
     if (CONTAINERS.has(node.type)) node.children = wrapBareText(node.children);
-    node.children = joinNeighbours(node.children).flatMap(codeInText);
+    node.children = joinNeighbours(node.children);
     node.children.forEach(visit);
   };
   return (tree: unknown): void => {

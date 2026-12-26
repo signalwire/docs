@@ -11,12 +11,6 @@ const ENTRIES_SHOWN = 20;
 const CHANGELOG_DIR = fromSite('changelog');
 const META_FILE = fromSite('generated/changelog.json');
 
-/** The files the list page is made of. */
-export const changelogFiles = (): string[] =>
-  fs.existsSync(CHANGELOG_DIR)
-    ? [META_FILE, ...fs.readdirSync(CHANGELOG_DIR).filter((f) => /\.mdx?$/.test(f)).sort().map((f) => path.join(CHANGELOG_DIR, f))]
-    : [];
-
 interface Meta {
   routeBasePath: string;
   title: string;
@@ -31,10 +25,12 @@ export async function renderChangelogIndex(ctx: SourceContext): Promise<MdastRoo
   const meta = JSON.parse(fs.readFileSync(META_FILE, 'utf8')) as Meta;
   if (ctx.routePath !== `/docs/${meta.routeBasePath}`) return undefined;
 
-  const posts = changelogFiles()
-    .filter((f) => /\d{4}-\d{2}-\d{2}[^/]*\.mdx?$/.test(f))
+  const posts = fs
+    .readdirSync(CHANGELOG_DIR)
+    .filter((f) => /^\d{4}-\d{2}-\d{2}.*\.mdx?$/.test(f))
+    .sort()
     .reverse()
-    .map((f) => matter(fs.readFileSync(f, 'utf8')))
+    .map((f) => matter(fs.readFileSync(path.join(CHANGELOG_DIR, f), 'utf8')))
     .filter(({data}) => !data.unlisted && !data.draft);
   const intro = path.join(CHANGELOG_DIR, '_overview.mdx');
   const children: MdastNode[] = [heading(1, text(meta.title))];

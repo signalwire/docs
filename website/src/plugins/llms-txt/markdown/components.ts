@@ -1,7 +1,6 @@
 /**
  * How each MDX component reads in a Markdown export. src/theme/MDXComponents registers the same names
- * for the page; a component missing here falls back to the built HTML, which fails a full build
- * (`onSourceFallback` in config/llms-txt.ts). Add a rule for every new component.
+ * for the page. A component without a rule stops the build (`unknownComponents` in config/llms-txt.ts).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,8 +28,7 @@ async function inline(ctx: Context, value: string): Promise<MdastNode[]> {
 const paramField: ComponentHandler = async (node, ctx) => {
   const a = ctx.attributes(node);
   const name = dataOf(node).path || str(a.path) || str(a.query) || str(a.body) || str(a.header) || str(a.name) || '';
-  // Two pages have `toc={true}` typed inside the type string.
-  const type = str(a.type)?.replace(/\s*toc=\{true\}/, '');
+  const type = str(a.type);
   const facts: MdastNode[][] = [];
   if (a.deprecated === true || a.deprecated === 'true') facts.push([text('deprecated')]);
   if (a.required === true || a.required === 'true') facts.push([text('required')]);

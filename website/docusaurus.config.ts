@@ -1,9 +1,10 @@
 import type {Config, PluginModule, PluginOptions} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import {withLlmsTags} from '@signalwire/docusaurus-plugin-llms-txt';
 
 import {changelogPlugins} from './config/changelog';
 import {readFernPlatformSettings} from './config/fern-settings';
-import {llmsTxtOptions} from './config/llms-txt';
+import {llmsTxtPlugin} from './config/llms-txt';
 import {navbar} from './config/navbar';
 import {openapiPlugin, openapiThemeConfig} from './config/openapi';
 import {DOCS_PATH, IS_FIXTURE_BUILD, IS_FULL_BUILD, NAV_PATH, SIDEBAR_PATH, SNIPPETS_DIR, fromRepo, fromSite} from './config/paths';
@@ -12,7 +13,6 @@ import {typesense} from './config/search';
 import {sitemapOptions, sourceVcs} from './config/sitemap';
 import {customCss} from './config/stylesheets';
 import fernIcons, {type IconPluginOptions} from './src/components/fern/icons/plugin';
-import llmsTxt from './src/plugins/llms-txt';
 import navData from './src/plugins/nav-data';
 import specData from './src/plugins/spec-data';
 import specFiles from './src/plugins/spec-files';
@@ -61,11 +61,12 @@ const config: Config = {
 
   staticDirectories: ['static', ...(IS_FIXTURE_BUILD ? ['migration/fixtures/static'] : [])],
 
-  markdown: {
+  // <llms-only> and <llms-ignore> in MDX: content for the Markdown exports or for the page only.
+  markdown: withLlmsTags({
     format: 'mdx',
     mermaid: true,
     hooks: {onBrokenMarkdownLinks: onBroken, onBrokenMarkdownImages: onBroken},
-  },
+  }),
 
   presets: [
     [
@@ -107,7 +108,7 @@ const config: Config = {
     specFiles,
     openapiPlugin,
     ...changelogPlugins(),
-    plugin(llmsTxt, llmsTxtOptions),
+    llmsTxtPlugin,
   ],
 
   clientModules: [fromSite('src/clientModules/signupAttribution.ts')],

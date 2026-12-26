@@ -1,22 +1,19 @@
 /**
- * llms.txt and Markdown exports.
- *
- * Wraps @signalwire/docusaurus-plugin-llms-txt, which writes `<page>.md` for every page from
- * its MDX source and the specs (markdown/index.ts), and adds what it can't do:
+ * The llms.txt files, which @signalwire/docusaurus-plugin-llms-txt leaves to the site (config/llms-txt.ts):
  *
  * - /docs/llms.txt is fern/llms.txt, byte for byte (hand-maintained).
- * - llms.txt indexes per product, version, section and changelog (indexes.ts).
+ * - An index per product, version, section and changelog (indexes.ts).
  *
- * A wrapper, because Docusaurus runs every plugin's postBuild in parallel: the indexes quote the
- * exports, and the inner plugin writes an llms.txt of its own.
+ * markdown/ has the rules for the Markdown exports themselves.
  */
 import fs from 'node:fs/promises';
 import {existsSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import logger from '@docusaurus/logger';
-import type {AllContent, LoadContext, Plugin} from '@docusaurus/types';
-import type {PluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
+import type {LoadedPlugin} from '@docusaurus/types';
+import type {AfterExport} from '@signalwire/docusaurus-plugin-llms-txt/public';
 import {readFernPlatformSettings} from '../../../config/fern-settings';
+import {NAV_PATH} from '../../../config/paths';
 import {
   buildLlmsIndexes,
   markdownPreamble,
@@ -26,7 +23,15 @@ import {
   type NavLike,
   type SidebarItemLike,
 } from './indexes';
-import {markdownFromSource} from './markdown';
+
+const readNav = (): NavLike => JSON.parse(readFileSync(NAV_PATH, 'utf8')) as NavLike;
+
+/** The lines above the title of an export: product, version and the page directive. */
+export function createPreamble(): (permalink: string) => string {
+  const nav = readNav();
+  const {pageDirective} = readFernPlatformSettings();
+  return (permalink) => markdownPreamble(nav, permalink, pageDirective);
+}
 
 interface SiteContent {
   nav: NavLike;
@@ -37,15 +42,14 @@ interface SiteContent {
 
 type AnyRecord = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function readContent(allContent: AllContent): SiteContent {
-  const nav = ((allContent['signalwire-nav'] as AnyRecord | undefined)?.default ?? {products: []}) as NavLike;
-  const docsContent = (allContent['docusaurus-plugin-content-docs'] as AnyRecord | undefined)?.default as
-    | AnyRecord
-    | undefined;
-  const versions = (docsContent?.loadedVersions ?? []) as {docs: DocLike[]; sidebars: SiteContent['sidebars']}[];
-  const blogs = Object.values((allContent['docusaurus-plugin-content-blog'] ?? {}) as Record<string, AnyRecord>);
+function readContent(plugins: readonly LoadedPlugin[]): SiteContent {
+  const contentOf = (name: string): AnyRecord[] => plugins.filter((p) => p.name === name).map((p) => p.content as AnyRecord);
+  const versions = contentOf('docusaurus-plugin-content-docs').flatMap(
+    ({loadedVersions}) => loadedVersions as {docs: DocLike[]; sidebars: SiteContent['sidebars']}[],
+  );
+  const blogs = contentOf('docusaurus-plugin-content-blog');
   return {
-    nav,
+    nav: readNav(),
     docs: versions.flatMap((v) => v.docs),
     sidebars: Object.assign({}, ...versions.map((v) => v.sidebars)),
     changelogs: blogs.map((blog) => ({
@@ -58,8 +62,9 @@ function readContent(allContent: AllContent): SiteContent {
   };
 }
 
-/** Writes the root llms.txt and every index. The Markdown exports must be in `outDir` already. */
-async function writeLlmsFiles(outDir: string, baseUrl: string, content: SiteContent): Promise<void> {
+/** `afterExport`: writes the root llms.txt and every index, which quote the exports. */
+export const writeLlmsFiles: AfterExport = async ({outDir, baseUrl, plugins}) => {
+  const content = readContent(plugins);
   const settings = readFernPlatformSettings();
   /** /docs/ -> index.md, /docs/a/b -> a/b.md */
   const exportFile = (permalink: string): string =>
@@ -80,28 +85,4 @@ async function writeLlmsFiles(outDir: string, baseUrl: string, content: SiteCont
   }
   await fs.copyFile(settings.llmsTxtPath, path.join(outDir, 'llms.txt'));
   logger.info(`[llms-txt] root llms.txt and ${files.length} indexes written.`);
-}
-
-export default async function signalwireLlmsTxt(context: LoadContext, options: PluginOptions): Promise<Plugin<unknown>> {
-  const {default: llmsTxtPlugin} = await import('@signalwire/docusaurus-plugin-llms-txt');
-  const {pageDirective} = readFernPlatformSettings();
-  let content: SiteContent;
-  // Exports are written in postBuild, after allContentLoaded.
-  const preamble = (permalink: string): string => markdownPreamble(content.nav, permalink, pageDirective);
-  const inner = llmsTxtPlugin(context, {
-    ...options,
-    markdown: {...options.markdown, ...markdownFromSource({preamble})},
-  }) as Plugin<unknown>;
-
-  return {
-    ...inner,
-    async allContentLoaded(args) {
-      await inner.allContentLoaded?.(args);
-      content = readContent(args.allContent);
-    },
-    async postBuild(props) {
-      await inner.postBuild?.(props);
-      await writeLlmsFiles(props.outDir, props.baseUrl, content);
-    },
-  };
-}
+};

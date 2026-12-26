@@ -1,37 +1,23 @@
-import type {PluginOptions as LlmsTxtPluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {IS_FULL_BUILD} from './paths';
+import type {PluginConfig} from '@docusaurus/types';
+import type {PluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
+import {writeLlmsFiles} from '../src/plugins/llms-txt';
+import {markdownRules} from '../src/plugins/llms-txt/markdown';
 
-/** Routes that get no Markdown export (Docusaurus-only pages Fern never had). */
-const NO_EXPORT_ROUTES = ['/docs/search', '/docs/**/tags', '/docs/**/tags/**', '/docs/**/page/+([0-9])'];
-
-export const llmsTxtOptions: LlmsTxtPluginOptions = {
+const options = {
   logLevel: 1,
-  // A page that fails to convert is skipped with a warning, never a broken build.
-  onRouteError: 'warn',
-  onSectionError: 'warn',
-  runOnPostBuild: true,
+  onRouteError: 'throw',
   markdown: {
-    enableFiles: true,
-    // Links inside exports point at other exports (/docs/x.md), not at HTML pages.
-    relativePaths: true,
-    includeDocs: true,
-    includeVersionedDocs: true,
-    // The changelog is a blog instance; Fern serves .md for its entries too.
+    ...markdownRules,
+    unknownComponents: 'throw',
+    // The changelog.
     includeBlog: true,
-    includePages: false,
     includeGeneratedIndex: false,
-    excludeRoutes: NO_EXPORT_ROUTES,
-    // A component without a Markdown rule (src/plugins/llms-txt/markdown/components.ts) would be
-    // converted from the built HTML instead: worse text, so a full build stops there.
-    onSourceFallback: IS_FULL_BUILD ? 'throw' : 'warn',
+    excludeRoutes: ['/docs/search', '/docs/**/tags', '/docs/**/tags/**', '/docs/**/page/+([0-9])'],
+    // Padding a column to its widest cell only costs tokens.
+    remarkGfm: {tablePipeAlign: false},
   },
-  // The plugin in src/plugins/llms-txt replaces this file with fern/llms.txt.
-  llmsTxt: {
-    enableLlmsFullTxt: false,
-    includeDocs: true,
-    includeBlog: false,
-    includePages: false,
-    includeGeneratedIndex: false,
-    excludeRoutes: NO_EXPORT_ROUTES,
-  },
-};
+  llmsTxt: false,
+  afterExport: writeLlmsFiles,
+} satisfies PluginOptions;
+
+export const llmsTxtPlugin: PluginConfig = ['@signalwire/docusaurus-plugin-llms-txt', options];

@@ -17,7 +17,7 @@ type RelaySpec = (typeof RELAY_SPECS)[number];
 const relayFile = (name: RelaySpec): string => fromRepo(API_SPECS[name].spec);
 
 /** Every file the exports depend on besides the pages themselves. API pages hold their own operation. */
-export const specFiles = (): string[] => [...specPaths(), ...RELAY_SPECS.map(relayFile)];
+
 
 const memo = <T>(load: () => T): (() => T) => {
   let value: {v: T} | undefined;

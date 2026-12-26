@@ -1,6 +1,6 @@
 /**
- * Markdown exports from MDX source: everything SignalWire-specific that
- * @signalwire/docusaurus-plugin-llms-txt needs for `contentSource: 'source'`.
+ * What an export says that the plugin can't know: how our components, the API reference and the
+ * changelog list read as Markdown, and what stands above every page.
  *
  *   pages          prepass.ts → components.ts → finish.ts, with rules for the API reference (api-page.ts)
  *                  and for spec components (snippets.ts)
@@ -8,24 +8,13 @@
  *   changelog      changelog.ts                 the list page, which has no source file
  *   every page     envelope below: preamble, `# Title`, `> description`
  */
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import type {PluginOptions, SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {fromSite} from '../../../../config/paths';
-import {changelogFiles, renderChangelogIndex} from './changelog';
+import type {MarkdownOptions, SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public';
+import {createPreamble} from '..';
+import {renderChangelogIndex} from './changelog';
 import components from './components';
 import markdownFinish from './finish';
 import markdownPrepass from './prepass';
 import {renderRelayPage} from './relay-page';
-import {specFiles} from './specs';
-
-type MarkdownOptions = NonNullable<PluginOptions['markdown']>;
-
-export interface EnvelopeInput {
-  /** The lines above the title: product, version and the page directive. */
-  preamble: (routePath: string) => string;
-}
 
 const description = (ctx: SourceContext): string => {
   const value = [ctx.frontMatter.description, ctx.frontMatter.subtitle].find((v) => typeof v === 'string' && v.trim());
@@ -58,44 +47,13 @@ function envelope(markdown: string, ctx: SourceContext, preamble: string): strin
   return `${preamble}${head}\n${body && `\n${body}`}`;
 }
 
-/** Changes when anything besides the page itself changes what an export says. */
-function cacheKey(): string {
-  const sources = (dir: string): string[] =>
-    fs.readdirSync(dir, {recursive: true, encoding: 'utf8'}).filter((f) => /\.m?[tj]s$/.test(f)).sort().map((f) => path.join(dir, f));
-  const hash = crypto.createHash('sha256');
-  for (const file of [
-    ...specFiles(),
-    ...changelogFiles(),
-    fromSite('generated/nav.json'),
-    fromSite('../fern/docs.yml'),
-    fromSite('src/plugins/llms-txt/indexes.ts'),
-    fromSite('scripts/api-reference/lib/asyncapi-gen.mjs'),
-    fromSite('scripts/api-reference/lib/descriptions.mjs'),
-    ...sources(fromSite('src/lib/spec')),
-    ...sources(fromSite('src/plugins/llms-txt/markdown')),
-  ]) {
-    if (fs.existsSync(file)) hash.update(file).update(fs.readFileSync(file));
-  }
-  return hash.digest('hex').slice(0, 16);
-}
+const preamble = createPreamble();
 
-/** Plugin options for exports generated from source. */
-export function markdownFromSource(input: EnvelopeInput): Pick<MarkdownOptions, 'contentSource' | 'source' | 'beforeDefaultRemarkPlugins' | 'remarkGfm'> {
-  return {
-    contentSource: 'source',
-    source: {
-      components,
-      // Without this a component that has no rule stays in the Markdown as its tag.
-      unknownComponents: 'fallback',
-      remarkPlugins: [markdownPrepass],
-      renderPage: async (ctx) => renderRelayPage(ctx) ?? (await renderChangelogIndex(ctx)),
-      transformOutput: (markdown, ctx) => envelope(markdown, ctx, input.preamble(ctx.routePath)),
-      description: 'omit',
-      links: 'resolve',
-      cacheKey: cacheKey(),
-    },
-    beforeDefaultRemarkPlugins: [markdownFinish],
-    // Padding a column to its widest cell only costs tokens.
-    remarkGfm: {tablePipeAlign: false},
-  };
-}
+/** `markdown` options of the plugin. */
+export const markdownRules: MarkdownOptions = {
+  components,
+  mdxRemarkPlugins: [markdownPrepass],
+  renderPage: async (ctx) => renderRelayPage(ctx) ?? (await renderChangelogIndex(ctx)),
+  transformOutput: (markdown, ctx) => envelope(markdown, ctx, preamble(ctx.routePath)),
+  beforeDefaultRemarkPlugins: [markdownFinish],
+};

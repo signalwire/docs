@@ -7,11 +7,11 @@ How to run things: [`website/README.md`](../../README.md).
 
 | Fern feature | Docusaurus replacement | Where |
 |---|---|---|
-| `agents.llms-txt` root file | `fern/llms.txt` copied byte for byte to `build/llms.txt` at the end of the build (path read from `fern/docs.yml`) | `scripts/platform/llms-plugin.ts` |
+| `agents.llms-txt` root file | `fern/llms.txt` copied byte for byte to `build/llms.txt` at the end of the build (path read from `fern/docs.yml`) | `src/plugins/llms-txt/index.ts` |
 | Product, version, section and changelog `llms.txt` | Generated from nav.json, the sidebars and page `description` (fallback `subtitle`), at the paths Fern used | `scripts/platform/llms-indexes.ts` |
-| `<url>.md` page export | Written from the MDX source and the specs, through `@signalwire/docusaurus-plugin-llms-txt` (`contentSource: 'source'`) | `scripts/platform/markdown/`, `llms-plugin.ts` |
+| `<url>.md` page export | Written from the MDX source and the specs, through `@signalwire/docusaurus-plugin-llms-txt` | `scripts/platform/markdown/`, `llms-plugin.ts` |
 | `agents.page-directive` | Read from `fern/docs.yml`, printed at the top of every export and index | `scripts/platform/fern-settings.ts` |
-| `<llms-only>` / `<llms-ignore>` | The export drops `llms-ignore` and unwraps `llms-only`; the page never has `llms-only` text or a wrapper tag, in HTML or JS | the llms-txt plugin, on by default |
+| `<llms-only>` / `<llms-ignore>` | The export drops `llms-ignore` and unwraps `llms-only`; the page never has `llms-only` text or a wrapper tag, in HTML or JS | `withLlmsTags` around `markdown` in `docusaurus.config.ts` |
 | `Accept: text/markdown` | nginx `map` on `Accept`, plus `Vary: Accept` | `provisioning/nginx/nginx.conf` |
 | Page actions (copy page, view as Markdown, ChatGPT, Claude) | Style's toolbar; the custom entries from `fern/docs.yml` reach it in `customFields.platform.pageActions` | `src/theme/SignalWire/PageActions.tsx`, `config/platform.ts` |
 | Search (Fern Algolia + Ask AI) | Typesense DocSearch on SignalWire's server, on when the search key is set ([Search](#search)) | `scripts/platform/typesense.ts`, `src/theme/SearchBar/`, `deploy/search/`, `deploy/github/search-index.yml` |

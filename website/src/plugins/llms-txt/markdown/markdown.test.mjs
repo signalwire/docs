@@ -208,30 +208,32 @@ async function writePages() {
 }
 
 /** Exports pages with the plugin, as during a build, with our component rules. */
-function createExporter(pages) {
-  const plugin = path.dirname(require.resolve('@signalwire/docusaurus-plugin-llms-txt'));
-  const {createSourceProcessor} = load(`${plugin}/transformation/source-file-processor.js`);
-  const {getConfig} = load(`${plugin}/config/index.js`);
-  const routes = [...pages].map(([slug, file]) => ({path: `/docs${slug}`, htmlPath: `${slug}.html`, contentType: 'docs', isUnlisted: false, contentSelectors: [], sourceFilePath: file}));
-  const ignore = () => {};
-  const processor = createSourceProcessor({
-    config: getConfig({markdown: {contentSource: 'source', source: {components}}}),
-    siteConfig: {baseUrl: '/docs/'},
+async function exportPages(pages) {
+  const {default: llmsTxt} = await import('@signalwire/docusaurus-plugin-llms-txt');
+  const {DEFAULT_CONFIG} = require('@docusaurus/core/lib/server/configValidation');
+  const siteConfig = {...DEFAULT_CONFIG, title: 'Test', url: 'https://signalwire.com', baseUrl: '/docs/'};
+  const outDir = path.join(siteDir, 'build');
+  const docs = {name: 'docusaurus-plugin-content-docs', id: 'default'};
+  const options = {logLevel: 0, onRouteError: 'throw', markdown: {components, unknownComponents: 'throw'}, llmsTxt: false};
+  await llmsTxt({siteDir, siteConfig, outDir}, options).postBuild({
     siteDir,
-    outDir: path.join(siteDir, 'build'),
-    siteUrl: 'https://signalwire.com/docs/',
-    logger: {reportRouteError: ignore, error: ignore, warn: ignore, info: ignore, debug: ignore, success: ignore, report: ignore},
-    routeLookup: new Map(routes.map((r) => [r.path, r])),
-    sourceLookup: new Map(routes.map((r) => [path.join(siteDir, r.sourceFilePath), r])),
+    siteConfig,
+    outDir,
+    generatedFilesDir: path.join(siteDir, '.docusaurus'),
+    localizationDir: path.join(siteDir, 'i18n/en'),
+    plugins: [{name: docs.name, options: {id: docs.id, path: '.'}}],
+    routes: [...pages].map(([slug, file]) => ({
+      path: `/docs${slug}`,
+      exact: true,
+      component: '@theme/DocItem',
+      plugin: docs,
+      metadata: {sourceFilePath: file},
+    })),
   });
-  return async (slug) => {
-    const result = await processor.process(routes.find((r) => r.path === `/docs${slug}`));
-    assert.equal(result.kind, 'source', JSON.stringify(result));
-    return fs.readFileSync(path.join(siteDir, 'build', result.doc.markdownFile), 'utf8');
-  };
+  return (slug) => fs.readFileSync(path.join(outDir, `${slug}.md`), 'utf8');
 }
 
-const exported = writePages().then(createExporter);
+const exported = writePages().then(exportPages);
 const page = async (slug) => (await exported)(slug);
 
 /** The text under a heading, up to the next one of the same level or above. */
