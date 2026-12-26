@@ -15,8 +15,8 @@
  *              (migration/fixtures/markdown/golden.json)
  *
  * Usage (from website/):
- *   node scripts/platform/check-markdown.mjs [--build build]
- *   node scripts/platform/check-markdown.mjs --write-golden <folder of Fern exports>
+ *   node scripts/verify/markdown.mjs [--build build]
+ *   node scripts/verify/markdown.mjs --write-golden <folder of Fern exports>
  *
  * Exit codes: 0 clean, 1 errors, 2 usage error.
  */
@@ -185,7 +185,7 @@ function writeGolden(dir) {
 }
 
 const GOLDEN_ABOUT =
-  'Fields and headings of 40 Markdown exports as Fern served them in December 2026. scripts/platform/check-markdown.mjs compares ours with them.';
+  'Fields and headings of 40 Markdown exports as Fern served them in December 2026. scripts/verify/markdown.mjs compares ours with them.';
 
 /** Where our export says something else on purpose. */
 const GOLDEN_EXCEPTIONS = {

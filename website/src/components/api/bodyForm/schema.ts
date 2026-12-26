@@ -45,11 +45,12 @@ function baseType(s: Schema): string | undefined {
   return t;
 }
 
-/** The schemas a union offers. A nullable number carries its `minimum` beside the union, so each one gets it. */
+/** The schemas a union offers. A nullable schema (scripts/api-reference folds `X | null` into one) offers null last. */
 export function variantsOf(s: Schema | undefined): Schema[] | null {
   const list: Schema[] | undefined = s?.oneOf ?? s?.anyOf;
-  if (!list?.length) return null;
-  return s!.minimum === undefined ? list : list.map((v) => ({minimum: s!.minimum, ...v}));
+  if (!s?.nullable) return list?.length ? list : null;
+  const {nullable: _nullable, ...own} = s;
+  return [...(list?.length ? list : [own]), {type: 'null'}];
 }
 
 export function kindOf(s: Schema | undefined): Kind {

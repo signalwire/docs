@@ -128,7 +128,7 @@ function flattenCells(node: MdastNode): void {
   const content = node.children.filter((c) => !isBlank(c));
   const lost = content.find((c) => isElement(c, 'Icon') && !iconWord(c));
   if (lost && content.every((c) => isElement(c, 'Icon'))) {
-    throw new Error(`icon "${iconName(lost)}" is alone in a table cell; add its meaning to ICON_WORDS in scripts/platform/markdown/prepass.ts`);
+    throw new Error(`icon "${iconName(lost)}" is alone in a table cell; add its meaning to ICON_WORDS in src/plugins/llms-txt/markdown/prepass.ts`);
   }
 }
 

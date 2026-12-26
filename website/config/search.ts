@@ -60,8 +60,6 @@ const searchParameters = {
   include_fields: [...HIERARCHY, 'content', 'anchor', 'url', 'type', 'id', 'breadcrumb', 'tags'].join(','),
 };
 
-export const TYPESENSE_THEME = 'docusaurus-theme-search-typesense';
-
 /** themeConfig.typesense. */
 export const typesense = {
   typesenseCollectionName: COLLECTION,

@@ -2,9 +2,9 @@
  * Spec snippets (`<EndpointSchemaSnippet>`, `<Schema>` ...) as Markdown field lists and examples.
  * Props and lookups are those of src/components/fern/spec.
  */
-import type {EndpointMatch, ParameterObject} from '../../../src/lib/spec/types';
-import type {SpecIndex} from '../../../src/lib/spec/specIndex';
-import {resolve} from '../../../src/lib/spec/schema';
+import type {EndpointMatch, ParameterObject} from '../../../lib/spec/types';
+import type {SpecIndex} from '../../../lib/spec/specIndex';
+import {resolve} from '../../../lib/spec/schema';
 import {
   curl,
   exampleValue,
@@ -14,7 +14,7 @@ import {
   splitApi,
   successResponse,
   truthyProp,
-} from '../../../src/lib/spec/snippets';
+} from '../../../lib/spec/snippets';
 import {FieldRenderer} from './fields';
 import {snippetIndex} from './specs';
 import {blocks, code, descriptionMarkdown, fence, json} from './text';

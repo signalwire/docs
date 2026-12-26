@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import {foldNullable} from './lib/descriptions.mjs';
 import {openapiPackages} from './lib/ir.mjs';
 import {resolveLayout, toSidebarItems} from './lib/layout.mjs';
 import {apiSpecs} from './lib/openapi-gen.mjs';
@@ -175,4 +176,22 @@ test('a webhook is found by its operationId, and `api` picks between two APIs', 
 test('a target that is not in the specs stops the build', () => {
   assert.throws(() => lookUp('<EndpointSchemaSnippet endpoint="GET /api/nothing" />'), /GET \/api\/nothing.*not in the OpenAPI specs/);
   assert.throws(() => lookUp('<Schema type="Nothing" />'), /Nothing.*not in the OpenAPI specs/);
+});
+
+test('`X | null` is drawn as a nullable X', () => {
+  const nullable = (schema, own) => ({anyOf: [schema, {type: 'null'}], ...own});
+  const properties = {
+    id: nullable({type: 'string', format: 'uuid'}, {description: 'The parent.'}),
+    status: nullable(ref('Status')),
+    size: nullable({type: 'integer'}, {minimum: 1}),
+    either: {anyOf: [text, {type: 'integer'}]},
+  };
+  const doc = {components: {schemas: {Widget: {properties}, Status: {type: 'string', enum: ['on', 'off'], description: 'The state.'}}}};
+  foldNullable(doc);
+  assert.deepEqual(doc.components.schemas.Widget.properties, {
+    id: {type: 'string', format: 'uuid', description: 'The parent.', nullable: true},
+    status: {type: 'string', enum: ['on', 'off'], description: 'The state.', nullable: true},
+    size: {type: 'integer', minimum: 1, nullable: true},
+    either: {anyOf: [text, {type: 'integer'}]},
+  });
 });

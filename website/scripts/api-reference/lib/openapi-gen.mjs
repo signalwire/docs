@@ -5,12 +5,12 @@
  *   api-docs/specs/<api>.json                   the whole API, for the guides and the Markdown exports
  *   api-docs/api-reference/<api>/<folder>.json  the operations of docs/api-reference/<api>/<folder>
  * The plugin names a page after its operationId and writes all pages of a spec to one folder, so a
- * spec per folder gives every page its place. config/api-reference.ts has the plugin's options.
+ * spec per folder gives every page its place. config/openapi.ts has the plugin's options.
  */
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
-import {fixExplorerLinks, shareTypeDescriptions} from './descriptions.mjs';
+import {foldNullable, shareTypeDescriptions} from './descriptions.mjs';
 import {fromSite, writeJson} from './util.mjs';
 
 const require = createRequire(import.meta.url);
@@ -77,9 +77,10 @@ export function apiSpecs({apiNode, spec, specFile, pages}) {
   }
   full.components = usedComponents(full);
   shareTypeDescriptions(full);
-  fixExplorerLinks(full);
   const files = {[`api-docs/specs/${apiName}.json`]: full};
-  for (const [folder, folderPages] of folders) files[`api-docs/${folder}.json`] = specFor(full, folderPages);
+  const drawn = structuredClone(full);
+  foldNullable(drawn);
+  for (const [folder, folderPages] of folders) files[`api-docs/${folder}.json`] = specFor(drawn, folderPages);
   return {docIds, files};
 }
 

@@ -15,8 +15,8 @@
  *   warn   an index linked from fern/llms.txt is not in the build (normal for the fixture build)
  *
  * Usage (from website/):
- *   node scripts/platform/check-build.mjs                 # build/ with the nav the build used
- *   node scripts/platform/check-build.mjs --build build --nav generated/nav.json
+ *   node scripts/verify/build.mjs                 # build/ with the nav the build used
+ *   node scripts/verify/build.mjs --build build --nav generated/nav.json
  *
  * The nav defaults follow the build: NAV_PATH, else the fixture sample when
  * DOCS_PATH points into migration/fixtures, else generated/nav.json.
@@ -31,7 +31,7 @@ const REPO_ROOT = path.resolve(SITE_DIR, '..');
 const ORIGIN = 'https://signalwire.com';
 const HOME = '/docs';
 const GTM_CONTAINER_ID = 'GTM-567VSN6';
-/** Docusaurus-only routes that get no export (matches NO_EXPORT_ROUTES in config/platform.ts). */
+/** Docusaurus-only routes that get no export (matches NO_EXPORT_ROUTES in config/llms-txt.ts). */
 const NO_EXPORT = [/^search$/, /(^|\/)tags(\/|$)/, /(^|\/)page\/\d+$/, /^404$/, /(^|\/)(archive|authors)(\/|$)/];
 
 function parseArgs(argv) {

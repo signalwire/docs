@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import type {MdastNode, MdastRoot, SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {fromSite} from '../../../config/paths';
+import {fromSite} from '../../../../config/paths';
 import {heading, paragraph, text} from './mdast';
 
 const ENTRIES_SHOWN = 20;

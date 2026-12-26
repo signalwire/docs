@@ -10,7 +10,7 @@ import path from 'node:path';
 import type {Plugin} from '@docusaurus/types';
 import {parse} from 'yaml';
 import {fromRepo} from '../../config/paths';
-import {API_SPECS} from '../api-reference/lib/fern-nav.mjs';
+import {API_SPECS} from '../../scripts/api-reference/lib/fern-nav.mjs';
 
 export interface SpecFile {
   kind: 'OpenAPI' | 'AsyncAPI';

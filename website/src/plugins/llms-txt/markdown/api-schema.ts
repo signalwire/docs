@@ -4,8 +4,8 @@
  * circular one as the string `circular(<name>)`.
  */
 import {formatSchema, formatSchemaField} from 'docusaurus-plugin-openapi-docs/lib/markdownExport/schema';
-import {withUnsaid} from '../../api-reference/lib/descriptions.mjs';
-import type {JsonSchema} from '../../../src/lib/spec/types';
+import {withUnsaid} from '../../../../scripts/api-reference/lib/descriptions.mjs';
+import type {JsonSchema} from '../../../lib/spec/types';
 import {descriptionMarkdown} from './text';
 
 const ONE = ['items', 'additionalProperties', 'not', 'contains', 'propertyNames', 'if', 'then', 'else'] as const;
@@ -45,16 +45,6 @@ export function tidy(input: unknown): unknown {
   // "No other properties", which the formatter would print as JSON.
   if (JSON.stringify(schema.unevaluatedProperties) === '{"not":{}}') delete schema.unevaluatedProperties;
 
-  for (const key of ['oneOf', 'anyOf'] as const) {
-    const branches = schema[key];
-    const [only, ...others] = branches?.filter((b) => b.type !== 'null') ?? [];
-    if (!only || others.length || branches!.length !== 2 || typeof only !== 'object') continue;
-    // `T | null` reads as a nullable T.
-    const {[key]: _union, ...outer} = schema;
-    const nullable: JsonSchema = {...only, ...outer, nullable: true};
-    describe(nullable, only);
-    return nullable;
-  }
   // The formatter goes straight to the fields of an item that has any.
   const {items} = schema;
   if (items && [items.properties, items.items, items.oneOf, items.anyOf, items.allOf].some(Boolean)) describe(schema, items);

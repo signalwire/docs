@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {PluginOptions, SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {fromSite} from '../../../config/paths';
+import {fromSite} from '../../../../config/paths';
 import {changelogFiles, renderChangelogIndex} from './changelog';
 import components from './components';
 import markdownFinish from './finish';
@@ -68,11 +68,11 @@ function cacheKey(): string {
     ...changelogFiles(),
     fromSite('generated/nav.json'),
     fromSite('../fern/docs.yml'),
-    fromSite('scripts/platform/llms-indexes.ts'),
+    fromSite('src/plugins/llms-txt/indexes.ts'),
     fromSite('scripts/api-reference/lib/asyncapi-gen.mjs'),
     fromSite('scripts/api-reference/lib/descriptions.mjs'),
     ...sources(fromSite('src/lib/spec')),
-    ...sources(fromSite('scripts/platform/markdown')),
+    ...sources(fromSite('src/plugins/llms-txt/markdown')),
   ]) {
     if (fs.existsSync(file)) hash.update(file).update(fs.readFileSync(file));
   }

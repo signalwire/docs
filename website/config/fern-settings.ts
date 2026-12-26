@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {parse} from 'yaml';
-import {fromRepo} from '../../config/paths';
+import {fromRepo} from './paths';
 
 export interface FernPlatformSettings {
   /** Absolute path of fern/docs.yml (or FERN_DOCS_YML). */
@@ -52,20 +52,20 @@ export function readFernPlatformSettings(): FernPlatformSettings {
     : fromRepo('fern/docs.yml');
   if (!fs.existsSync(docsYmlPath)) {
     throw new Error(
-      `[platform] ${docsYmlPath} not found. The llms.txt page directive and root llms.txt ` +
+      `[fern-settings] ${docsYmlPath} not found. The llms.txt page directive and root llms.txt ` +
         'are read from fern/docs.yml until cutover; set FERN_DOCS_YML or move them into website/.',
     );
   }
   const yml = parse(fs.readFileSync(docsYmlPath, 'utf8')) as FernDocsYml;
   const pageDirective = (yml.agents?.['page-directive'] ?? '').replace(/\s+/g, ' ').trim();
   if (!pageDirective) {
-    throw new Error(`[platform] agents.page-directive is missing from ${docsYmlPath}.`);
+    throw new Error(`[fern-settings] agents.page-directive is missing from ${docsYmlPath}.`);
   }
   const llmsTxtPath = process.env.FERN_LLMS_TXT
     ? path.resolve(process.env.FERN_LLMS_TXT)
     : path.resolve(path.dirname(docsYmlPath), yml.agents?.['llms-txt'] ?? './llms.txt');
   if (!fs.existsSync(llmsTxtPath)) {
-    throw new Error(`[platform] root llms.txt not found at ${llmsTxtPath}.`);
+    throw new Error(`[fern-settings] root llms.txt not found at ${llmsTxtPath}.`);
   }
   const customPageActions = (yml['page-actions']?.options?.custom ?? []).map(({title, subtitle, icon, url}) => ({
     title,

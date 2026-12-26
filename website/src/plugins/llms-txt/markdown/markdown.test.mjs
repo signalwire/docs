@@ -13,13 +13,13 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {deflateSync} from 'node:zlib';
-import {fixExplorerLinks, shareTypeDescriptions} from '../../api-reference/lib/descriptions.mjs';
+import {foldNullable, shareTypeDescriptions} from '../../../../scripts/api-reference/lib/descriptions.mjs';
 
 // The exporter is TypeScript with extensionless imports. Docusaurus loads it through jiti too.
 const require = createRequire(import.meta.url);
 const load = require('jiti')(fileURLToPath(import.meta.url), {interopDefault: true, cache: false});
 const {default: components} = load('./components.ts');
-const {createApiPageMD} = load('../../api-reference/api-page.ts');
+const {createApiPageMD} = load('../../../../scripts/api-reference/api-page.ts');
 const {renderChannel} = load('./relay-page.ts');
 const {parseRelayApi} = load('./specs.ts');
 const {descriptionMarkdown} = load('./text.ts');
@@ -50,7 +50,7 @@ const doc = {
         operationId: 'update_widget',
         tags: ['Widgets'],
         summary: 'Update widget',
-        description: 'Changes a widget. See [the callback](#tag/widgets/webhook/widgetStatus).\n\n<Warning title="Careful">\nThis cannot be undone.\n</Warning>',
+        description: 'Changes a widget. See [the callback](/docs/apis/rest/widgets/webhooks/widget-status).\n\n<Warning title="Careful">\nThis cannot be undone.\n</Warning>',
         parameters: [{name: 'notify', in: 'query', description: 'Whether to send an email.', schema: {type: 'boolean', default: false}}],
         requestBody: jsonBody(ref('WidgetUpdate')),
         responses: {
@@ -192,7 +192,7 @@ async function writePages() {
   const {readOpenapiFiles, processOpenapiFiles} = require('docusaurus-plugin-openapi-docs/lib/openapi/openapi');
   const {loadMarkdownParser, runWithExternalization} = require('docusaurus-plugin-openapi-docs/lib/markdown/utils');
   shareTypeDescriptions(doc);
-  fixExplorerLinks(doc);
+  foldNullable(doc);
   const specFile = path.join(siteDir, 'spec.json');
   fs.writeFileSync(specFile, JSON.stringify(doc));
   const [items] = await processOpenapiFiles(await readOpenapiFiles(specFile), {}, {});
@@ -275,7 +275,7 @@ test('an error lists its JSON fields and its plain text form', async () => {
   assert.match(error, /`text\/plain` body: `string` \(possible values: `Unauthorized`\)/);
 });
 
-test('callouts become blockquotes, and links for the old API explorer go to the page', async () => {
+test('callouts become blockquotes, and links to pages go to their exports', async () => {
   const md = await page('/apis/rest/widgets/update-widget');
   assert.match(md, /^> \*\*Warning: Careful\*\*\n>\n> This cannot be undone\.$/m);
   assert.match(md, /\[the callback\]\(\/docs\/apis\/rest\/widgets\/webhooks\/widget-status\.md\)/);

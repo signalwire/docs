@@ -1,5 +1,6 @@
 /**
- * Descriptions in the OpenAPI specs, completed before the pages are generated.
+ * Descriptions in the OpenAPI specs, completed before the pages are generated, and nullable types in
+ * the form the theme can draw.
  *
  * openapi-docs replaces each `$ref` with the type it names. Where a field has a description of its own,
  * the type's is dropped, though it often says what the values mean.
@@ -57,15 +58,20 @@ export function shareTypeDescriptions(spec) {
 }
 
 /**
- * Links written for the old API explorer: `#tag/<tag>/webhook/<key>` becomes the webhook's page, and
- * `#schema/<name>`, which has no page, its text.
+ * Writes `anyOf: [X, {type: 'null'}]`, which is how TypeSpec writes `X | null`, as X with
+ * `nullable: true`. The theme calls any `anyOf` an "object" and lists null as a variant, and draws
+ * `nullable` as a label next to the type.
  */
-export function fixExplorerLinks(spec) {
-  const page = (key) => Object.values(spec.webhooks?.[key] ?? {})[0]?.['x-sw-slug'];
+export function foldNullable(spec) {
+  const {schemas = {}} = spec.components ?? {};
   walk(spec, (node) => {
-    if (typeof node.description !== 'string') return;
-    node.description = node.description
-      .replace(/\[([^\]]+)\]\(#schema\/[^)]*\)/g, '$1')
-      .replace(/\(#tag\/[^)/]+\/webhook\/(\w+)\)/g, (link, key) => (page(key) ? `(/docs${page(key)})` : link));
+    if (!Array.isArray(node.anyOf) || node.anyOf.length !== 2) return;
+    const [type, other] = node.anyOf[0].type === 'null' ? node.anyOf.toReversed() : node.anyOf;
+    if (other.type !== 'null') return;
+    const named = type.$ref ? schemas[type.$ref.replace('#/components/schemas/', '')] : type;
+    const {anyOf: _anyOf, ...own} = node;
+    const description = own.description ? withUnsaid(own.description, named.description) : named.description;
+    delete node.anyOf;
+    Object.assign(node, named, own, {nullable: true}, description && {description});
   });
 }

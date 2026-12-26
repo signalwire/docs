@@ -3,7 +3,7 @@
  *
  * Differences from the original:
  * - Renders nothing when search is off (no `themeConfig.typesense`, see
- *   scripts/platform/typesense.ts). This file is used either way.
+ *   config/search.ts). This file is used either way.
  * - The search button is an outlined field with a "/" hint, an icon on phones.
  * - Each hit shows where it lives ("Python › Relay › Call"), because many reference
  *   pages share a title: every SDK has a `record`.

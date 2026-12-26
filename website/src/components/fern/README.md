@@ -43,7 +43,7 @@ becomes Docusaurus meta (`title="…"`), raw asset paths get the `/docs` base, a
 - **`<ParamField toc>`** is accepted and ignored: Fern's "On this page" never lists fields.
 - **`<llms-only>` / `<llms-ignore>`** need no component: the llms-txt plugin applies them before
   MDX runs, so the page never sees the tags.
-- **A new component needs a Markdown rule** in `scripts/platform/markdown/components.ts`, or the full
+- **A new component needs a Markdown rule** in `src/plugins/llms-txt/markdown/components.ts`, or the full
   build stops at the first page that uses it.
 
 ## Classes and attributes

@@ -1,12 +1,12 @@
 /**
  * How each MDX component reads in a Markdown export. src/theme/MDXComponents registers the same names
  * for the page; a component missing here falls back to the built HTML, which fails a full build
- * (`onSourceFallback` in config/platform.ts). Add a rule for every new component.
+ * (`onSourceFallback` in config/llms-txt.ts). Add a rule for every new component.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import type {ComponentHandler, ComponentRule, MdastNode, MdxJsxElement} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {SNIPPETS_DIR} from '../../../config/paths';
+import {SNIPPETS_DIR} from '../../../../config/paths';
 import {apiComponents} from './api-page';
 import {blockquote, heading, inlineCode, paragraph, strong, text} from './mdast';
 import {iconWord, type PrepassData} from './prepass';

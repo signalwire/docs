@@ -3,7 +3,7 @@
  * nest under one.
  */
 
-import {BLOCK_LINE} from '../../api-reference/lib/descriptions.mjs';
+import {BLOCK_LINE} from '../../../../scripts/api-reference/lib/descriptions.mjs';
 
 const CALLOUT = /^<(Note|Warning|Info|Tip|Check|Error|Success)(?:\s+title="([^"]*)")?\s*>\s*([\s\S]*?)\s*<\/\1>\s*$/gm;
 

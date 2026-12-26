@@ -5,7 +5,7 @@
  * its MDX source and the specs (markdown/index.ts), and adds what it can't do:
  *
  * - /docs/llms.txt is fern/llms.txt, byte for byte (hand-maintained).
- * - llms.txt indexes per product, version, section and changelog (llms-indexes.ts).
+ * - llms.txt indexes per product, version, section and changelog (indexes.ts).
  *
  * A wrapper, because Docusaurus runs every plugin's postBuild in parallel: the indexes quote the
  * exports, and the inner plugin writes an llms.txt of its own.
@@ -16,7 +16,7 @@ import path from 'node:path';
 import logger from '@docusaurus/logger';
 import type {AllContent, LoadContext, Plugin} from '@docusaurus/types';
 import type {PluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {readFernPlatformSettings} from './fern-settings';
+import {readFernPlatformSettings} from '../../../config/fern-settings';
 import {
   buildLlmsIndexes,
   markdownPreamble,
@@ -25,7 +25,7 @@ import {
   type DocLike,
   type NavLike,
   type SidebarItemLike,
-} from './llms-indexes';
+} from './indexes';
 import {markdownFromSource} from './markdown';
 
 interface SiteContent {
@@ -72,14 +72,14 @@ async function writeLlmsFiles(outDir: string, baseUrl: string, content: SiteCont
       return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
     },
   });
-  for (const w of warnings) logger.warn(`[platform] llms-txt: ${w}`);
+  for (const w of warnings) logger.warn(`[llms-txt] ${w}`);
   for (const file of files) {
     const target = path.join(outDir, file.urlPath.slice(baseUrl.length));
     await fs.mkdir(path.dirname(target), {recursive: true});
     await fs.writeFile(target, file.content);
   }
   await fs.copyFile(settings.llmsTxtPath, path.join(outDir, 'llms.txt'));
-  logger.info(`[platform] llms-txt: root llms.txt and ${files.length} indexes written.`);
+  logger.info(`[llms-txt] root llms.txt and ${files.length} indexes written.`);
 }
 
 export default async function signalwireLlmsTxt(context: LoadContext, options: PluginOptions): Promise<Plugin<unknown>> {

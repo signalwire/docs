@@ -11,7 +11,7 @@ import fs from 'node:fs/promises';
 import type {VcsConfig} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import {DEFAULT_PARSE_FRONT_MATTER, getVcsPreset} from '@docusaurus/utils';
-import {fromRepo, fromSite} from '../../config/paths';
+import {fromRepo, fromSite} from './paths';
 
 type SitemapOptions = NonNullable<Exclude<Preset.Options['sitemap'], false>>;
 

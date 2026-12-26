@@ -13,10 +13,10 @@
 import {STATUS_CODES} from 'node:http';
 import {inflateSync} from 'node:zlib';
 import type {ComponentHandler, SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {curl, jsonMedia, serverUrl} from '../../../src/lib/spec/snippets';
-import {SpecIndex} from '../../../src/lib/spec/specIndex';
-import type {EndpointMatch, LoadedApi, MediaType, OpenApiDoc, OperationObject, ParameterObject} from '../../../src/lib/spec/types';
-import {withUnsaid} from '../../api-reference/lib/descriptions.mjs';
+import {curl, jsonMedia, serverUrl} from '../../../lib/spec/snippets';
+import {SpecIndex} from '../../../lib/spec/specIndex';
+import type {EndpointMatch, LoadedApi, MediaType, OpenApiDoc, OperationObject, ParameterObject} from '../../../lib/spec/types';
+import {withUnsaid} from '../../../../scripts/api-reference/lib/descriptions.mjs';
 import {bodyMarkdown, fieldMarkdown, tidy, variantsOf, type Variant} from './api-schema';
 import {receivedExamples, requestExamples, type Example} from './examples';
 import {blocks, code, descriptionMarkdown, fence, json, oneLine} from './text';

@@ -6,11 +6,11 @@
  */
 import fs from 'node:fs';
 import {load as loadYaml} from 'js-yaml';
-import {fromRepo} from '../../../config/paths';
-import {API_SPECS} from '../../api-reference/lib/fern-nav.mjs';
-import {SpecIndex} from '../../../src/lib/spec/specIndex';
-import {loadApis, specPaths} from '../../../src/lib/spec/specs';
-import type {JsonSchema, LoadedApi, OpenApiDoc} from '../../../src/lib/spec/types';
+import {fromRepo} from '../../../../config/paths';
+import {API_SPECS} from '../../../../scripts/api-reference/lib/fern-nav.mjs';
+import {SpecIndex} from '../../../lib/spec/specIndex';
+import {loadApis, specPaths} from '../../../lib/spec/specs';
+import type {JsonSchema, LoadedApi, OpenApiDoc} from '../../../lib/spec/types';
 
 export const RELAY_SPECS = ['relay-server', 'relay-client'] as const;
 type RelaySpec = (typeof RELAY_SPECS)[number];

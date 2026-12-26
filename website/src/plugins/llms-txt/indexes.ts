@@ -2,7 +2,7 @@
  * Builds the Fern-style llms.txt indexes and Markdown-export preambles.
  *
  * Pure functions over data the docs and blog plugins already loaded (nav.json,
- * the processed sidebars, doc and blog metadata). The plugin in llms-plugin.ts
+ * the processed sidebars, doc and blog metadata). The plugin in index.ts
  * calls them from postBuild and writes the results into the build folder.
  *
  * Shape matched against the live Fern output (December 2026), for example
@@ -25,10 +25,10 @@
  * sits at the URL of the section's own page, else at its nav slug path.
  *
  * migration/live-llms-indexes.txt holds the paths Fern served before the move;
- * scripts/platform/check-build.mjs checks them. Differences: migration/notes/platform.md.
+ * scripts/verify/build.mjs checks them. Differences: migration/notes/platform.md.
  */
 
-import {specsFor, type SpecFile} from './spec-files';
+import {specsFor, type SpecFile} from '../spec-files';
 
 export const SITE_ORIGIN = 'https://signalwire.com';
 

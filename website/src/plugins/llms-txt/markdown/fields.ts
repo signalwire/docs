@@ -13,9 +13,9 @@
  *
  * References, nullability and unions are resolved by src/lib/spec, as on the page.
  */
-import type {JsonSchema, LoadedApi, ParameterObject} from '../../../src/lib/spec/types';
-import {resolve, unionVariants, type Resolved} from '../../../src/lib/spec/schema';
-import {unsaid} from '../../api-reference/lib/descriptions.mjs';
+import type {JsonSchema, LoadedApi, ParameterObject} from '../../../lib/spec/types';
+import {resolve, unionVariants, type Resolved} from '../../../lib/spec/schema';
+import {unsaid} from '../../../../scripts/api-reference/lib/descriptions.mjs';
 import {blocks, bullet, code, oneLine, splitDescription} from './text';
 
 /** Inline objects nest this deep under a field before they move to their own type. */

@@ -1,6 +1,6 @@
 /** Example requests and responses for the reference pages: the spec's own, else put together from its fields. */
-import type {JsonSchema, LoadedApi, MediaType} from '../../../src/lib/spec/types';
-import {exampleFor, hasDocumentedValue, resolve, unionVariants} from '../../../src/lib/spec/schema';
+import type {JsonSchema, LoadedApi, MediaType} from '../../../lib/spec/types';
+import {exampleFor, hasDocumentedValue, resolve, unionVariants} from '../../../lib/spec/schema';
 
 export interface Example {
   name?: string;

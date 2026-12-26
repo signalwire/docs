@@ -5,10 +5,10 @@
  * the parameters each type takes, and repeat every nested type in full (838 KB for calling.ai).
  */
 import type {SourceContext} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import type {JsonSchema, LoadedApi} from '../../../src/lib/spec/types';
-import {exampleFor, resolve} from '../../../src/lib/spec/schema';
-import {channelMessages, serverUrl} from '../../api-reference/lib/asyncapi-gen.mjs';
-import {unsaid} from '../../api-reference/lib/descriptions.mjs';
+import type {JsonSchema, LoadedApi} from '../../../lib/spec/types';
+import {exampleFor, resolve} from '../../../lib/spec/schema';
+import {channelMessages, serverUrl} from '../../../../scripts/api-reference/lib/asyncapi-gen.mjs';
+import {unsaid} from '../../../../scripts/api-reference/lib/descriptions.mjs';
 import {reference} from './api-page';
 import {withOneOf} from './examples';
 import {FieldRenderer} from './fields';

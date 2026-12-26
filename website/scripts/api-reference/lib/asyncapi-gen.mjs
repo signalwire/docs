@@ -27,7 +27,7 @@ export function serverUrl(spec, channel) {
 
 /**
  * Messages of a channel grouped into send / receive, with Fern's labels. `reply` marks a received
- * message as the answer to a sent one. Also used by the Markdown exports (scripts/platform/markdown).
+ * message as the answer to a sent one. Also used by the Markdown exports (src/plugins/llms-txt/markdown).
  */
 export function channelMessages(spec, key) {
   const channel = spec.channels[key];
