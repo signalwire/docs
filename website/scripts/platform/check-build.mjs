@@ -5,14 +5,14 @@
  *   error  build/llms.txt is not byte-identical to fern/llms.txt
  *   error  a product from nav.json has no /docs/<product>/llms.txt
  *   error  a built page has no Markdown export, or the export lacks Fern's preamble
+ *   error  a page doesn't link its export exactly once
  *   error  an llms.txt that Fern served (migration/live-llms-indexes.txt) is not in the build
  *   error  an llms.txt index links to an export that doesn't exist in the build
- *   error  sitemap.xml missing, a <loc> with no built page, or the homepage not at /docs
+ *   error  sitemap.xml missing, a <loc> with no built page or no <lastmod>, or a homepage URL
+ *          that isn't its canonical URL
  *   error  the GTM container or the signup-attribution chunk is missing
  *   error  robots.txt missing
  *   warn   an index linked from fern/llms.txt is not in the build (normal for the fixture build)
- *   warn   sitemap entries without <lastmod>
- *   warn   redirect pages (meta refresh) in the build: nginx sends the redirects, so the build is stale
  *
  * Usage (from website/):
  *   node scripts/platform/check-build.mjs                 # build/ with the nav the build used
@@ -29,6 +29,7 @@ import {fileURLToPath} from 'node:url';
 const SITE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPO_ROOT = path.resolve(SITE_DIR, '..');
 const ORIGIN = 'https://signalwire.com';
+const HOME = '/docs';
 const GTM_CONTAINER_ID = 'GTM-567VSN6';
 /** Docusaurus-only routes that get no export (matches NO_EXPORT_ROUTES in config/platform.ts). */
 const NO_EXPORT = [/^search$/, /(^|\/)tags(\/|$)/, /(^|\/)page\/\d+$/, /^404$/, /(^|\/)(archive|authors)(\/|$)/];
@@ -110,15 +111,10 @@ function main() {
   const files = walk(B);
   const pages = files.filter((f) => f.endsWith('.html')).map((f) => path.relative(B, f).replace(/\.html$/, ''));
   let exported = 0;
-  let redirectPages = 0;
   for (const page of pages) {
     if (NO_EXPORT.some((re) => re.test(page))) continue;
     const md = path.join(B, `${page}.md`);
     if (!fs.existsSync(md)) {
-      if (/http-equiv=["']?refresh/i.test(fs.readFileSync(path.join(B, `${page}.html`), 'utf8').slice(0, 1500))) {
-        redirectPages++;
-        continue;
-      }
       errors.push(`no Markdown export for /docs/${page === 'index' ? '' : page}`);
       continue;
     }
@@ -126,11 +122,11 @@ function main() {
     const head = fs.readFileSync(md, 'utf8').slice(0, 2000);
     if (!/^> (This page is for |Fetch clean Markdown)/.test(head)) errors.push(`export ${page}.md lacks Fern's preamble`);
     const html = fs.readFileSync(path.join(B, `${page}.html`), 'utf8');
-    if (!html.includes('type="text/markdown"')) errors.push(`${page}.html has no <link rel="alternate" type="text/markdown">`);
+    const links = [...html.matchAll(/<link\b[^>]*text\/markdown[^>]*>/g)].map(([tag]) => /href=["']?([^"'\s>]+)/.exec(tag)?.[1]);
+    const own = `${ORIGIN}/docs${page === 'index' ? '' : `/${page}`}.md`;
+    if (links.length !== 1 || links[0] !== own)
+      errors.push(`${page}.html must link its export once, as ${own}: found ${links.join(', ') || 'no link'}`);
   }
-
-  if (redirectPages)
-    warnings.push(`${redirectPages} redirect pages in the build, left by an older config: nginx sends the redirects now (provisioning/nginx), rebuild`);
 
   // The paths agents already know. The fixture build has only a few sample pages.
   if (!opts.fixture) {
@@ -168,18 +164,20 @@ function main() {
     locs = [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(<lastmod>[^<]+<\/lastmod>)?/g)];
     for (const [, loc] of locs) {
       const p = loc.replace(ORIGIN, '');
-      if (p === '/docs/') errors.push('sitemap lists the homepage as /docs/ (Fern: /docs)');
-      const rel = p === '/docs' ? 'index' : decodeURIComponent(p.replace(/^\/docs\//, ''));
+      const rel = p === HOME ? 'index' : decodeURIComponent(p.replace(/^\/docs\//, ''));
       if (!fs.existsSync(path.join(B, `${rel}.html`))) errors.push(`sitemap <loc> ${loc} has no built page`);
     }
     const noLastmod = locs.filter((m) => !m[2]).length;
-    if (noLastmod) warnings.push(`${noLastmod} of ${locs.length} sitemap entries have no <lastmod>`);
+    if (noLastmod) errors.push(`${noLastmod} of ${locs.length} sitemap entries have no <lastmod>`);
+    if (!locs.some(([, loc]) => loc === ORIGIN + HOME)) errors.push(`the sitemap doesn't list ${ORIGIN + HOME}`);
   }
 
   // GTM, attribution, robots
   const indexHtml = fs.existsSync(path.join(B, 'index.html')) ? fs.readFileSync(path.join(B, 'index.html'), 'utf8') : '';
   if (!indexHtml.includes(`googletagmanager.com/gtm.js`) || !indexHtml.includes(GTM_CONTAINER_ID))
     errors.push(`GTM container ${GTM_CONTAINER_ID} not found in index.html`);
+  const canonical = /<link\b[^>]*rel=["']?canonical[^>]*>/.exec(indexHtml)?.[0] ?? '';
+  if (/href=["']?([^"'\s>]+)/.exec(canonical)?.[1] !== ORIGIN + HOME) errors.push(`the homepage's canonical URL is not ${ORIGIN + HOME}`);
   const jsDir = path.join(B, 'assets/js');
   const attribution = fs.existsSync(jsDir)
     ? fs.readdirSync(jsDir).filter((f) => f.endsWith('.js') && fs.readFileSync(path.join(jsDir, f), 'utf8').includes('__swAttrLoaded'))
@@ -194,7 +192,7 @@ function main() {
       `${locs.length} sitemap entries, attribution chunk ${attribution.join(', ') || 'missing'}: ` +
       `${errors.length} errors, ${warnings.length} warnings.`,
   );
-  process.exit(errors.length ? 1 : 0);
+  process.exitCode = errors.length ? 1 : 0;
 }
 
 main();

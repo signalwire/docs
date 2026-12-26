@@ -6,7 +6,7 @@
  * -----------
  * 1. Array fields (plugins, themes, stylesheets, scripts, clientModules,
  *    headTags, staticDirectories) are concatenated in AREA_ORDER:
- *    content, components, style, redirects, api-reference, platform.
+ *    content, components, style, api-reference, platform.
  * 2. Object fields (presetOverrides, themeConfig, markdown, customFields) are
  *    deep-merged: plain objects recurse, arrays concatenate in AREA_ORDER, and
  *    a scalar (string/number/boolean/function/null) set by two areas to

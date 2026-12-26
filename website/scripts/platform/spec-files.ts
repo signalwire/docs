@@ -1,13 +1,13 @@
 /**
- * The raw API specs, published at the URLs Fern serves them from
- * (/docs/openapi/signalwire-rest-api.json and so on), and linked from the llms.txt indexes of the
+ * The raw API specs, published at
+ * /docs/openapi/signalwire-rest-api.json and so on, and linked from the llms.txt indexes of the
  * pages they cover.
  *
- * Fern's /docs/openapi.json and /docs/asyncapi.json are HTML pages that list these files.
- * provisioning/nginx redirects those short URLs to the main spec of each kind.
+ * provisioning/nginx redirects /docs/openapi.json and /docs/asyncapi.json to the main spec of each kind.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import type {Plugin} from '@docusaurus/types';
 import {parse} from 'yaml';
 import {fromRepo} from '../../config/paths';
 import {API_SPECS} from '../api-reference/lib/fern-nav.mjs';
@@ -58,17 +58,34 @@ export const SPEC_FILES: SpecFile[] = [
 export const specsFor = (urlPath: string): SpecFile[] =>
   SPEC_FILES.filter((s) => s.scopes.some((c) => urlPath === c.path || (c.deep && urlPath.startsWith(`${c.path}/`))));
 
-/** Writes every spec as YAML (the file as it is) and JSON. */
-export async function writeSpecFiles(outDir: string, baseUrl: string): Promise<number> {
-  const base = baseUrl.replace(/\/$/, '');
-  await Promise.all(
-    SPEC_FILES.map(async ({source, urlPath}) => {
-      const yaml = await fs.readFile(fromRepo(source), 'utf8');
-      const target = path.join(outDir, urlPath.slice(base.length));
-      await fs.mkdir(path.dirname(target), {recursive: true});
-      await fs.writeFile(`${target}.yaml`, yaml);
-      await fs.writeFile(`${target}.json`, JSON.stringify(parse(yaml, {maxAliasCount: -1})));
-    }),
-  );
-  return SPEC_FILES.length * 2;
+/** RFC 9727 catalog of the REST APIs, served at /docs/.well-known/api-catalog. */
+const apiCatalog = (origin: string) => ({
+  linkset: SPEC_FILES.filter((s) => s.kind === 'OpenAPI').map(({urlPath, scopes}) => {
+    const reference = `${origin}${scopes.find((c) => c.deep)!.path}`;
+    return {
+      anchor: reference,
+      'service-desc': [{href: `${origin}${urlPath}.yaml`, type: 'application/yaml'}],
+      'service-doc': [{href: reference, type: 'text/html'}],
+    };
+  }),
+});
+
+/** Writes every spec as YAML (the file as it is) and JSON, and the catalog that lists them. */
+export default function specFilesPlugin(): Plugin {
+  return {
+    name: 'signalwire-spec-files',
+    async postBuild({outDir, siteConfig}) {
+      const write = async (urlPath: string, content: string): Promise<void> => {
+        const target = path.join(outDir, urlPath.slice(siteConfig.baseUrl.length));
+        await fs.mkdir(path.dirname(target), {recursive: true});
+        await fs.writeFile(target, content);
+      };
+      for (const {source, urlPath} of SPEC_FILES) {
+        const yaml = await fs.readFile(fromRepo(source), 'utf8');
+        await write(`${urlPath}.yaml`, yaml);
+        await write(`${urlPath}.json`, JSON.stringify(parse(yaml, {maxAliasCount: -1})));
+      }
+      await write('/docs/.well-known/api-catalog', JSON.stringify(apiCatalog(siteConfig.url)));
+    },
+  };
 }

@@ -451,7 +451,7 @@ function main() {
     `\n${files.length} Markdown exports (${(bytes / 1e6).toFixed(1)} MB, ${apiPages} REST and webhook pages, ${links} internal links), ` +
       `${golden.pages} golden pages (${golden.compared} fields): ${errors.length} errors.`,
   );
-  process.exit(errors.length ? 1 : 0);
+  process.exitCode = errors.length ? 1 : 0;
 }
 
 main();

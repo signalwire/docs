@@ -23,7 +23,7 @@ All 581 spec-generated live URLs are produced, and nothing else:
 `/docs/compatibility-api/rest`, `.../client-sdks`, `.../error-codes`, `.../paging`, and so on) are
 ordinary MDX pages from the nav ymls, so content migrates them.
 
-`yarn verify:slugs` checks that a build has a page for each of them.
+Check a build with `yarn verify:slugs` (every URL is built) and `yarn check:build` (canonical URLs).
 
 ## How Fern derives API reference URLs (reproduced exactly)
 

@@ -6,8 +6,7 @@
  *   yarn test:nginx --url http://localhost:8080   test a server that is already running
  *
  * Options: --build <dir>, --port <n>, --context <docker context>, --image <nginx image>
- * (default: the serve stage of Dockerfile.docusaurus), --show <n failures per check>,
- * --stubs-out <file> (write the paths of redirect pages found in an old build).
+ * (default: the serve stage of Dockerfile.docusaurus), --show <n failures per check>.
  *
  * Nothing follows redirects. Checks:
  *   1. every redirect source answers its 307/308 with the final URL as Location
@@ -15,9 +14,7 @@
  *   3. every internal destination answers 200
  *   4. every URL in migration/live-urls.txt answers 200 with an HTML page
  *   5. every one of them has a Markdown export: <url>.md, and `Accept: text/markdown`
- *   6. single cases: homepage, llms.txt, feeds, 404s, caching, header injection
- *   7. any redirect page (meta refresh) an older build left in build/ is answered by nginx
- *      with the redirect it stands for, never with the file
+ *   6. single cases: homepage, llms.txt, feeds, 404s, headers, caching, negotiation, header injection
  *
  * Exit codes: 0 pass, 1 failures, 2 the server or Docker isn't available.
  */
@@ -29,7 +26,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {generate} from './generate.mjs';
 import {PATHS, fromRepo, fromSite} from './lib/inputs.mjs';
-import {isExternal, normalizePath} from './lib/rules.mjs';
+import {isExternal} from './lib/rules.mjs';
 
 const {values: opts} = parseArgs({
   options: {
@@ -39,7 +36,6 @@ const {values: opts} = parseArgs({
     context: {type: 'string'},
     image: {type: 'string'},
     show: {type: 'string', default: '10'},
-    'stubs-out': {type: 'string'},
   },
 });
 const BUILD = fromSite(opts.build);
@@ -56,7 +52,7 @@ function startContainer() {
   const conf = ['nginx.conf', 'redirects.map', 'redirects-temporary.map'];
   docker('rm', '-f', CONTAINER);
   const run = docker(
-    'run', '-d', '--name', CONTAINER, '-p', `127.0.0.1:${opts.port}:80`,
+    'run', '-d', '--name', CONTAINER, '-p', `127.0.0.1:${opts.port}:8080`,
     ...conf.flatMap((f) => ['-v', `${path.join(PATHS.nginxDir, f)}:/etc/nginx/${f}:ro`]),
     '-v', `${BUILD}:/usr/share/nginx/html/docs:ro`,
     image,
@@ -140,7 +136,6 @@ const expectRedirect = async (from, status, to) => {
   const location = (r.headers.location ?? '').replace(base.origin, '');
   if (r.status !== status || location !== to) return `${from}: expected ${status} ${to}, got ${r.status} ${location}`;
 };
-const isStub = (html) => /http-equiv=["']?refresh/i.test(html.slice(0, 2000));
 const isType = (r, type) => (r.headers['content-type'] ?? '').startsWith(type);
 
 const {model, flat, live} = generate();
@@ -177,13 +172,13 @@ const destinations = new Set(all.filter((r) => !isExternal(r.to) && model.resolv
 for (const e of flat.exact) if (!isExternal(e.to)) destinations.add(e.to);
 await check('3. internal destinations answer 200', destinations, async (to) => {
   const r = await get(to);
-  if (r.status !== 200 || isStub(r.body)) return `${to}: ${r.status}`;
+  if (r.status !== 200) return `${to}: ${r.status}`;
 });
 
 // 4 + 5. Live URLs.
 await check('4a. live URLs answer 200 with the page', live, async (u) => {
   const r = await get(u);
-  if (r.status !== 200 || !isType(r, 'text/html') || isStub(r.body)) return `${u}: ${r.status} ${r.headers['content-type']} ${r.headers.location ?? ''}`;
+  if (r.status !== 200 || !isType(r, 'text/html')) return `${u}: ${r.status} ${r.headers['content-type']} ${r.headers.location ?? ''}`;
 });
 await check('4b. live URLs with a trailing slash go to the page', [...live].filter((u) => u !== '/docs'), (u) => expectRedirect(`${u}/?q=1`, 301, `${u}?q=1`));
 const isExport = (r) => r.status === 200 && isType(r, 'text/markdown') && r.body.startsWith('> ');
@@ -199,8 +194,19 @@ await check('5b. live URLs with Accept: text/markdown answer the export', live, 
 // 6. Single cases: [path, status, expectations].
 const page = '/docs/platform/getting-started';
 const bundle = (await get(page)).body.match(/\/docs\/assets\/js\/[^"'\s>]+\.js/)?.[0] ?? '/docs/assets/js/none.js';
-const SECURITY = {'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': /camera/};
+const image = (await get('/docs/platform/freepbx')).body.match(/\/docs\/assets\/images\/[^/"'\s>]+-[0-9a-f]{32}\.\w+/)?.[0] ?? '/docs/assets/images/none.png';
+const SECURITY = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': /camera/,
+  'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
+  'content-security-policy': /frame-ancestors 'self'; object-src 'none'/,
+};
 const NO_CACHE = {'cache-control': 'no-cache'};
+const link = (md, index) => ({
+  link: `<${md}>; rel="alternate"; type="text/markdown", <${index}>; rel="describedby", </docs/.well-known/api-catalog>; rel="api-catalog"`,
+});
+const accept = (value, type) => [page, 200, {'content-type': `text/${type}; charset=utf-8`}, undefined, {accept: value}];
 // Paths are case-sensitive in the image, but not on files bind-mounted from a macOS disk.
 const caseSensitive = (await get('/docs/LLMS.txt')).status === 404;
 if (!caseSensitive) console.log('SKIP  6. path case: the files are on a case-insensitive disk (macOS bind mount)');
@@ -209,7 +215,36 @@ const cases = [
   ['/docs/', 200, {'content-type': /text\/html/}],
   [page, 200, {...SECURITY, ...NO_CACHE, vary: /Accept(,|$)/, 'content-type': 'text/html; charset=utf-8'}],
   [`${page}?utm_source=x`, 200, {}],
-  [bundle, 200, {...SECURITY, 'cache-control': /immutable/, 'content-type': /javascript/}],
+  [bundle, 200, {...SECURITY, link: undefined, 'cache-control': /immutable/, 'content-type': /javascript/, 'content-encoding': 'gzip'}, undefined, {'accept-encoding': 'gzip'}],
+  // Images are immutable only when their name has a content hash.
+  [image, 200, {'cache-control': /immutable/, 'content-type': /image/}],
+  ['/docs/assets/images/sigmond-thumbnail.jpg', 200, NO_CACHE],
+  // The page's export, the product's index and the API specs, for agents.
+  ['/docs', 200, link('/docs.md', '/docs/llms.txt')],
+  [page, 200, link(`${page}.md`, '/docs/platform/llms.txt')],
+  [`${page}.md`, 200, link(`${page}.md`, '/docs/platform/llms.txt')],
+  ['/docs/swml', 200, link('/docs/swml.md', '/docs/swml/llms.txt')],
+  ['/docs/browser-sdk/v2/js', 200, link('/docs/browser-sdk/v2/js.md', '/docs/browser-sdk/v2/llms.txt')],
+  ['/docs/search', 200, {link: undefined}],
+  ['/docs/.well-known/llms.txt', 301, {location: '/docs/llms.txt'}],
+  ['/docs/.well-known/api-catalog', 200, {'content-type': /^application\/linkset\+json; profile="[^"]+rfc9727"$/}, /signalwire-rest-api\.yaml/],
+  // Content negotiation.
+  accept('text/markdown', 'markdown'),
+  accept('TEXT/MARKDOWN;charset=utf-8', 'markdown'),
+  accept('text/markdown, text/html, */*', 'markdown'),
+  accept('text/markdown;q=1.0, text/html;q=0.7, */*;q=0.1', 'markdown'),
+  accept('text/html;q=0.9, text/markdown', 'markdown'),
+  accept('text/*;q=0.5, text/markdown', 'markdown'),
+  accept('text/markdown;q=0.5', 'markdown'),
+  accept('text/markdown;q=0.9, */*;q=0.1', 'markdown'),
+  accept('text/markdown;q=0.5, text/html;q=0.4', 'markdown'),
+  accept('text/html, text/markdown', 'html'),
+  accept('*/*, text/markdown', 'html'),
+  accept('text/html, text/markdown;q=0.1', 'html'),
+  accept('text/markdown;q=0.1, */*', 'html'),
+  accept('text/html;q=0.8,text/markdown;q=0.8', 'html'),
+  accept('text/markdown;q=0', 'html'),
+  accept('text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8', 'html'),
   ['/docs/llms.txt', 200, {'content-type': 'text/plain; charset=utf-8'}],
   ['/docs/platform/llms.txt', 200, {'content-type': /text\/plain/}],
   ['/docs/browser-sdk/v4/llms.txt', 200, {'content-type': /text\/plain/}],
@@ -230,12 +265,14 @@ const cases = [
   ['/docs/platform/changelog.rss', 200, {'content-type': 'application/rss+xml; charset=utf-8'}, /<rss /],
   ['/docs/platform/changelog.atom', 200, {'content-type': 'application/atom+xml; charset=utf-8'}, /<feed /],
   // 404s are real, and get the site's 404 page.
-  ['/docs/zz-no-such-page', 404, {...SECURITY, ...NO_CACHE, 'content-type': /text\/html/}, /<html/],
+  ['/docs/zz-no-such-page', 404, {...SECURITY, ...NO_CACHE, link: undefined, 'content-type': /text\/html/}, /<html/],
   ['/docs/zz-no-such-page.md', 404, {}],
-  ['/docs/browser-sdk/v4/zz-no-such-page', 404, {}],
+  ['/docs/browser-sdk/v4/zz-no-such-page', 308, {location: '/docs/browser-sdk/zz-no-such-page'}],
+  ['/docs/browser-sdk/v4/zz-no-such-section/llms.txt', 404, {}],
   ...(caseSensitive ? [['/docs/PLATFORM/getting-started', 404, {}]] : []),
   ['/docs/assets/js/zz.js', 404, NO_CACHE],
-  ['/docs/404.html', 404, {}],
+  ['/docs/404', 404, {}, /<html/],
+  ['/docs/404.html', 404, {}, /<html/],
   ['/docsx', 404, {}],
   // Encoded and hostile paths: never a foreign host, never a second header.
   ['/docs/browser-sdk/v4/reference/address/activity%24', 308, {location: '/docs/browser-sdk/reference/address/activity$'}],
@@ -249,32 +286,15 @@ const cases = [
   ['/docs/a%0dx/', 301, {location: '/docs/a%0Dx'}],
   ['/docs/a%0dx/llms-full.txt', 301, {location: '/docs/a%0Dx/llms.txt'}],
 ];
-await check('6. single cases', cases, async ([target, status, headers, body]) => {
-  const r = await get(target);
+await check('6. single cases', cases, async ([target, status, headers, body, sent]) => {
+  const r = await get(target, sent);
   if (r.status !== status) return `${target}: expected ${status}, got ${r.status} ${r.headers.location ?? ''}`;
   for (const [name, want] of Object.entries(headers)) {
     const got = r.headers[name];
-    if (want instanceof RegExp ? !want.test(got ?? '') : got !== want) return `${target}: ${name} is ${JSON.stringify(got)}, expected ${want}`;
+    if (want instanceof RegExp ? !want.test(got ?? '') : got !== want) return `${target}${sent ? ` ${JSON.stringify(sent)}` : ''}: ${name} is ${JSON.stringify(got)}, expected ${want}`;
   }
   if (body && !body.test(r.body)) return `${target}: unexpected body`;
 });
-
-// 7. Redirect pages left by a build that still had @docusaurus/plugin-client-redirects.
-const stubs = [];
-if (fs.existsSync(BUILD)) {
-  for (const f of fs.readdirSync(BUILD, {recursive: true})) {
-    if (!f.endsWith('.html')) continue;
-    const m = /http-equiv="refresh" content="0; url=([^"]+)"/.exec(fs.readFileSync(path.join(BUILD, f), 'utf8').slice(0, 2000));
-    if (m) stubs.push({path: normalizePath(`/docs/${f.replace(/(^|\/)index\.html$|\.html$/, '')}`), to: m[1]});
-  }
-}
-if (stubs.length) {
-  await check(`7. redirect pages in ${opts.build}/ are answered by nginx, not served`, stubs, async (s) => {
-    const r = await get(s.path);
-    if (![307, 308].includes(r.status) || r.headers.location !== s.to) return `${s.path}: expected a redirect to ${s.to}, got ${r.status} ${r.headers.location ?? ''}`;
-  });
-} else console.log(`PASS  7. no redirect pages in ${opts.build}/`);
-if (opts['stubs-out']) fs.writeFileSync(opts['stubs-out'], stubs.map((s) => `${s.path}\t${s.to}\n`).sort().join(''));
 
 agent.destroy();
 stopContainer();

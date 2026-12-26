@@ -1,5 +1,5 @@
 /**
- * Inputs shared by gen:redirects, check and probe: file locations, the live URL
+ * Inputs shared by gen:redirects, check and test-nginx: file locations, the live URL
  * set, implicit Fern behaviors (default-version alias, landing redirects) and
  * old-URL candidates.
  */
@@ -15,16 +15,13 @@ export const fromSite = (...p) => path.resolve(SITE_DIR, ...p);
 export const fromRepo = (...p) => path.resolve(REPO_ROOT, ...p);
 
 export const BASE = '/docs';
-export const SITE_ORIGIN = 'https://signalwire.com';
 
 export const PATHS = {
   fernRedirects: fromRepo('fern/redirects.yml'),
   fernDocsYml: fromRepo('fern/docs.yml'),
   liveUrls: fromSite('migration/live-urls.txt'),
-  dataDir: fromSite('scripts/redirects/data'),
   liveSnapshot: fromSite('scripts/redirects/data/fern-live.json'),
   candidates: fromSite('scripts/redirects/data/old-url-candidates.txt'),
-  generatedJson: fromSite('generated/redirects.json'),
   nginxDir: fromSite('provisioning/nginx'),
 };
 
@@ -75,24 +72,6 @@ export function defaultVersionAliases() {
     });
   }
   return out;
-}
-
-/**
- * Landing paths: every proper prefix of a live URL that is not itself a live
- * page (product roots, section and API-tag roots). Fern answers these with a
- * 307 to the first page under them; the snapshot in data/fern-live.json
- * records where each one goes.
- */
-export function landingPrefixes(live) {
-  const out = new Set();
-  for (const u of live) {
-    const segs = u.split('/');
-    for (let i = 3; i < segs.length; i++) {
-      const p = segs.slice(0, i).join('/');
-      if (!live.has(p)) out.add(p);
-    }
-  }
-  return [...out].sort();
 }
 
 /**

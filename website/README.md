@@ -15,22 +15,18 @@ Run `yarn install` once at the repo root, then from `website/`:
 | Command | What it does |
 |---|---|
 | `yarn build:fixtures` | Seconds-long build of the 12 fixture pages (`migration/fixtures`) |
-| `yarn build:full` | `gen:api`, `migrate:content`, `gen:redirects`, then `docusaurus build` (root: `yarn build:site`) |
-| `yarn build:strict [args]` | `docusaurus build` that exits 1 on broken links, anchors, Markdown links or images |
-| `yarn check:mdx [paths]` | Compiles every page with MDX 3 and checks `<Markdown src>` snippets (replaces `fern docs md check`) |
-| `yarn check:redirects` | Redirect rules vs. live URLs and the build: loops, hidden pages, dead destinations |
-| `yarn check:source` | `check:mdx` + `check:redirects` (root: `yarn check:site`) |
+| `yarn build:full` | `gen:api`, `migrate:content`, then `docusaurus build` (root: `yarn build:site`). Fails on an MDX error and on a broken link, anchor or image |
+| `yarn check:redirects` | Redirect rules vs. live URLs and the build: loops, hidden pages, dead destinations (root: `yarn check:site`) |
 | `yarn check:build` | Platform outputs of a finished build: llms.txt, exports, indexes, sitemap, GTM, attribution |
 | `yarn check:markdown` | Every `.md` export of a finished build: envelope, leftovers of JSX or the API explorer, tables, fences, links, size, and 40 pages against the fields of Fern's exports |
 | `yarn test:unit` | The Markdown export of API and Relay pages, from a small made-up spec to the finished text, and the request bodies the API pages start with, against the published specs. Needs no build |
-| `yarn verify:slugs` | Every live URL is still served (`migration/live-urls.txt`) |
+| `yarn verify:slugs` | Every live URL is still served (`migration/live-urls.txt`). `--live` compares with the live sitemap and shows what that file lacks |
 | `yarn verify` | `verify:slugs` + `check:build` + `check:markdown` + `check:redirects --build build` (root: `yarn verify:site`) |
 | `yarn test:nginx` | Real nginx in Docker on `build/`: every redirect, every live URL, exports, headers, 404s. `--url <origin>` tests a running server instead |
 | `yarn typecheck` | `tsc --noEmit` over config and `src/` |
 
 `fern check` and `fern docs md check` map onto these as follows: broken links and local references
-become `build:strict` (Docusaurus' own checks), circular redirects become `check:redirects`, and
-the MDX check becomes `check:mdx`.
+and the MDX check are part of the build, and circular redirects become `check:redirects`.
 
 ## What the platform layer adds
 
@@ -40,13 +36,16 @@ Configured in [`config/platform.ts`](config/platform.ts), code in [`scripts/plat
   same preamble Fern prints. `/docs/llms.txt` is `fern/llms.txt` copied byte for byte. Per-product,
   per-version, per-section and changelog `llms.txt` indexes are generated from nav.json, the
   sidebars and page descriptions. Each HTML page links its export with
-  `<link rel="alternate" type="text/markdown">`. The theme adds the copy-page menu. How the exports
-  are written: [Markdown exports](#markdown-exports).
+  `<link rel="alternate" type="text/markdown">` (`src/components/MarkdownAlternate.tsx`). How the
+  exports are written: [Markdown exports](#markdown-exports).
+- **API specs.** Each spec as YAML and JSON under `/docs/openapi/` and `/docs/asyncapi/`, and a
+  catalog of the REST ones at `/docs/.well-known/api-catalog` (`scripts/platform/spec-files.ts`).
 - **Search.** Typesense. See [Search](#search).
 - **Analytics and scripts.** GTM container `GTM-567VSN6`, and `fern/js/signup-attribution.js`
   loaded unchanged by a client module (`src/clientModules/signupAttribution.ts`).
-- **Sitemap and robots.** `/docs/sitemap.xml` with `<lastmod>` taken from the git history of each
-  page's Fern source (build from a full clone), plus `/docs/robots.txt`.
+- **Sitemap.** `/docs/sitemap.xml` with `<lastmod>` taken from the git history of each page's Fern
+  source, through Docusaurus' `future.experimental_vcs`. Build from a full clone: without git the
+  build stops. `robots.txt` is in `static/`.
 
 ## Markdown exports
 
@@ -87,12 +86,14 @@ version is published, depend on it by number and delete `vendor/`, including its
 
 ## Hosting
 
-nginx in Docker, laid out like the legacy Docusaurus site: `Dockerfile.docusaurus` builds the site,
-then copies the build and [`provisioning/nginx/`](provisioning/nginx/) into an nginx image.
+nginx in Docker, without root, on port 8080: `Dockerfile.docusaurus` builds the site, adds a `.gz`
+next to every text file, and copies it with [`provisioning/nginx/`](provisioning/nginx/) into an nginx
+image. `--build-context site=website/build` packages a build you already have instead.
 
 - `nginx.conf`: the whole server config. A page at `/docs/<path>` is the file `build/<path>.html`;
   `<path>.md` and `Accept: text/markdown` answer the Markdown export. If a CDN caches `/docs`, its
-  cache key must include `Accept`, or the negotiation has to move to the edge.
+  cache key must include `Accept`, or the negotiation has to move to the edge. All response headers
+  (HSTS, CSP, `Link`, caching) are set here, so nothing in front of it needs to add them.
 - `redirects.map` (308) and `redirects-temporary.map` (307): **every** redirect, one `from to;` per
   line. Generated: edit `fern/redirects.yml`, run `yarn gen:redirects`, and commit the maps. The
   build itself contains no redirect pages, so redirects don't work in `docusaurus serve`.
@@ -106,6 +107,10 @@ docker compose -f docker-compose.docusaurus.yml up docs-local
 # Build and run the real image. http://localhost:8080/docs
 docker compose -f docker-compose.docusaurus.yml up --build docs
 
+# The real image from the build you already have
+docker build -f Dockerfile.docusaurus --build-context site=website/build -t signalwire-docs .
+docker run --rm -p 8080:8080 signalwire-docs
+
 # Test the config on build/ in a throwaway container, or test one that is running
 yarn --cwd website test:nginx
 yarn --cwd website test:nginx --url http://localhost:8080
@@ -113,8 +118,8 @@ yarn --cwd website test:nginx --url http://localhost:8080
 
 Details of the redirect rules: [`migration/notes/redirects.md`](migration/notes/redirects.md).
 
-CI: [`deploy/github/docs-site.yml`](deploy/github/docs-site.yml) builds the fixtures, then the full
-site with every check. It moves to `.github/workflows/` at cutover.
+CI: [`deploy/github/docs-site.yml`](deploy/github/docs-site.yml) builds the site once, runs every
+check on that build, packages it, and tests the image. It moves to `.github/workflows/` at cutover.
 
 ## Search
 
@@ -145,6 +150,5 @@ The steps for production, and why the ranking is set the way it is, are in
 | Variable | Used by |
 |---|---|
 | `DOCS_PATH`, `SIDEBAR_PATH`, `NAV_PATH`, `SNIPPETS_PATH` | Build inputs, see `MIGRATION.md` |
-| `SITEMAP_LASTMOD=off` | Skip the git call for sitemap lastmod |
+| `SITEMAP_LASTMOD=off` | Build without git history: no `<lastmod>` in the sitemap |
 | `FERN_DOCS_YML`, `FERN_LLMS_TXT` | Override where the page directive and root llms.txt are read from |
-| `REDIRECTS_FILE` | Rules file for `check:redirects` (default `fern/redirects.yml`) |

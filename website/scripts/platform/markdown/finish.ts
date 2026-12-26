@@ -1,14 +1,13 @@
 /**
  * Remark plugin that runs on the finished document, before links get their `.md`.
  *
- * - Links to a redirect go to its destination, and absolute links to this site become internal ones.
+ * - Absolute links to this site become internal ones.
  * - `<Info>one line</Info>` has bare text in it, which becomes a paragraph.
  * - Neighbouring cards become one list.
  * - Backticks that MDX escaped, as generated reference tables do, become code again.
  * - Tables lose the columns that are empty in every row, and short rows get their missing cells.
  */
 import type {MdastNode} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {rewriteLink} from '../../redirects/remark-redirect-links';
 import {inlineCode, paragraph, plainText, text} from './mdast';
 
 const SITE = /^https:\/\/signalwire\.com(?=\/docs(?:[/?#]|$))/;
@@ -17,7 +16,7 @@ function finishLink(node: MdastNode): void {
   const url = String(node.url);
   // A URL that is its own text is there to be copied.
   if (SITE.test(url) && plainText(node) === url) return;
-  node.url = rewriteLink(url.replace(SITE, ''));
+  node.url = url.replace(SITE, '');
 }
 
 function joinNeighbours(children: MdastNode[]): MdastNode[] {

@@ -13,14 +13,15 @@ How to run things: [`website/README.md`](../../README.md).
 | `agents.page-directive` | Read from `fern/docs.yml`, printed at the top of every export and index | `scripts/platform/fern-settings.ts` |
 | `<llms-only>` / `<llms-ignore>` | The export drops `llms-ignore` and unwraps `llms-only`; the page never has `llms-only` text or a wrapper tag, in HTML or JS | the llms-txt plugin, on by default |
 | `Accept: text/markdown` | nginx `map` on `Accept`, plus `Vary: Accept` | `provisioning/nginx/nginx.conf` |
-| Page actions (copy page, view as Markdown, ChatGPT, Claude) | `@signalwire/docusaurus-theme-llms-txt` copy-page menu; the custom entries from `fern/docs.yml` are passed to Style in `customFields.platform.pageActions` | `config/platform.ts` |
+| Page actions (copy page, view as Markdown, ChatGPT, Claude) | Style's toolbar; the custom entries from `fern/docs.yml` reach it in `customFields.platform.pageActions` | `src/theme/SignalWire/PageActions.tsx`, `config/platform.ts` |
 | Search (Fern Algolia + Ask AI) | Typesense DocSearch on SignalWire's server, on when the search key is set ([Search](#search)) | `scripts/platform/typesense.ts`, `src/theme/SearchBar/`, `deploy/search/`, `deploy/github/search-index.yml` |
 | `analytics.gtm` | `presetOverrides.googleTagManager` `GTM-567VSN6` | `config/platform.ts` |
 | `js: signup-attribution.js` | Client module that loads `fern/js/signup-attribution.js` unchanged after `window.load`, and calls its `refresh()` on route changes | `src/clientModules/signupAttribution.ts` |
-| Sitemap with `lastmod` | Preset sitemap, `lastmod` from one `git log` over the Fern sources, homepage as `https://signalwire.com/docs` | `scripts/platform/sitemap.ts` |
-| robots.txt | Written by the wrapper: allow all, plus the sitemap | `llms-plugin.ts` |
-| `fern check` / `fern docs md check` | `check:mdx`, `build:strict`, `check:redirects`; plus `check:build` for platform outputs | `scripts/platform/*.mjs` |
-| Fern hosting | `Dockerfile.docusaurus` (Node build, nginx serve), `docker-compose.docusaurus.yml`, CI workflow | repo root, `provisioning/nginx/`, `deploy/github/` |
+| Sitemap with `lastmod` | Preset sitemap, `lastmod` from the git history of the Fern sources (`future.experimental_vcs`), homepage as `https://signalwire.com/docs`, which is also its canonical URL | `scripts/platform/sitemap.ts` |
+| robots.txt | Allow all, plus the sitemap | `static/robots.txt` |
+| API specs and `/.well-known/api-catalog` | Written by a small plugin from one table of specs | `scripts/platform/spec-files.ts` |
+| `fern check` / `fern docs md check` | The build itself (every `onBroken*` option throws), `check:redirects`; plus `check:build` and `check:markdown` for platform outputs | `docusaurus.config.ts`, `scripts/platform/*.mjs` |
+| Fern hosting | `Dockerfile.docusaurus` (Node build, nginx serve, or nginx on an existing build), `docker-compose.docusaurus.yml`, CI workflow | repo root, `provisioning/nginx/`, `deploy/github/` |
 
 ## Matching what Fern serves today
 
@@ -53,13 +54,20 @@ These were checked with `curl` against the live site on 2026-12-21.
   - Pages of a hidden section are listed, without an index for the section. That is why the five
     legacy SIP endpoint pages are in `/docs/apis/rest/llms.txt`. A page hidden by itself is left out.
 - **`llms-full.txt`.** Fern answers 301 to the `llms.txt` in the same folder. The plugin's full
-  file is turned off and deleted, and nginx does the 301.
+  file is turned off, and nginx does the 301.
 - **Changelog feeds.** Fern serves `/docs/platform/changelog.rss` and `.atom`. Docusaurus writes
   `changelog/rss.xml` and `atom.xml`; nginx answers both URLs with them, with the feed MIME types.
 - **`/docs.md`, `.mdx`, `/browser-sdk/v4/…md`.** Fern serves all three. nginx rewrites them to
   the matching file.
-- **Headers.** `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and Fern's
-  `Permissions-Policy` are set in `provisioning/nginx/nginx.conf`.
+- **Headers.** `provisioning/nginx/nginx.conf` sends Fern's HSTS, `nosniff`, `Referrer-Policy` and
+  `Permissions-Policy`, and the CSP directives that don't touch scripts (`base-uri`, `form-action`,
+  `frame-ancestors`, `object-src`). The proxy in front of the live site adds none of these to `/docs`.
+  A `Link` header on pages and exports names the export, the product's `llms.txt` and the API catalog.
+- **`Accept`.** The same answers as Fern for the orders and weights that clients send. Two weighted
+  types are not compared by weight: the first listed wins. Fern also answers `text/plain` with
+  Markdown and `text/markdown;q=0` with a 406; nginx answers both with the page.
+- **`/docs/.well-known/`.** `api-catalog` is byte for byte the live one. `llms.txt` redirects to the
+  root index, where Fern redirects to a "Page Not Found" stub.
 - **Head tags.** Each page links its export (`<link rel="alternate" type="text/markdown">`)
   and the root `llms.txt` (`type="text/plain"`), like Fern.
 
@@ -87,8 +95,8 @@ None of these is visible on a rendered page. Humans decide whether any of them m
      documents one level deep, with a link to the SWML reference.
    - Tabs, steps and accordions are headings, cards are link lists, and check and cross icons in
      tables are "Yes" and "No".
-4. **No `Link:` response headers on pages.** The export is linked from the `<head>` instead. No
-   script in this repo reads response headers for it.
+4. **The `Link` header names the product's index**, where Fern names the nearest section index. Its
+   `api-catalog` link goes to `/docs/.well-known/api-catalog`; Fern's goes to a 404 at the root.
 5. **A missing `.md` is a real 404.** Fern answers 200 with a `# Page Not Found` Markdown stub.
    `scripts/check-md-exports.js` and `scripts/export-rag-corpus.js` look for that stub, so they
    need to accept a 404 too (see the audit below).
@@ -101,8 +109,8 @@ None of these is visible on a rendered page. Humans decide whether any of them m
    GTM container needs a History Change trigger for page views after the first. Check the container
    before cutover. The attribution script gets `refresh()` on every route change.
 9. **`lastmod` needs full git history.** CI checks out with `fetch-depth: 0`, and the Docker
-   build keeps `.git` in its context. A shallow clone gives every page the same date. Set
-   `SITEMAP_LASTMOD=off` to skip it.
+   build keeps `.git` in its context. A shallow clone gives every page the same date, and without
+   git the build stops. Set `SITEMAP_LASTMOD=off` to skip the dates.
 10. **A trailing slash redirects.** Fern answers 200 for `/docs/<page>/`; nginx sends a 301 to
     `/docs/<page>`. `yarn test:nginx` checks the server config against a finished build.
 11. **CDN caching.** If anything in front of nginx caches `/docs`, its cache key must include
@@ -115,9 +123,7 @@ None of these is visible on a rendered page. Humans decide whether any of them m
   `theme-color` metas, the 404 page, where the search box sits in the navbar, and rendering the
   page actions from `customFields.platform.pageActions`. Fern has `og:dynamic: false` and no
   `og:image`, so there is no OG image to port.
-- **Foundation:** the page title format. Fern renders `<Page> | SignalWire`. Turn
-  `onBrokenLinks` to `throw` once content is complete; `build:strict` fails on broken links
-  either way.
+- **Foundation:** the page title format. Fern renders `<Page> | SignalWire`.
 - **Redirects:** `check:redirects` against the live URL list found four real problems in
   `fern/redirects.yml`: rules #11 and #12 redirect to `/docs/browser-sdk/v4/reference/participant`
   and `…/self-participant`, which only exist through Fern's `/v4/` alias; rule #154 sends

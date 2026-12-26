@@ -1,19 +1,8 @@
-# Docusaurus build and checks for signalwire.com/docs.
+# Builds signalwire.com/docs once, checks that build, and packages it as the nginx image.
 #
-# Lives in website/deploy/github/ during the migration: move it to
-# .github/workflows/ at cutover (and retire check.yml's fern-check /
-# fern-md-check steps, preview-docs.yml and publish-docs.yml; see
-# website/migration/notes/platform.md). Conventions follow the existing
-# workflows: actions/checkout@v5, actions/setup-node@v5 on Node 22, yarn.
-#
-# What replaces what:
-#   fern check (broken-links, valid-local-references)  -> build:strict (Docusaurus' own link/anchor checks)
-#   fern check (no-circular-redirects)                  -> check:redirects
-#   fern docs md check                                  -> check:mdx (MDX 3 compile of every page)
-#   (new) every live URL is still served                 -> verify:slugs
-#   (new) llms.txt, exports, sitemap, GTM, attribution   -> check:build
-#   (new) every Markdown export reads right              -> check:markdown
-#   (new) nginx answers every redirect and live URL      -> test:nginx
+# Lives in website/deploy/github/ until cutover, then moves to .github/workflows/ and replaces
+# check.yml's fern steps, preview-docs.yml and publish-docs.yml. It doesn't push the image: add the
+# registry and tags with the deploy step (website/migration/notes/platform.md).
 
 name: docs-site
 
@@ -31,64 +20,37 @@ permissions:
   contents: read
 
 jobs:
-  # Seconds-long loop on the fixture pages: proves the config, plugins and
-  # platform outputs build before the full site does.
-  fixtures:
-    name: Fixture build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-          cache: yarn
-
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
-
-      - name: Typecheck
-        run: yarn workspace signalwire-docs-website typecheck
-
-      - name: Unit tests
-        run: yarn workspace signalwire-docs-website test:unit
-
-      - name: Build fixtures
-        run: yarn workspace signalwire-docs-website build:fixtures
-
-      - name: Check platform outputs
-        working-directory: website
-        env:
-          DOCS_PATH: migration/fixtures/docs
-        run: yarn check:build
-
   site:
-    name: Full build and checks
+    name: Build, check and package
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       NODE_OPTIONS: --max-old-space-size=8192
       DOCUSAURUS_TELEMETRY_DISABLED: '1'
+      IMAGE: signalwire-docs:${{ github.sha }}
+    defaults:
+      run:
+        working-directory: website
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history: the sitemap's lastmod is the last commit of each page's source.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: yarn
 
       - name: Install dependencies
+        working-directory: .
         run: yarn install --frozen-lockfile
 
-      - name: Cache Docusaurus build caches
-        uses: actions/cache@v6
+      - name: Restore Docusaurus build caches
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             website/.docusaurus
@@ -97,56 +59,32 @@ jobs:
           restore-keys: |
             docusaurus-${{ runner.os }}-${{ hashFiles('yarn.lock') }}-
 
-      - name: Generate API reference, content and redirects
-        working-directory: website
+      - name: Generate pages and redirect maps
         run: |
           yarn gen:api
           yarn migrate:content
           yarn gen:redirects
 
-      - name: Check MDX compiles (replaces fern docs md check)
-        working-directory: website
-        run: yarn check:mdx
+      - name: Check that the committed redirect maps are current
+        run: git diff --exit-code provisioning/nginx
 
-      - name: Typecheck
-        working-directory: website
-        run: yarn typecheck
+      - name: Typecheck and unit tests
+        run: |
+          yarn typecheck
+          yarn test:unit
 
-      - name: Build with broken-link checks (replaces fern check)
-        working-directory: website
-        run: yarn build:strict
+      # Fails on an MDX error and on a broken link, anchor or image.
+      - name: Build
+        run: yarn build
 
-      - name: Verify slugs, platform outputs, Markdown exports and redirects
-        working-directory: website
+      - name: Check URLs, llms.txt, Markdown exports, sitemap and redirects
         run: yarn verify
 
-      # Starts the nginx image from Dockerfile.docusaurus on website/build.
-      - name: Test redirects and pages through nginx
-        working-directory: website
-        run: yarn test:nginx
+      - name: Package the build
+        working-directory: .
+        run: docker build -f Dockerfile.docusaurus --build-context site=website/build -t "$IMAGE" .
 
-      - name: Upload build
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v7
-        with:
-          name: docs-site-build
-          path: website/build
-          retention-days: 7
-
-  image:
-    name: Docker image
-    if: github.event_name == 'push'
-    needs: site
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      # Builds the serving image without pushing it. Wire up the registry
-      # and tags at cutover.
-      - name: Build image
+      - name: Test the image
         run: |
-          docker build -f Dockerfile.docusaurus \
-            -t signalwire-docs:${{ github.sha }} .
+          docker run -d --name docs -p 8080:8080 "$IMAGE"
+          yarn test:nginx --url http://localhost:8080

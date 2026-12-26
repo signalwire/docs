@@ -8,6 +8,7 @@ import {BlogPostProvider, useBlogPost} from '@docusaurus/plugin-content-blog/cli
 import BlogPostPageMetadata from '@theme/BlogPostPage/Metadata';
 import BlogPostPageStructuredData from '@theme/BlogPostPage/StructuredData';
 import type {Props} from '@theme/BlogPostPage';
+import MarkdownAlternate from '@site/src/components/MarkdownAlternate';
 import ChangelogShell, {ChangelogHeading, formatDay} from './ChangelogShell';
 
 function Entry({children}: {children: ReactNode}): ReactNode {
@@ -42,6 +43,7 @@ export default function ChangelogPostPage(props: Props): ReactNode {
   return (
     <BlogPostProvider content={props.content} isBlogPostPage>
       <BlogPostPageMetadata />
+      <MarkdownAlternate permalink={props.content.metadata.permalink} />
       <BlogPostPageStructuredData />
       <ChangelogShell className="sw-changelog-post">
         <Entry>

@@ -66,11 +66,9 @@ function cacheKey(): string {
   for (const file of [
     ...specFiles(),
     ...changelogFiles(),
-    fromSite('generated/redirects.json'),
     fromSite('generated/nav.json'),
     fromSite('../fern/docs.yml'),
     fromSite('scripts/platform/llms-indexes.ts'),
-    fromSite('scripts/redirects/remark-redirect-links.ts'),
     fromSite('scripts/api-reference/lib/asyncapi-gen.mjs'),
     fromSite('scripts/api-reference/lib/descriptions.mjs'),
     ...sources(fromSite('src/lib/spec')),

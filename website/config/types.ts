@@ -14,7 +14,6 @@ export const AREA_ORDER = [
   'content',
   'components',
   'style',
-  'redirects',
   'api-reference',
   'platform',
 ] as const;

@@ -9,7 +9,6 @@ where this file disagrees with it, the reason is given here.
 | Command | What it does |
 |---|---|
 | `yarn migrate:content` | Regenerates `docs/` (except `docs/api-reference/**`), `changelog/`, `snippets/`, `static/assets/`, `generated/{sidebars.js,nav.json,changelog.json}`, `migration/url-ownership.json` and `migration/content-report.json`. About 6 s. Idempotent: unchanged files are not rewritten, stale files are deleted, so a re-run after `git pull` is a clean re-sync. `--strict` exits 1 if an MDX-owned live URL isn't produced. |
-| `yarn migrate:check` | Compiles every generated file with MDX 3 (GFM + directives + frontmatter, like Docusaurus) in about 8 s, and flags what compiles but breaks at render time: string `style`, HTML attribute names, undefined `{identifiers}`, JSX components that `src/theme/MDXComponents.tsx` doesn't provide. It also prints every component name in use. |
 | `node scripts/migrate/compare-live-sidebars.mjs [--per N]` | Dev tool, not part of the build. Fetches a sample of live pages (cached in `$TMPDIR/signalwire-live-sidebars`), parses Fern's server-rendered sidebar, and compares the visible labels, hrefs and order with `generated/sidebars.js`. |
 
 `content-report.json` lists everything the last run noticed: counts, transforms applied, API splice

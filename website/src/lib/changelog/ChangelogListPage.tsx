@@ -15,6 +15,7 @@ import {PageMetadata} from '@docusaurus/theme-common';
 import {useHistory, useLocation} from '@docusaurus/router';
 import useIsBrowser from '@docusaurus/useIsBrowser';
 import type {Props} from '@theme/BlogListPage';
+import MarkdownAlternate from '@site/src/components/MarkdownAlternate';
 import Intro from '@site/changelog/_overview.mdx';
 import entries from '@site/changelog/_entries/index.js';
 import ChangelogShell, {ChangelogHeading, formatDay} from './ChangelogShell';
@@ -181,6 +182,7 @@ export default function ChangelogListPage({metadata}: Props): ReactNode {
   return (
     <ChangelogShell className="sw-changelog-index">
       <PageMetadata title={metadata.blogTitle} description={metadata.blogDescription} />
+      <MarkdownAlternate permalink={metadata.permalink} />
       <div className="fern-changelog-feed">
         <div className="fern-changelog-overview">
           <div className="sw-changelog-header-row">

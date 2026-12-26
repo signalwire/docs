@@ -10,9 +10,8 @@ A full build regenerates the whole site from `fern/` and passes every check:
 ```sh
 yarn install                          # repo root; yarn.lock regenerated here
 cd website
-yarn build:full                       # gen:api, migrate:content, gen:redirects, docusaurus build
+yarn build:full                       # gen:api, migrate:content, docusaurus build
 yarn verify:slugs                     # every live URL is a built page
-node scripts/api-reference/verify-build.mjs build
 yarn check:redirects --build build
 yarn check:build                      # llms.txt, exports, sitemap, GTM, robots
 ```
@@ -72,7 +71,7 @@ The changelog `/archive` page was turned off during integration (`archiveBasePat
 area branches arrived complete, so no live-URL class needed fixing at integration. The first
 full build already matched 3568 of 3568.
 
-### Redirects by class (`generated/redirects.json`)
+### Redirects by class
 
 | Class | Count |
 |---|---|
@@ -97,12 +96,10 @@ listed in `notes/redirects.md`. `test:nginx` runs real nginx on the build: all 1
 The 3 broken links, and how they were fixed:
 
 - **2 × `/docs/browser-sdk/v4`.** The link sits in an OpenAPI description that the spec
-  components expand at build time, so `migrate:content` never sees it. A new remark plugin,
-  `scripts/redirects/remark-redirect-links.ts`, rewrites any build-time link whose path is a
-  one-hop redirect source in `generated/redirects.json` to that redirect's destination.
+  components expand at build time, so `migrate:content` never sees it and can't rewrite it. Links in a
+  description under `specs/` must name the final page: `/docs/browser-sdk/guides/overview` here.
 - **1 × `/docs/llms.txt`** (homepage). The file is written after the build, so the link checker
-  can't see it. The same plugin turns links to non-route files (`llms.txt`, `.md`, `.xml`) into
-  `pathname://` links.
+  can't see it. It works as written.
 
 **All 125 broken anchors are broken on the live Fern site too.** I fetched each of the 40 target
 pages from signalwire.com/docs: none of the 125 fragments exists as an id there. By class:
@@ -124,9 +121,8 @@ Flip `onBrokenAnchors` to `'throw'` once those source fixes land on `main` and a
 Changes made on this branch, beyond the six merges:
 
 - **`website/package.json` conflicts:** script entries were unioned. `check:redirects` is now the
-  redirects area's full check (`scripts/redirects/check.mjs`). Platform's lint of the raw
-  `fern/redirects.yml` was renamed `check:redirects:rules`: it still reports 4 rule-level issues
-  that the redirects generator already resolves.
+  redirects area's full check (`scripts/redirects/check.mjs`). It replaces platform's lint of the raw
+  `fern/redirects.yml`.
 - **`yarn.lock`** regenerated for `@mdx-js/mdx`, `remark-directive`, `lodash` and
   `docusaurus-theme-search-typesense`.
 - **Component classes vs style selectors** (`src/components/fern/README.md` vs
@@ -278,8 +274,8 @@ Relay (AsyncAPI) pages keep the guide layout.
 
 ### Redirects
 
-23. **The 117 section-root redirects come from a live snapshot.** Re-run `probe-live.mjs` after
-    any nav change while Fern is still up.
+23. **The 117 section-root redirects come from a live snapshot.** Edit
+    `scripts/redirects/data/fern-live.json` by hand after a nav change.
 24. `/docs/browser-sdk/v4/<page>` was a 200 copy on Fern and is now a 308 to the unversioned
     page.
 25. **Redirects exist only in nginx.** `docusaurus serve` or a plain static host answers 404 for an

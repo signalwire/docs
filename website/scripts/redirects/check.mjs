@@ -14,7 +14,7 @@
  *      large corpus (live pages, every source, old-URL candidates, wildcard expansions,
  *      synthetic children, trailing slashes)
  *   6. live parity: every first hop recorded in data/fern-live.json matches the model
- *   7. the committed maps and generated/redirects.json are current
+ *   7. the committed maps are current
  *   8. when a build exists (--build, default build/): no redirect source is a built page
  *
  * Usage (from website/): node scripts/redirects/check.mjs [--json report.json] [--show 15] [--build build]
@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {generate, render} from './generate.mjs';
 import {isExternal, normalizePath, substitute} from './lib/rules.mjs';
-import {PATHS} from './lib/inputs.mjs';
+import {PATHS, SITE_DIR, fromSite} from './lib/inputs.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -38,7 +38,7 @@ const gen = generate();
 const {model, flat, snapshot, fernRules, live} = gen;
 const report = {checks: {}, counts: {}};
 let failed = false;
-const BUILD_DIR = path.resolve(PATHS.generatedJson, '../../', opt('--build', 'build'));
+const BUILD_DIR = fromSite(opt('--build', 'build'));
 
 function check(name, items, {fatal = true, describe = (x) => JSON.stringify(x)} = {}) {
   const ok = items.length === 0;
@@ -53,7 +53,7 @@ function check(name, items, {fatal = true, describe = (x) => JSON.stringify(x)} 
 // -----------------------------------------------------------------------------
 // Parse the emitted files.
 // -----------------------------------------------------------------------------
-const generated = JSON.parse(fs.readFileSync(PATHS.generatedJson, 'utf8'));
+const generated = render(gen);
 
 function parseNginxMap(name) {
   const exact = new Map();
@@ -247,9 +247,9 @@ check('6b. Fern serves these default-version copies (200); the new site redirect
 });
 
 // 7. emitted files are current (the maps are committed)
-const stale = Object.entries(render(gen).files)
+const stale = Object.entries(generated.files)
   .filter(([file, content]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content)
-  .map(([file]) => path.relative(path.resolve(PATHS.generatedJson, '../..'), file));
+  .map(([file]) => path.relative(SITE_DIR, file));
 check('7. emitted files match fern/redirects.yml (run gen:redirects if not)', stale, {describe: (x) => x});
 
 // 8. against a build, when one exists: no redirect source is a built page

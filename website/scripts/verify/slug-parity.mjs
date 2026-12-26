@@ -3,8 +3,10 @@
  * Slug parity: does the Docusaurus build serve every live Fern URL at the same path?
  *
  * Usage (from website/):
- *   node scripts/verify/slug-parity.mjs [buildDir] [--live migration/live-urls.txt]
- *        [--base /docs] [--json report.json] [--show 50]
+ *   node scripts/verify/slug-parity.mjs [buildDir] [--live] [--base /docs] [--json report.json] [--show 50]
+ *
+ * The live URLs are the snapshot in migration/live-urls.txt. `--live` reads the live sitemap
+ * instead, and lists what the snapshot lacks.
  *
  * Reports
  *   (a) live URLs missing from the build  -> exit 1 if any
@@ -20,14 +22,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+const SITEMAP = 'https://signalwire.com/docs/sitemap.xml';
+const SNAPSHOT = 'migration/live-urls.txt';
 const SITE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 function parseArgs(argv) {
-  const opts = {build: 'build', live: 'migration/live-urls.txt', base: '/docs', json: null, show: 50};
+  const opts = {build: 'build', live: false, base: '/docs', json: null, show: 50};
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--live') opts.live = argv[++i];
+    if (a === '--live') opts.live = true;
     else if (a === '--base') opts.base = argv[++i];
     else if (a === '--json') opts.json = argv[++i];
     else if (a === '--show') opts.show = Number(argv[++i]);
@@ -73,20 +77,26 @@ function countBy(routes, base) {
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-function main() {
+const readSnapshot = () =>
+  fs
+    .readFileSync(path.join(SITE_DIR, SNAPSHOT), 'utf8')
+    .split('\n')
+    .filter((l) => l && !l.startsWith('#'));
+
+async function fetchSitemap() {
+  const res = await fetch(SITEMAP);
+  if (!res.ok) throw new Error(`${SITEMAP}: ${res.status}`);
+  return [...(await res.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decodeURIComponent(new URL(m[1]).pathname));
+}
+
+async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const buildDir = path.resolve(SITE_DIR, opts.build);
-  const livePath = path.resolve(SITE_DIR, opts.live);
   if (!fs.existsSync(buildDir)) {
     console.error(`Build directory not found: ${buildDir}. Run \`yarn build\` first.`);
     process.exit(2);
   }
-  const live = fs
-    .readFileSync(livePath, 'utf8')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'))
-    .map((l) => (l.length > 1 ? l.replace(/\/+$/, '') : l));
+  const live = opts.live ? await fetchSitemap() : readSnapshot();
   const liveSet = new Set(live);
 
   const pages = collectBuiltRoutes(buildDir, opts.base);
@@ -100,7 +110,7 @@ function main() {
   const products = [...new Set([...Object.keys(liveByProduct), ...Object.keys(extraByProduct)])].sort();
 
   console.log(`Slug parity: ${buildDir}`);
-  console.log(`  live URLs:            ${live.length}  (${path.relative(SITE_DIR, livePath)})`);
+  console.log(`  live URLs:            ${live.length}  (${opts.live ? SITEMAP : SNAPSHOT})`);
   console.log(`  built pages:          ${pages.size}`);
   console.log(`  matched:              ${matched}`);
   console.log(`  (a) missing:          ${missing.length}`);
@@ -120,6 +130,10 @@ function main() {
   };
   show('(a) Live URLs missing from the build', missing);
   show('(b) Built routes not in the live list', extra);
+  if (opts.live) {
+    const snapshot = new Set(readSnapshot());
+    show(`Live URLs that ${SNAPSHOT} lacks: refresh it`, live.filter((u) => !snapshot.has(u)));
+  }
 
   if (opts.json) {
     const out = path.resolve(SITE_DIR, opts.json);
@@ -144,7 +158,7 @@ function main() {
     console.log(`\nJSON report: ${out}`);
   }
 
-  process.exit(missing.length ? 1 : 0);
+  process.exitCode = missing.length ? 1 : 0;
 }
 
-main();
+await main();

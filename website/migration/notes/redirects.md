@@ -14,7 +14,6 @@ redirect pages, and there is no Netlify `_redirects` file.
 | `provisioning/nginx/nginx.conf` | Hand-written. The whole server config: maps, redirects, page lookup, headers, 404. |
 | `provisioning/nginx/redirects.map` | Generated. 308 rules, one `from to;` per line, in `fern/redirects.yml` order under that file's own comments. |
 | `provisioning/nginx/redirects-temporary.map` | Generated. 307 rules: Fern's section and product roots. |
-| `generated/redirects.json` (gitignored) | The same rules as data. `scripts/redirects/remark-redirect-links.ts` reads it at build time to point links at the final page. |
 
 The maps are committed so they can be reviewed. `check:redirects` fails when they drift from
 `fern/redirects.yml` (check 7).
@@ -44,8 +43,8 @@ against the live site (`scripts/redirects/data/fern-live.json`):
 | Section / product / API-tag roots that aren't pages (`/docs/platform`, `/docs/apis/rest/calls`, ...) | 117 | 307 to the first page under them | 307 to that page (flattened) |
 | Default Browser SDK version under its version segment (`/docs/browser-sdk/v4/...`) | 484 | 200: Fern serves a second copy of every v4 page | 308 to the unversioned page |
 
-Emitted: 1,012 exact keys (890 permanent, 122 temporary), 11 regex rules (2 of them derived, see
-"Chains"), 0 live-page exclusions.
+Emitted: 530 exact keys (408 permanent, 122 temporary) and 12 regex rules (2 of them derived, see
+"Chains", and one for the v4 aliases), 0 live-page exclusions.
 
 ## Semantics, and how each one is kept
 
@@ -96,17 +95,15 @@ redirected (check 2b).
 1. **`/docs/browser-sdk/v4/...` now redirects instead of serving a copy.** Fern serves every
    default-version page twice, at `/docs/browser-sdk/<x>` (in the sitemap) and at
    `/docs/browser-sdk/v4/<x>` (200, not in the sitemap). The new site builds only the
-   unversioned page and 308s the `/v4/` copy to it. The aliases are enumerated, not a wildcard:
-   there is one for each live unversioned page and each redirecting landing, 484 in total.
-   Anything else under `/v4/` stays a 404, as on Fern. The two version roots go to the same page
+   unversioned page and 308s the `/v4/` copy to it. One regex, listed last,
+   covers 482 of the 484 aliases. The two version roots, and three `/v4/` rules of Fern's own, stay exact.
+   Any other path under `/v4/` redirects too, and is then a 404 at the unversioned URL. The two version roots go to the same page
    as on Fern (`/docs/browser-sdk/guides/overview`), but by a different first hop (check 6a).
    Fern MDX also links to `/v4/` URLs; the fixture homepage links
    `/docs/browser-sdk/v4/guides/overview`. Those links now cost one redirect hop.
 2. **Landing redirects are a snapshot.** The 117 section-root redirects come from probing the
    live site on 2026-12-21 (`data/fern-live.json`), not from a nav calculation. If the nav
-   changes before cutover, rerun `node scripts/redirects/probe-live.mjs` while Fern is still
-   live. Once Fern is gone the snapshot can't be refreshed: change it by hand or derive it from
-   the generated sidebars. A landing is dropped automatically when `website/docs/<path>.mdx`
+   changes, edit the snapshot by hand. A landing is dropped automatically when `website/docs/<path>.mdx`
    exists, because content now serves a page there. API-reference pages don't mirror their URL
    in the file path, so for `/docs/apis/...` landings only check 8 (run against a real build)
    catches a collision.
@@ -148,37 +145,16 @@ compares them with Fern's multi-hop semantics:
    expansions, synthetic children under each pattern, and trailing-slash variants
 6. each first hop recorded from the live site matches the model: 470 rule probes, 117 landings,
    v4 aliases, and query/trailing-slash extras
-7. the committed maps and `generated/redirects.json` are current
+7. the committed maps are current
 8. with a build present, no redirect source is a built page
 
 ### Real nginx run
 
 `test:nginx` starts the nginx image named in `Dockerfile.docusaurus` with the config and `build/`
-bind-mounted, and never follows a redirect. Result on 2026-12-22:
-
-```
-PASS  1a. exact redirects: status and Location: 1012/1012
-PASS  1b. wildcard redirects: status and Location: 2809/2809
-PASS  2a. redirects with a trailing slash: 3821/3821
-PASS  2b. redirects keep the query string: 3821/3821
-PASS  2c. a redirected page's .md goes to the new export: 3335/3335
-PASS  3. internal destinations answer 200: 2800/2800
-PASS  4a. live URLs answer 200 with the page: 3568/3568
-PASS  4b. live URLs with a trailing slash go to the page: 3567/3567
-PASS  5a. live URLs + .md answer the Markdown export: 3568/3568
-PASS  5b. live URLs with Accept: text/markdown answer the export: 3568/3568
-PASS  6. single cases: 37/37
-PASS  7. redirect pages in build/ are answered by nginx, not served: 3356/3356
-```
-
-That build still had the 3,356 redirect pages written by `@docusaurus/plugin-client-redirects`,
-which is now removed. Check 7 proves nginx answers each of those URLs with the same destination,
-so dropping the pages loses nothing. The serve stage of `Dockerfile.docusaurus` was also built,
-with the finished build standing in for the build stage, and passed the same tests.
-
-I mutation-tested it with a config that serves directory indexes and a map with one rule deleted,
-one target changed and one wildcard removed. Checks 1, 2 and 7 failed, including "expected 308,
-got 200" where the old redirect page was served.
+bind-mounted, and never follows a redirect. With `--url` it tests a server that is already running,
+such as the packaged image. It covers every exact rule, the wildcard samples, trailing slashes, query
+strings, `.md` twins, all live URLs (page, `.md`, `Accept: text/markdown`), and single cases for
+headers, caching, negotiation and 404s.
 
 Representative cases. Each was expected and observed with real nginx; Fern ground truth comes
 from `data/fern-live.json`:
@@ -212,14 +188,10 @@ prove nginx itself parses the maps.
 
 ## Inputs kept in `scripts/redirects/data/` (committed)
 
-| File | What | Regenerate |
-|---|---|---|
-| `fern-live.json` | 657 live Fern responses (`redirect: manual`): landings, rule sources, wildcard samples, v4 aliases, query and trailing-slash extras | `node scripts/redirects/probe-live.mjs` (only while Fern serves the site) |
-| `old-url-candidates.txt` | 2,094 old `/docs` paths that aren't live, from git history plus the legacy map. Not every one was ever a page. | `node scripts/redirects/collect-candidates.mjs [--legacy ~/projects/docs-legacy]` |
+| File | What |
+|---|---|
+| `fern-live.json` | 657 live Fern responses (`redirect: manual`): landings, rule sources, wildcard samples, v4 aliases, query and trailing-slash extras |
+| `old-url-candidates.txt` | 2,094 old `/docs` paths that aren't live, from git history plus the legacy map. Not every one was ever a page. |
 
-## Notes for the integrator
-
-- `config/redirects.ts` runs the generator if `generated/redirects.json` is missing, because the
-  link rewriting needs it. `yarn build:full` runs `gen:redirects` after `migrate:content`, which
-  lets the landing rules see content's pages.
-- `old-url-candidates.txt` is test data now: real old paths for the wildcard rules.
+`old-url-candidates.txt` is test data: real old paths for the wildcard rules. The scripts that captured
+both files are gone: the snapshots are complete, and nothing can refresh them once Fern is off.

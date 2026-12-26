@@ -13,15 +13,14 @@ import {IS_FULL_BUILD} from './config/paths';
 import content from './config/content';
 import components from './config/components';
 import style from './config/style';
-import redirects from './config/redirects';
 import apiReference from './config/api-reference';
 import platform from './config/platform';
+import {sourceVcs} from './scripts/platform/sitemap';
 
 const areas = composeAreas({
   content,
   components,
   style,
-  redirects,
   'api-reference': apiReference,
   platform,
 });
@@ -37,17 +36,16 @@ const config: Config = {
   // are emitted as <path>.html; /docs itself is build/index.html.
   trailingSlash: false,
 
-  // Full builds fail on a broken link, Markdown link or image. Fixture and
+  // Full builds fail on a broken link, anchor, Markdown link or image. Fixture and
   // placeholder builds stay at 'warn': their nav links to pages they don't have.
-  // Anchors stay at 'warn': the remaining broken anchors are broken on the live
-  // Fern site too (source fixes in fern/; see migration/STATUS.md).
   onBrokenLinks: IS_FULL_BUILD ? 'throw' : 'warn',
-  onBrokenAnchors: 'warn',
+  onBrokenAnchors: IS_FULL_BUILD ? 'throw' : 'warn',
 
   future: {
     v4: true,
     // @docusaurus/faster: Rspack, SWC, Lightning CSS, SSG worker threads.
     faster: true,
+    experimental_vcs: sourceVcs,
   },
 
   i18n: {

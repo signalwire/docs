@@ -8,4 +8,3 @@ gitignored. See `website/MIGRATION.md` for the schema of each file and which are
 | `sidebars.js` | content | `yarn migrate:content` |
 | `nav.json` | content | `yarn migrate:content` |
 | `api-sidebars/<api-name>.json` | api-reference | `yarn gen:api` |
-| `redirects.json` | redirects | `yarn gen:redirects` |
