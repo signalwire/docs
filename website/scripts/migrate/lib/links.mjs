@@ -19,7 +19,7 @@
  * left untouched and reported.
  */
 import path from 'node:path';
-import {FERN_DIR, readYaml} from './util.mjs';
+import {readYaml} from './util.mjs';
 
 function compile(source) {
   const names = [];
@@ -42,21 +42,14 @@ function compile(source) {
 }
 
 export class LinkResolver {
-  constructor({nav, knownUrls}) {
+  constructor(nav, knownUrls) {
     this.known = knownUrls;
-    this.rules = (readYaml(path.join(FERN_DIR, 'redirects.yml')).redirects ?? []).map((r) => ({...r, ...compile(r.source)}));
-    this.aliases = [];
-    for (const p of nav.products) {
-      const def = p.versions?.find((v) => v.default);
-      if (def) this.aliases.push({from: `${def.slug}/${def.id}`, to: def.slug});
-    }
-    this.roots = nav.rootHrefs;
-    this.stats = {alias: 0, redirect: 0, root: 0};
+    this.rules = readYaml(path.join(nav.fernDir, 'redirects.yml')).redirects.map((r) => ({...r, ...compile(r.source)}));
+    this.aliases = nav.products
+      .filter((p) => p.versions)
+      .map((p) => ({from: `/docs/${p.path}/${p.versions[0].slug}`, to: `/docs/${p.path}`}));
+    this.roots = nav.roots;
     this.unresolved = new Map();
-  }
-
-  isKnown(p) {
-    return this.known.has(p);
   }
 
   alias(p) {
@@ -87,27 +80,18 @@ export class LinkResolver {
     if (!m) return null;
     const [, rawPath, rest = ''] = m;
     const p = rawPath.length > 5 ? rawPath.replace(/\/+$/, '') : rawPath;
-    if (this.isKnown(p)) return p === rawPath ? null : p + rest;
+    if (this.known.has(p)) return p === rawPath ? null : p + rest;
     let cur = this.alias(p);
-    if (cur !== p && this.isKnown(cur)) {
-      this.stats.alias++;
-      return cur + rest;
-    }
+    if (cur !== p && this.known.has(cur)) return cur + rest;
     for (let hop = 0; hop < 5; hop++) {
       const next = this.redirect(cur);
       if (!next || next === cur) break;
       if (!next.startsWith('/docs')) return null; // external destination: leave the link, the redirect will handle it
       cur = this.alias(next.replace(/\/+$/, ''));
-      if (this.isKnown(cur)) {
-        this.stats.redirect++;
-        return cur + rest;
-      }
+      if (this.known.has(cur)) return cur + rest;
     }
     const root = this.roots[p] ?? this.roots[cur];
-    if (root && this.isKnown(root)) {
-      this.stats.root++;
-      return root + rest;
-    }
+    if (root && this.known.has(root)) return root + rest;
     if (!this.unresolved.has(p)) this.unresolved.set(p, new Set());
     this.unresolved.get(p).add(from);
     return null;

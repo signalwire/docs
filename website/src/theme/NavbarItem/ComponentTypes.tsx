@@ -1,4 +1,4 @@
-/** Swizzled: adds the `custom-` navbar item types that config/style.ts uses. */
+/** Swizzled: adds the `custom-` navbar item types that config/navbar.ts uses. */
 import React from 'react';
 import ComponentTypes from '@theme-original/NavbarItem/ComponentTypes';
 import MobileMenu from '@site/src/theme/SignalWire/MobileMenu';

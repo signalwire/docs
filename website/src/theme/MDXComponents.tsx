@@ -1,5 +1,5 @@
 /**
- * MDX component map (owned by the components area).
+ * MDX component map.
  *
  * Adds every Fern MDX component (src/components/fern) under its Fern tag name, so migrated pages
  * render <ParamField>, <CardGroup>, <Note>… without imports or build-time conversion, and

@@ -11,14 +11,13 @@ const MAX_HOPS = 20;
 
 /**
  * @param {object} opts
- * @param {Rule[]} opts.fernRules          parsed fern/redirects.yml, in order
- * @param {Set<string>} opts.live          live page paths
+ * @param {Rule[]} opts.fernRules          parsed redirects.yml, in order
+ * @param {Set<string>} opts.live          the site's page paths
  * @param {object|null} opts.snapshot      data/fern-live.json
  * @param {{prefix:string,defaultSlug:string,otherSlugs:string[],displayName:string}[]} opts.aliases  versioned products
  * @param {string[]} opts.candidates       old URL candidates
- * @param {(path: string) => boolean} [opts.builtDoc]  true when website/docs has a page at this URL
  */
-export function buildModel({fernRules, live, snapshot, aliases, candidates, builtDoc}) {
+export function buildModel({fernRules, live, snapshot, aliases, candidates}) {
   const warnings = [];
   /** @type {Rule[]} */
   const rules = fernRules.map((r) => ({...r}));
@@ -53,20 +52,9 @@ export function buildModel({fernRules, live, snapshot, aliases, candidates, buil
       });
     }
   }
-  // Pages Fern serves (200) that are not in the sitemap: valid destinations if content builds them.
-  const unlisted = new Set();
-  for (const group of ['landings', 'aliases']) {
-    for (const [p, res] of Object.entries(snapshot?.[group] ?? {})) if (res.status === 200 && !live.has(p)) unlisted.add(p);
-  }
-  for (const p of unlisted) if (p.startsWith('/docs/browser-sdk/v4')) unlisted.delete(p); // aliases, redirected above
-
   if (snapshot?.landings) {
     for (const [p, res] of Object.entries(snapshot.landings)) {
       if (live.has(p)) continue;
-      if (builtDoc?.(p)) {
-        warnings.push(`landing ${p}: website/docs now has a page here, so Fern's landing redirect is not ported`);
-        continue;
-      }
       if (res.status >= 300 && res.status < 400 && res.location) {
         rules.push({
           index: next++,
@@ -80,8 +68,6 @@ export function buildModel({fernRules, live, snapshot, aliases, candidates, buil
           note: `Fern answers this section/product root with ${res.status} to its first page (live snapshot ${snapshot.capturedAt.slice(0, 10)}).`,
           status: res.status === 308 || res.status === 301 ? 308 : 307,
         });
-      } else if (res.status === 200) {
-        warnings.push(`${p}: Fern serves a page here (200) that is not in the sitemap; redirects that end here need content to build it`);
       }
     }
   } else {
@@ -109,7 +95,7 @@ export function buildModel({fernRules, live, snapshot, aliases, candidates, buil
     let cur = start;
     let cycle = false;
     for (;;) {
-      if (hops.length && (live.has(cur) || unlisted.has(cur) || builtDoc?.(cur))) break;
+      if (hops.length && live.has(cur)) break;
       const m = firstMatch(cur);
       if (!m) break;
       const to = substitute(m.rule.destination, m.params);
@@ -134,8 +120,7 @@ export function buildModel({fernRules, live, snapshot, aliases, candidates, buil
       external,
       // Lands on a page the new site serves (or leaves the site).
       resolved:
-        !cycle && (external || live.has(normalizePath(to)) || unlisted.has(normalizePath(to)) || Boolean(builtDoc?.(normalizePath(to)))),
-      unlisted: unlisted.has(normalizePath(to)),
+        !cycle && (external || live.has(normalizePath(to))),
       // A temporary hop anywhere keeps the flattened redirect temporary.
       status: hops.some((h) => h.status === 307) ? 307 : 308,
     };
@@ -280,7 +265,6 @@ export function buildModel({fernRules, live, snapshot, aliases, candidates, buil
     expansions,
     shadowedLive,
     warnings,
-    unlisted,
     firstMatch,
     resolve,
     live,

@@ -9,7 +9,6 @@
  * Messages land in Send when an operation with `action: send` carries them,
  * and in Receive for `action: receive` operations and `reply` messages.
  */
-import path from 'node:path';
 import {SchemaRenderer, jsxAttr, mdxText} from './schema-mdx.mjs';
 import {fromSite, resolvePointer, writeText} from './util.mjs';
 
@@ -27,7 +26,7 @@ export function serverUrl(spec, channel) {
 
 /**
  * Messages of a channel grouped into send / receive, with Fern's labels. `reply` marks a received
- * message as the answer to a sent one. Also used by the Markdown exports (src/plugins/llms-txt/markdown).
+ * message as the answer to a sent one. Also used by the Markdown exports (src/lib/llms-txt/markdown).
  */
 export function channelMessages(spec, key) {
   const channel = spec.channels[key];
@@ -78,7 +77,7 @@ function renderMessage(renderer, entry) {
   return parts.join('\n\n');
 }
 
-export function renderChannelPage({spec, specFile, key, url}) {
+export function renderChannelPage({spec, key, sidebar, slug}) {
   const channel = spec.channels[key];
   const renderer = new SchemaRenderer(spec);
   const title = channel['x-fern-display-name'] ?? channel.title ?? key;
@@ -90,10 +89,10 @@ export function renderChannelPage({spec, specFile, key, url}) {
     '---',
     `title: ${yamlString(title)}`,
     description ? `description: ${yamlString(description.split('\n')[0])}` : null,
-    `slug: ${url}`,
-    'toc_max_heading_level: 3',
-    `fern_source: ${specFile}`,
-    `api_kind: websocket`,
+    slug && `slug: ${slug}`,
+    `displayed_sidebar: ${sidebar}`,
+    'sidebar_custom_props: {method: wss}',
+    'api_kind: websocket',
     '---',
   ].filter(Boolean);
 
@@ -111,16 +110,10 @@ export function renderChannelPage({spec, specFile, key, url}) {
   return `${fm.join('\n')}\n\n${body.join('\n\n')}\n`;
 }
 
-/**
- * Write every Relay page for one API.
- * @returns {Map<string, string>} channel key -> doc id
- */
-export function writeRelayPages({apiNode, spec, specFile, pages}) {
-  const docIds = new Map();
-  for (const page of pages) {
-    const docId = path.posix.join('api-reference', apiNode.apiName, path.posix.relative(apiNode.baseUrl, page.url));
-    writeText(fromSite(`docs/${docId}.mdx`), renderChannelPage({spec, specFile, key: page.endpoint.key, url: page.url}));
-    docIds.set(page.endpoint.uid, docId);
+export function writeRelayPages(api, spec, pages) {
+  for (const {id, folder, endpoint} of pages) {
+    // Docusaurus takes a/a.mdx for the index of a/.
+    const slug = folder === endpoint.slug ? `/${id}` : undefined;
+    writeText(fromSite('docs', api.docs, `${id}.mdx`), renderChannelPage({spec, key: endpoint.key, sidebar: api.sidebar, slug}));
   }
-  return docIds;
 }

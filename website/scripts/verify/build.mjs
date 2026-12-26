@@ -2,64 +2,40 @@
 /**
  * Checks the platform outputs of a finished build (no network):
  *
- *   error  build/llms.txt is not byte-identical to fern/llms.txt
- *   error  a product from nav.json has no /docs/<product>/llms.txt
+ *   error  build/llms.txt is not byte-identical to website/llms.txt
  *   error  a built page has no Markdown export, or the export lacks Fern's preamble
  *   error  a page doesn't link its export exactly once
  *   error  an llms.txt that Fern served (migration/live-llms-indexes.txt) is not in the build
- *   error  an llms.txt index links to an export that doesn't exist in the build
+ *   error  an llms.txt index links to a file that doesn't exist in the build
  *   error  sitemap.xml missing, a <loc> with no built page or no <lastmod>, or a homepage URL
  *          that isn't its canonical URL
  *   error  the GTM container or the signup-attribution chunk is missing
  *   error  robots.txt missing
- *   warn   an index linked from fern/llms.txt is not in the build (normal for the fixture build)
  *
- * Usage (from website/):
- *   node scripts/verify/build.mjs                 # build/ with the nav the build used
- *   node scripts/verify/build.mjs --build build --nav generated/nav.json
- *
- * The nav defaults follow the build: NAV_PATH, else the fixture sample when
- * DOCS_PATH points into migration/fixtures, else generated/nav.json.
- * Exit codes: 0 clean or warnings only, 1 errors, 2 usage error.
+ * Usage (from website/): node scripts/verify/build.mjs [--build build]
+ * Exit codes: 0 clean, 1 errors, 2 usage error.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const SITE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const REPO_ROOT = path.resolve(SITE_DIR, '..');
 const ORIGIN = 'https://signalwire.com';
 const HOME = '/docs';
 const GTM_CONTAINER_ID = 'GTM-567VSN6';
-/** Docusaurus-only routes that get no export (matches NO_EXPORT_ROUTES in config/llms-txt.ts). */
+/** Docusaurus-only routes that get no export (`excludeRoutes` in config/llms-txt.ts). */
 const NO_EXPORT = [/^search$/, /(^|\/)tags(\/|$)/, /(^|\/)page\/\d+$/, /^404$/, /(^|\/)(archive|authors)(\/|$)/];
 
 function parseArgs(argv) {
-  const fixture = (process.env.DOCS_PATH ?? '').startsWith('migration/fixtures');
-  const opts = {
-    fixture,
-    build: path.join(SITE_DIR, 'build'),
-    nav: process.env.NAV_PATH
-      ? path.resolve(SITE_DIR, process.env.NAV_PATH)
-      : fixture
-        ? path.join(SITE_DIR, 'migration/fixtures/generated/nav.sample.json')
-        : path.join(SITE_DIR, 'generated/nav.json'),
-    llms: process.env.FERN_LLMS_TXT ? path.resolve(process.env.FERN_LLMS_TXT) : path.join(REPO_ROOT, 'fern/llms.txt'),
-  };
+  let build = path.join(SITE_DIR, 'build');
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--build') opts.build = path.resolve(argv[++i]);
-    else if (a === '--nav') opts.nav = path.resolve(argv[++i]);
-    else if (a === '--llms') opts.llms = path.resolve(argv[++i]);
-    else if (a === '-h' || a === '--help') {
-      console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]);
-      process.exit(0);
-    } else {
-      console.error(`Unknown argument ${a}`);
+    if (argv[i] === '--build') build = path.resolve(argv[++i]);
+    else {
+      console.error(`Unknown argument ${argv[i]}`);
       process.exit(2);
     }
   }
-  return opts;
+  return build;
 }
 
 function walk(dir, out = []) {
@@ -81,10 +57,8 @@ function urlToBuildFile(build, url) {
 }
 
 function main() {
-  const opts = parseArgs(process.argv.slice(2));
+  const B = parseArgs(process.argv.slice(2));
   const errors = [];
-  const warnings = [];
-  const B = opts.build;
   if (!fs.existsSync(B)) {
     console.error(`No build folder at ${B}. Run a build first.`);
     process.exit(2);
@@ -93,19 +67,8 @@ function main() {
   // Root llms.txt
   const rootLlms = path.join(B, 'llms.txt');
   if (!fs.existsSync(rootLlms)) errors.push('build/llms.txt is missing');
-  else if (!fs.readFileSync(rootLlms).equals(fs.readFileSync(opts.llms)))
-    errors.push(`build/llms.txt differs from ${path.relative(REPO_ROOT, opts.llms)}`);
-
-  // Product indexes
-  const nav = fs.existsSync(opts.nav) ? JSON.parse(fs.readFileSync(opts.nav, 'utf8')) : {products: []};
-  if (!fs.existsSync(opts.nav)) warnings.push(`nav not found at ${opts.nav}; product index check skipped`);
-  for (const p of nav.products ?? []) {
-    if (!p.slug) continue;
-    if (!fs.existsSync(path.join(B, p.slug, 'llms.txt'))) errors.push(`missing /docs/${p.slug}/llms.txt`);
-    for (const v of p.versions ?? []) {
-      if (!fs.existsSync(path.join(B, p.slug, v.id, 'llms.txt'))) errors.push(`missing /docs/${p.slug}/${v.id}/llms.txt`);
-    }
-  }
+  else if (!fs.readFileSync(rootLlms).equals(fs.readFileSync(path.join(SITE_DIR, 'llms.txt'))))
+    errors.push('build/llms.txt differs from website/llms.txt');
 
   // Exports for every page
   const files = walk(B);
@@ -128,15 +91,13 @@ function main() {
       errors.push(`${page}.html must link its export once, as ${own}: found ${links.join(', ') || 'no link'}`);
   }
 
-  // The paths agents already know. The fixture build has only a few sample pages.
-  if (!opts.fixture) {
-    const live = fs
-      .readFileSync(path.join(SITE_DIR, 'migration/live-llms-indexes.txt'), 'utf8')
-      .split('\n')
-      .filter((l) => l.startsWith('/docs'));
-    for (const url of live) {
-      if (!fs.existsSync(path.join(B, url.slice('/docs/'.length)))) errors.push(`missing ${url}, which Fern served`);
-    }
+  // The paths agents already know
+  const live = fs
+    .readFileSync(path.join(SITE_DIR, 'migration/live-llms-indexes.txt'), 'utf8')
+    .split('\n')
+    .filter((l) => l.startsWith('/docs'));
+  for (const url of live) {
+    if (!fs.existsSync(path.join(B, url.slice('/docs/'.length)))) errors.push(`missing ${url}, which Fern served`);
   }
 
   // Index links
@@ -149,10 +110,6 @@ function main() {
       links++;
       if (target && !fs.existsSync(target)) errors.push(`${path.relative(B, idx)} links to ${m[1]}, which is not in the build`);
     }
-  }
-  for (const m of fs.readFileSync(opts.llms, 'utf8').matchAll(/\((https:\/\/signalwire\.com\/docs\/[^)\s]*llms\.txt)\)/g)) {
-    const target = urlToBuildFile(B, m[1]);
-    if (target && !fs.existsSync(target)) warnings.push(`root llms.txt links to ${m[1]}, which is not in the build`);
   }
 
   // Sitemap
@@ -185,12 +142,11 @@ function main() {
   if (attribution.length === 0) errors.push('signup-attribution chunk not found in assets/js');
   if (!fs.existsSync(path.join(B, 'robots.txt'))) errors.push('robots.txt is missing');
 
-  for (const w of warnings) console.log(`warn   ${w}`);
   for (const e of errors) console.log(`error  ${e}`);
   console.log(
     `\n${pages.length} HTML pages, ${exported} exports, ${indexes.length} indexes (${links} links), ` +
       `${locs.length} sitemap entries, attribution chunk ${attribution.join(', ') || 'missing'}: ` +
-      `${errors.length} errors, ${warnings.length} warnings.`,
+      `${errors.length} errors.`,
   );
   process.exitCode = errors.length ? 1 : 0;
 }

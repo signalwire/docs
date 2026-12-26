@@ -9,14 +9,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type {Plugin} from '@docusaurus/types';
 import {parse} from 'yaml';
-import {fromRepo} from '../../config/paths';
-import {API_SPECS} from '../../scripts/api-reference/lib/fern-nav.mjs';
+import {apiNamed, specFile} from '../../config/api-specs.mjs';
 
 export interface SpecFile {
   kind: 'OpenAPI' | 'AsyncAPI';
   title: string;
-  /** Source, relative to the repo root. */
-  source: string;
+  /** In config/api-specs.mjs. */
+  api: string;
   /** Published path without the extension. */
   urlPath: string;
   /** Index scopes that link to it: each path, and everything below it when `deep`. */
@@ -27,28 +26,28 @@ export const SPEC_FILES: SpecFile[] = [
   {
     kind: 'AsyncAPI',
     title: 'SignalWire Relay server',
-    source: API_SPECS['relay-server'].spec,
+    api: 'relay-server',
     urlPath: '/docs/asyncapi/signalwire-relay-server',
     scopes: [{path: '/docs/apis'}, {path: '/docs/apis/relay'}, {path: '/docs/apis/relay/server', deep: true}],
   },
   {
     kind: 'AsyncAPI',
     title: 'SignalWire Relay client',
-    source: API_SPECS['relay-client'].spec,
+    api: 'relay-client',
     urlPath: '/docs/asyncapi/signalwire-relay-client',
     scopes: [{path: '/docs/apis'}, {path: '/docs/apis/relay'}, {path: '/docs/apis/relay/client', deep: true}],
   },
   {
     kind: 'OpenAPI',
     title: 'SignalWire REST API',
-    source: API_SPECS['signalwire-rest'].spec,
+    api: 'signalwire-rest',
     urlPath: '/docs/openapi/signalwire-rest-api',
     scopes: [{path: '/docs/apis'}, {path: '/docs/apis/rest', deep: true}],
   },
   {
     kind: 'OpenAPI',
     title: 'Compatibility REST API',
-    source: API_SPECS.compatibility.spec,
+    api: 'compatibility',
     urlPath: '/docs/openapi/compatibility-rest-api',
     scopes: [{path: '/docs/compatibility-api'}, {path: '/docs/compatibility-api/rest', deep: true}],
   },
@@ -80,8 +79,8 @@ export default function specFilesPlugin(): Plugin {
         await fs.mkdir(path.dirname(target), {recursive: true});
         await fs.writeFile(target, content);
       };
-      for (const {source, urlPath} of SPEC_FILES) {
-        const yaml = await fs.readFile(fromRepo(source), 'utf8');
+      for (const {api, urlPath} of SPEC_FILES) {
+        const yaml = await fs.readFile(specFile(apiNamed(api)!), 'utf8');
         await write(`${urlPath}.yaml`, yaml);
         await write(`${urlPath}.json`, JSON.stringify(parse(yaml, {maxAliasCount: -1})));
       }

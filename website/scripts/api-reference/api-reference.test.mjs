@@ -1,5 +1,5 @@
 /**
- * From a small made-up API and its Fern layout to what `yarn gen:api` hands to
+ * From a small made-up API to what `yarn gen:api` hands to
  * docusaurus-plugin-openapi-docs, the page that comes out, and the data of the spec components in
  * guides.
  *
@@ -10,8 +10,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {simplifyTypes} from './lib/descriptions.mjs';
-import {openapiPackages} from './lib/ir.mjs';
-import {resolveLayout, toSidebarItems} from './lib/layout.mjs';
+import {pagesOf} from './index.mjs';
 import {apiSpecs} from './lib/openapi-gen.mjs';
 
 // These are TypeScript with extensionless imports. Docusaurus loads them through jiti too.
@@ -71,36 +70,44 @@ const spec = {
   },
 };
 
-const apiNode = {
-  apiName: 'shop',
-  baseUrl: '/apis/rest',
-  node: {layout: [{section: 'Store', 'skip-slug': true, contents: ['widgets']}, 'accessTokens']},
+const api = {
+  name: 'shop',
+  kind: 'openapi',
+  docs: 'apis',
+  dir: 'rest',
+  sidebar: 'rest',
+  folders: {'Access tokens': 'widgets/tokens', 'Old widgets': 'widgets'},
+  webhooks: 'webhooks',
 };
-const {tree, pages} = resolveLayout(openapiPackages(spec), apiNode);
-const {docIds, files} = apiSpecs({apiNode, spec, specFile: 'fern/apis/shop/openapi.yaml', pages});
+const pages = pagesOf(api, spec);
+const files = apiSpecs(api, spec, pages);
 
-test('every operation and webhook has the page that its place in the layout gives it', () => {
+test('the folder of a page is its tag, or what the table says, with webhooks below it', () => {
   assert.deepEqual(pages.map((page) => page.url), [
     '/apis/rest/widgets/create-widget',
     '/apis/rest/widgets/delete-widget',
-    '/apis/rest/widgets/widget-ready',
-    '/apis/rest/access-tokens/create-token',
+    '/apis/rest/widgets/webhooks/widget-ready',
+    '/apis/rest/widgets/tokens/create-token',
   ]);
-  const ids = toSidebarItems(tree, {apiName: 'shop', docIdFor: (node) => docIds.get(node.endpoint.uid)});
-  assert.deepEqual(ids.flatMap(function docs(item) {
-    return item.items ? item.items.flatMap(docs) : [item.id];
-  }), pages.map((page) => page.url.replace('/apis/rest', 'api-reference/shop')));
+});
+
+test('pages of several tags in one folder are listed tag by tag, then by title', () => {
+  const operation = (operationId, tag, summary) => ({get: {operationId, tags: [tag], summary}});
+  const paths = {'/a': operation('a', 'Old widgets', 'A'), '/c': operation('c', 'Widgets', 'C'), '/b': operation('b', 'Widgets', 'B')};
+  const listed = pagesOf(api, {paths}).sort((a, b) => a.position - b.position);
+  assert.deepEqual(listed.map((page) => page.endpoint.label), ['B', 'C', 'A']);
 });
 
 test('each docs folder has a spec with its own operations and the components they use', () => {
   assert.deepEqual(Object.keys(files), [
     'api-docs/specs/shop.json',
-    'api-docs/api-reference/shop/widgets.json',
-    'api-docs/api-reference/shop/access-tokens.json',
+    'api-docs/pages/apis/rest/widgets.json',
+    'api-docs/pages/apis/rest/widgets/webhooks.json',
+    'api-docs/pages/apis/rest/widgets/tokens.json',
   ]);
-  const widgets = files['api-docs/api-reference/shop/widgets.json'];
+  const widgets = files['api-docs/pages/apis/rest/widgets.json'];
   assert.deepEqual(Object.keys(widgets.paths), ['/api/widgets', '/api/widgets/{id}']);
-  assert.deepEqual(Object.keys(widgets.webhooks), ['widgetReady']);
+  assert.deepEqual(Object.keys(files['api-docs/pages/apis/rest/widgets/webhooks.json'].webhooks), ['widgetReady']);
   assert.deepEqual(Object.keys(widgets.components.schemas).sort(), ['Widget', 'WidgetInput']);
   assert.equal(widgets.paths['/api/widgets/{id}'].parameters[0].name, 'id');
 });

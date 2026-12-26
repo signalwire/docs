@@ -1,88 +1,77 @@
 /**
- * Product switcher in the navbar: the current product's name with a chevron, opening the grouped
- * product menu.
+ * Product switcher in the navbar: the current product's name with a chevron, opening the products of
+ * config/nav.ts in columns.
  */
 import React, {type ReactNode} from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
+import {PRODUCTS} from '@site/config/nav';
 import type {NavProduct} from '@site/src/lib/nav/types';
 import {FernIcon} from '@site/src/components/fern/Icon';
-import {useNavLocation} from '@site/src/lib/nav/useNav';
+import {useNavLinks, useNavLocation} from '@site/src/lib/nav/useNav';
 import {ChevronDown} from './icons';
 import {useDropdown} from './useDropdown';
-import {PRODUCT_FOOTER_LINK, PRODUCT_GROUPS, type ProductGroup} from './productGroups';
 
-export function groupProducts(products: NavProduct[]): {
-  groups: (ProductGroup & {products: NavProduct[]})[];
-  footer?: NavProduct;
-} {
-  const visible = products.filter((p) => !p.hidden);
-  const footer = visible.find((p) => p.id === PRODUCT_FOOTER_LINK.productId);
-  const groups = PRODUCT_GROUPS.map((group) => ({
-    ...group,
-    products: group.productIds.flatMap((id) => visible.find((p) => p.id === id) ?? []),
-  }));
-  const placed = new Set(groups.flatMap((group) => group.products).concat(footer ?? []));
-  groups[groups.length - 1].products.push(...visible.filter((p) => !placed.has(p)));
-  return {groups: groups.filter((group) => group.products.length > 0), footer};
-}
+const GROUPS = [...new Set(PRODUCTS.flatMap((p) => p.menu ?? []))].map((label) => ({
+  label,
+  products: PRODUCTS.filter((p) => p.menu === label),
+}));
 
-export function ProductItem({
-  product,
-  current,
-  onClick,
-}: {
-  product: NavProduct;
-  current: boolean;
-  onClick?: () => void;
-}): ReactNode {
+const FOOTER = PRODUCTS.filter((p) => p.menuFooter);
+
+function ProductItem({product, onClick}: {product: NavProduct; onClick?: () => void}): ReactNode {
+  const {toProduct} = useNavLinks();
+  const current = useNavLocation().product === product;
   return (
-    <Link
-      to={product.href}
-      className="sw-selection-item"
-      aria-current={current ? 'true' : undefined}
-      onClick={onClick}>
+    <Link to={toProduct(product)} className="sw-selection-item" aria-current={current ? 'true' : undefined} onClick={onClick}>
       <span className="sw-selection-item__icon">
         <FernIcon icon={product.icon} />
       </span>
       <span className="sw-selection-item__text">
-        <span className="sw-selection-item__title">{product.displayName}</span>
+        <span className="sw-selection-item__title">{product.label}</span>
         {product.subtitle && <span className="sw-selection-item__subtitle">{product.subtitle}</span>}
       </span>
     </Link>
   );
 }
 
+/** Every product, by group. `block` is the class of a group and its label. */
+export function ProductGroups({block, close}: {block: string; close?: () => void}): ReactNode {
+  return GROUPS.map(({label, products}, i) => (
+    <div className={block === 'sw-mobile-menu' ? `${block}__section` : `${block}__group`} key={label}>
+      <div className={clsx(`${block}__label`, i === 0 && `${block}__label--primary`)}>{label}</div>
+      {products.map((product) => (
+        <ProductItem key={product.path} product={product} onClick={close} />
+      ))}
+    </div>
+  ));
+}
+
+export function ProductFooter({close}: {close?: () => void}): ReactNode {
+  const {toProduct} = useNavLinks();
+  return FOOTER.map((product) => (
+    <div className="sw-product-menu__footer" key={product.path}>
+      <Link to={toProduct(product)} onClick={close}>
+        {product.menuFooter}
+      </Link>
+    </div>
+  ));
+}
+
 export default function ProductSwitcher(): ReactNode {
-  const {nav, product} = useNavLocation();
+  const {product} = useNavLocation();
   const {close, rootRef, triggerProps, panelProps} = useDropdown();
-  const {groups, footer} = groupProducts(nav.products);
   return (
     <div className="sw-selector sw-product-switcher" ref={rootRef}>
       <button className="sw-selector__trigger" {...triggerProps}>
-        <span>{product?.displayName ?? 'Products'}</span>
+        <span>{product.label}</span>
         <ChevronDown className="sw-selector__chevron" />
       </button>
       <div className="sw-dropdown-menu sw-product-menu" {...panelProps}>
-        <div className="sw-product-menu__grid" style={{['--sw-product-columns' as string]: groups.length}}>
-          {groups.map((group) => (
-            <div className="sw-product-menu__group" key={group.label}>
-              <div className={clsx('sw-product-menu__label', group.primary && 'sw-product-menu__label--primary')}>
-                {group.label}
-              </div>
-              {group.products.map((p) => (
-                <ProductItem key={p.id} product={p} current={p.id === product?.id} onClick={close} />
-              ))}
-            </div>
-          ))}
+        <div className="sw-product-menu__grid" style={{['--sw-product-columns' as string]: GROUPS.length}}>
+          <ProductGroups block="sw-product-menu" close={close} />
         </div>
-        {footer && (
-          <div className="sw-product-menu__footer">
-            <Link to={footer.href} onClick={close}>
-              {PRODUCT_FOOTER_LINK.text}
-            </Link>
-          </div>
-        )}
+        <ProductFooter close={close} />
       </div>
     </div>
   );

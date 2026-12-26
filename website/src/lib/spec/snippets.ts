@@ -1,6 +1,6 @@
 /**
  * What the spec components show: which response, which example, which request line. Shared by the
- * components' data (src/plugins/spec-data) and the Markdown exports (src/plugins/llms-txt/markdown), so a
+ * components' data (src/plugins/spec-data) and the Markdown exports (src/lib/llms-txt/markdown), so a
  * page and its `.md` file resolve the same thing.
  */
 import type {EndpointMatch, LoadedApi, MediaType, OperationObject} from './types';

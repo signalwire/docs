@@ -7,8 +7,7 @@
  *   1. no circular redirects
  *   2. no chains: every emitted redirect lands in one hop (its target is never itself redirected)
  *   3. no source equal to a live page URL (would shadow the page); reported, never emitted
- *   4. every internal destination resolves to a live URL (or a Fern-served page outside the
- *      sitemap, listed separately)
+ *   4. every internal destination is a page
  *   5. first-match order: an nginx emulator (exact keys before regex keys, regexes in file
  *      order) must give the same final answer as Fern's multi-hop first-match semantics over a
  *      large corpus (live pages, every source, old-URL candidates, wildcard expansions,
@@ -97,7 +96,7 @@ function nginxEmulate(uri) {
 const byKind = (k) => fernRules.filter((r) => r.kind === k).length;
 report.counts = generated.counts;
 console.log(
-  `fern/redirects.yml: ${fernRules.length} rules (exact ${byKind('exact')}, param ${byKind('param')}, wildcard ${byKind('wildcard')}; external destinations ${fernRules.filter((r) => r.external).length})`,
+  `redirects.yml: ${fernRules.length} rules (exact ${byKind('exact')}, param ${byKind('param')}, wildcard ${byKind('wildcard')}; external destinations ${fernRules.filter((r) => r.external).length})`,
 );
 console.log(
   `implicit Fern behaviors: ${generated.counts.implicitRules.landing} landing redirects, ${generated.counts.implicitRules.defaultVersionAlias} default-version aliases`,
@@ -167,28 +166,22 @@ check('3b. emitted rules never redirect a live page', [...live].filter((u) => ng
 
 // 4. internal destinations resolve
 const unresolved = [];
-const viaUnlisted = [];
 for (const r of model.rules) {
   if (r.external) continue;
   if (r.kind === 'exact') {
     const res = model.resolve(r.source);
     if (res.live) continue;
     if (!res.resolved) unresolved.push({rule: r.index, line: r.line, from: r.source, to: res.to});
-    else if (res.unlisted) viaUnlisted.push({rule: r.index, from: r.source, to: res.to});
   }
 }
 for (const p of flat.patterns) {
   if (isExternal(p.template)) continue;
   const prefix = p.template.split('/:')[0];
   const hasTail = p.template.includes('/:');
-  const ok = live.has(prefix) || model.unlisted.has(prefix) || (hasTail && [...live].some((u) => u.startsWith(prefix + '/')));
+  const ok = live.has(prefix) || (hasTail && [...live].some((u) => u.startsWith(prefix + '/')));
   if (!ok) unresolved.push({rule: p.rule, from: p.source, to: p.template});
 }
-check('4. every internal destination resolves to a live URL', unresolved, {describe: (x) => `rule ${x.rule}${x.line ? ` (line ${x.line})` : ''}: ${x.from} -> ${x.to}`});
-check('4b. destinations that are Fern pages outside the sitemap (content must build them)', viaUnlisted, {
-  fatal: false,
-  describe: (x) => `${x.from} -> ${x.to}`,
-});
+check('4. every internal destination is a page', unresolved, {describe: (x) => `rule ${x.rule}${x.line ? ` (line ${x.line})` : ''}: ${x.from} -> ${x.to}`});
 
 // 5. first-match order: emulators vs Fern semantics
 const mismatches = [];
@@ -250,7 +243,7 @@ check('6b. Fern serves these default-version copies (200); the new site redirect
 const stale = Object.entries(generated.files)
   .filter(([file, content]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content)
   .map(([file]) => path.relative(SITE_DIR, file));
-check('7. emitted files match fern/redirects.yml (run gen:redirects if not)', stale, {describe: (x) => x});
+check('7. emitted files match redirects.yml (run gen:redirects if not)', stale, {describe: (x) => x});
 
 // 8. against a build, when one exists: no redirect source is a built page
 if (fs.existsSync(BUILD_DIR)) {

@@ -1,7 +1,7 @@
 import type {PluginConfig} from '@docusaurus/types';
 import type {PluginOptions} from '@signalwire/docusaurus-plugin-llms-txt/public';
-import {writeLlmsFiles} from '../src/plugins/llms-txt';
-import {markdownRules} from '../src/plugins/llms-txt/markdown';
+import {writeLlmsFiles} from '../src/lib/llms-txt';
+import {markdownRules} from '../src/lib/llms-txt/markdown';
 
 const options = {
   logLevel: 1,

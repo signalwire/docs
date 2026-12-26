@@ -1,37 +1,38 @@
 /**
  * Sitemap at /docs/sitemap.xml: one <url> per page with <loc> and <lastmod>.
  *
- * website/docs and website/changelog are generated and gitignored, so a page's date is that of
- * the fern/ file it comes from (`fern_source` in its front matter). Once they are tracked,
- * `sourceVcs` can go: Docusaurus finds the dates itself.
+ * An API page is as new as its spec. Until the cutover (migration/CUTOVER.md) every other page is as
+ * new as the fern/ file it comes from, in generated/sources.json.
  *
  * Needs the full git history. Without git the build stops; SITEMAP_LASTMOD=off skips the dates.
  */
-import fs from 'node:fs/promises';
+import path from 'node:path';
 import type {VcsConfig} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
-import {DEFAULT_PARSE_FRONT_MATTER, getVcsPreset} from '@docusaurus/utils';
+import {getVcsPreset} from '@docusaurus/utils';
+import sources from '../generated/sources.json';
+import {apiOfPage, specFile} from './api-specs.mjs';
 import {fromRepo, fromSite} from './paths';
 
 type SitemapOptions = NonNullable<Exclude<Preset.Options['sitemap'], false>>;
 
 const git = getVcsPreset('git-eager');
 
-async function sourceOf(page: string): Promise<string> {
-  const file = fromSite(page);
-  const fileContent = await fs.readFile(file, 'utf8');
-  const {frontMatter} = await DEFAULT_PARSE_FRONT_MATTER({filePath: file, fileContent});
-  return typeof frontMatter.fern_source === 'string' ? fromRepo(frontMatter.fern_source) : file;
+function sourceOf(page: string): string {
+  const api = apiOfPage(page);
+  if (api) return specFile(api);
+  const source = (sources as Record<string, string>)[path.relative(fromSite(), page)];
+  return source ? fromRepo(source) : page;
 }
 
-/** `future.experimental_vcs`: git history, looked up by a page's source in fern/. */
+/** `future.experimental_vcs`: git history, looked up by a page's source. */
 export const sourceVcs: VcsConfig =
   process.env.SITEMAP_LASTMOD === 'off'
     ? getVcsPreset('disabled')
     : {
         initialize: git.initialize,
-        getFileCreationInfo: async (page) => git.getFileCreationInfo(await sourceOf(page)),
-        getFileLastUpdateInfo: async (page) => git.getFileLastUpdateInfo(await sourceOf(page)),
+        getFileCreationInfo: (page) => git.getFileCreationInfo(sourceOf(page)),
+        getFileLastUpdateInfo: (page) => git.getFileLastUpdateInfo(sourceOf(page)),
       };
 
 /** Docusaurus routes that aren't pages of their own. */

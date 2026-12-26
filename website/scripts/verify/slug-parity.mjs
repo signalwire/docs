@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Slug parity: does the Docusaurus build serve every live Fern URL at the same path?
+ * Slug parity: does every URL of the Fern site still work?
  *
  * Usage (from website/):
  *   node scripts/verify/slug-parity.mjs [buildDir] [--live] [--base /docs] [--json report.json] [--show 50]
@@ -9,18 +9,17 @@
  * instead, and lists what the snapshot lacks.
  *
  * Reports
- *   (a) live URLs missing from the build  -> exit 1 if any
+ *   (a) live URLs with neither a page in the build nor a redirect  -> exit 1 if any
  *   (b) built routes not in the live list -> informational (new pages are fine)
  * with counts per top-level product (the first segment after the base path).
  *
  * A built route is <path>.html (trailingSlash: false), because that is the file nginx
  * serves for <path>; build/index.html is the base path itself and 404.html is ignored.
- * Redirects don't count: nginx sends those (test:nginx), and a live page must be served
- * at its own path.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {generate} from '../redirects/generate.mjs';
 
 const SITEMAP = 'https://signalwire.com/docs/sitemap.xml';
 const SNAPSHOT = 'migration/live-urls.txt';
@@ -100,9 +99,11 @@ async function main() {
   const liveSet = new Set(live);
 
   const pages = collectBuiltRoutes(buildDir, opts.base);
-  const missing = live.filter((u) => !pages.has(u)).sort();
+  const {model} = generate();
+  const moved = live.filter((u) => !pages.has(u) && model.resolve(u).hops.length);
+  const missing = live.filter((u) => !pages.has(u) && !moved.includes(u)).sort();
   const extra = [...pages].filter((u) => !liveSet.has(u)).sort();
-  const matched = live.length - missing.length;
+  const matched = live.length - moved.length - missing.length;
 
   const liveByProduct = countBy(live, opts.base);
   const missingByProduct = countBy(missing, opts.base);
@@ -113,6 +114,7 @@ async function main() {
   console.log(`  live URLs:            ${live.length}  (${opts.live ? SITEMAP : SNAPSHOT})`);
   console.log(`  built pages:          ${pages.size}`);
   console.log(`  matched:              ${matched}`);
+  console.log(`  redirected:           ${moved.length}`);
   console.log(`  (a) missing:          ${missing.length}`);
   console.log(`  (b) not in live list: ${extra.length}`);
   console.log('');
@@ -128,7 +130,7 @@ async function main() {
     console.log(`\n${title} (${list.length}${list.length > opts.show ? `, first ${opts.show}` : ''}):`);
     for (const u of list.slice(0, opts.show)) console.log(`  ${u}`);
   };
-  show('(a) Live URLs missing from the build', missing);
+  show('(a) Live URLs with neither a page nor a redirect', missing);
   show('(b) Built routes not in the live list', extra);
   if (opts.live) {
     const snapshot = new Set(readSnapshot());

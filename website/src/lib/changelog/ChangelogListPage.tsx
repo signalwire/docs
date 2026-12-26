@@ -1,5 +1,5 @@
 /**
- * Changelog index (blogListComponent of the 'changelog' blog instance in config/content.ts):
+ * Changelog index (blogListComponent of the 'changelog' blog instance in config/changelog.ts):
  * intro, a search box and tag filter, then a timeline with one card per `##` section of each
  * post (see remarkSections.ts). Entry pages link to the `?filter=<tag>` query string.
  */

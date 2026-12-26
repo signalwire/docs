@@ -48,7 +48,7 @@ const searchParameters = {
   text_match_type: 'max_weight',
   // Results that match about equally well are ordered by the page rank in the scraper
   // config, then by heading level. The theme's default ignores the text match completely.
-  // src/theme/SearchBar puts the reader's SDK language or version between the two.
+  // src/theme/SearchBar puts the reader's SDK language between the two.
   sort_by: '_text_match(buckets: 20):desc,item_priority:desc',
   // One result per page. `page` is a hash from scrape.py; grouping by URL is far slower.
   group_by: 'page',
@@ -65,9 +65,7 @@ export const typesense = {
   typesenseCollectionName: COLLECTION,
   typesenseServerConfig: {nodes: [SERVER], apiKey: SEARCH_ONLY_KEY},
   typesenseSearchParameters: searchParameters,
-  // Filters on the `language` and `docusaurus_tag` metadata every page carries. The
-  // Browser SDK versions are folders, not Docusaurus versions, so they all share one
-  // docusaurus_tag; the scraper config tags and ranks them instead.
+  // Leaves out the pages of other Browser SDK versions than the reader's, or than the current one.
   contextualSearch: true,
   // Lives at /docs/search. No live Fern URL uses that path.
   searchPagePath: '/search',

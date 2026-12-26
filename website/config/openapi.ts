@@ -1,51 +1,52 @@
 /**
- * API reference.
+ * API reference (config/api-specs.mjs).
  *
  * - docusaurus-plugin-openapi-docs only adds the `gen-api-docs` command, which `yarn gen:api`
- *   (scripts/api-reference) runs: one entry per folder of docs/api-reference, whose spec is the file
- *   of the same name in api-docs/api-reference.
- * - docusaurus-theme-openapi-docs renders the pages. Its ApiItem is the docs plugin's
- *   docItemComponent (docusaurus.config.ts); ours (src/theme/ApiItem) hands every other doc to @theme/DocItem.
+ *   (scripts/api-reference) runs: one entry per folder of pages, whose spec is the file at the same
+ *   path in api-docs/pages.
+ * - docusaurus-theme-openapi-docs renders the pages. Its ApiItem is the docs plugins'
+ *   docItemComponent (config/docs.ts); ours (src/theme/ApiItem) hands every other doc to @theme/DocItem.
  * - Relay (AsyncAPI) pages are plain MDX written by the same script.
  */
 import fs from 'node:fs';
 import type {PluginConfig} from '@docusaurus/types';
 import {createApiPageMD} from '../scripts/api-reference/api-page';
-import {exists, fromSite} from './paths';
+import {APIS} from './api-specs.mjs';
+import {fromSite} from './paths';
 
-const SPECS = 'api-docs/api-reference';
+const SPECS = 'api-docs/pages';
 
-const specs = exists(fromSite(SPECS))
-  ? fs.readdirSync(fromSite(SPECS), {recursive: true, encoding: 'utf8'}).filter((file) => file.endsWith('.json'))
-  : [];
+const foldersOf = (docs: string): string[] => {
+  const dir = fromSite(SPECS, docs);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, {recursive: true, encoding: 'utf8'}).flatMap((file) => (file.endsWith('.json') ? [file.slice(0, -5)] : []));
+};
 
-export const openapiPlugin: PluginConfig = [
+/** One per docs instance with REST pages. */
+export const openapiPlugins: PluginConfig[] = [...new Set(APIS.filter(({kind}) => kind === 'openapi').map(({docs}) => docs))].map((docs) => [
   'docusaurus-plugin-openapi-docs',
   {
-    id: 'openapi',
-    docsPluginId: 'classic',
+    id: `openapi-${docs}`,
+    docsPluginId: docs,
     config: Object.fromEntries(
-      specs.map((file) => {
-        const folder = file.replace(/\.json$/, '');
-        return [
-          folder,
-          {
-            specPath: `${SPECS}/${file}`,
-            outputDir: `docs/api-reference/${folder}`,
-            template: 'scripts/api-reference/templates/api.mustache',
-            markdownGenerators: {createApiPageMD},
-            showInfoPage: false,
-            // src/plugins/llms-txt/markdown writes the Markdown of every page.
-            markdownExport: false,
-            // Schemas go to JSON files next to each page: MDX takes a minute to parse the largest
-            // inline. It is the documented default, but the command skips defaults.
-            externalJsonProps: true,
-          },
-        ];
-      }),
+      foldersOf(docs).map((folder) => [
+        folder,
+        {
+          specPath: `${SPECS}/${docs}/${folder}.json`,
+          outputDir: `docs/${docs}/${folder}`,
+          template: 'scripts/api-reference/templates/api.mustache',
+          markdownGenerators: {createApiPageMD},
+          showInfoPage: false,
+          // src/lib/llms-txt/markdown writes the Markdown of every page.
+          markdownExport: false,
+          // Schemas go to JSON files next to each page: MDX takes a minute to parse the largest
+          // inline. It is the documented default, but the command skips defaults.
+          externalJsonProps: true,
+        },
+      ]),
     ),
   },
-];
+]);
 
 /** Theme settings of the reference pages: themeConfig.api and themeConfig.languageTabs. */
 export const openapiThemeConfig = {

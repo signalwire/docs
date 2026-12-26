@@ -7,8 +7,7 @@
  * - The search button is an outlined field with a "/" hint, an icon on phones.
  * - Each hit shows where it lives ("Python › Relay › Call"), because many reference
  *   pages share a title: every SDK has a `record`.
- * - On a page of one SDK language or of an older Browser SDK version, results from the
- *   same one come first among equally good matches.
+ * - On a page of one SDK language, results from the same one come first among equally good matches.
  */
 import React, {useCallback, useMemo, useRef, useState, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
@@ -64,9 +63,9 @@ const Hit: HitComponent = ({hit, children}) => {
 
 function useSearchParameters(base: SearchConfig['typesenseSearchParameters']) {
   const contextualFilter = useTypesenseContextualFilters();
-  // Records of an SDK language or an older version carry its nav id as a tag (scraper config).
-  const {variant, version} = useNavLocation();
-  const tag = variant?.id ?? (version?.default ? undefined : version?.id);
+  // Records of an SDK language carry its name as a tag (scraper config).
+  const sidebar = useNavLocation().variant?.sidebar;
+  const tag = sidebar && sidebar in LANGUAGES ? sidebar : undefined;
   return useMemo(() => {
     const [match, ...rest] = String(base.sort_by).split(/,(?![^(]*\))/);
     return {

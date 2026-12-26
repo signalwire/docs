@@ -2,18 +2,19 @@ import type {Config, PluginModule, PluginOptions} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import {withLlmsTags} from '@signalwire/docusaurus-plugin-llms-txt';
 
-import {changelogPlugins} from './config/changelog';
-import {readFernPlatformSettings} from './config/fern-settings';
+import {changelogPlugin} from './config/changelog';
+import {docsPlugins} from './config/docs';
+import {parseFrontMatter} from './config/front-matter';
 import {llmsTxtPlugin} from './config/llms-txt';
 import {navbar} from './config/navbar';
-import {openapiPlugin, openapiThemeConfig} from './config/openapi';
-import {DOCS_PATH, IS_FIXTURE_BUILD, IS_FULL_BUILD, NAV_PATH, SIDEBAR_PATH, SNIPPETS_DIR, fromRepo, fromSite} from './config/paths';
+import {openapiPlugins, openapiThemeConfig} from './config/openapi';
+import {MDX_DIRS, fromSite} from './config/paths';
 import {prism} from './config/prism';
 import {typesense} from './config/search';
 import {sitemapOptions, sourceVcs} from './config/sitemap';
 import {customCss} from './config/stylesheets';
 import fernIcons, {type IconPluginOptions} from './src/components/fern/icons/plugin';
-import navData from './src/plugins/nav-data';
+import changelogSidebar from './src/plugins/changelog-sidebar';
 import specData from './src/plugins/spec-data';
 import specFiles from './src/plugins/spec-files';
 import webpack from './src/plugins/webpack';
@@ -24,10 +25,6 @@ const plugin = <Options>(
   module: (context: never, options: Options) => unknown,
   options: Options,
 ): [PluginModule, PluginOptions] => [module as unknown as PluginModule, options as unknown as PluginOptions];
-
-// Broken links, anchors and images stop a full build. The fixtures and the placeholder link to
-// pages they don't have.
-const onBroken = IS_FULL_BUILD ? 'throw' : 'warn';
 
 const config: Config = {
   title: 'SignalWire Docs',
@@ -40,8 +37,8 @@ const config: Config = {
   // are emitted as <path>.html; /docs itself is build/index.html.
   trailingSlash: false,
 
-  onBrokenLinks: onBroken,
-  onBrokenAnchors: onBroken,
+  onBrokenLinks: 'throw',
+  onBrokenAnchors: 'throw',
 
   future: {
     v4: true,
@@ -59,35 +56,23 @@ const config: Config = {
     localeConfigs: {en: {translate: false}},
   },
 
-  staticDirectories: ['static', ...(IS_FIXTURE_BUILD ? ['migration/fixtures/static'] : [])],
-
   // <llms-only> and <llms-ignore> in MDX: content for the Markdown exports or for the page only.
   markdown: withLlmsTags({
     format: 'mdx',
     mermaid: true,
-    hooks: {onBrokenMarkdownLinks: onBroken, onBrokenMarkdownImages: onBroken},
+    parseFrontMatter,
+    hooks: {onBrokenMarkdownLinks: 'throw', onBrokenMarkdownImages: 'throw'},
   }),
 
   presets: [
     [
       'classic',
       {
-        docs: {
-          path: DOCS_PATH,
-          // Every doc carries an absolute `slug` (URL path minus the /docs base).
-          routeBasePath: '/',
-          sidebarPath: SIDEBAR_PATH,
-          // File names mirror live URLs; never strip "01-"-style prefixes from them.
-          numberPrefixParser: false,
-          // Required by docusaurus-theme-openapi-docs. src/theme/ApiItem renders every other doc
-          // with @theme/DocItem.
-          docItemComponent: '@theme/ApiItem',
-        },
-        // The changelog is a blog plugin instance of its own (config/changelog.ts).
+        // Four docs instances (config/docs.ts) and the changelog, a blog (config/changelog.ts).
+        docs: false,
         blog: false,
         theme: {customCss},
         sitemap: sitemapOptions,
-        // Also in fern/docs.yml: analytics.gtm.container-id.
         googleTagManager: {containerId: 'GTM-567VSN6'},
       } satisfies Preset.Options,
     ],
@@ -97,17 +82,16 @@ const config: Config = {
 
   plugins: [
     webpack,
-    plugin(navData, {path: NAV_PATH}),
     plugin<IconPluginOptions>(fernIcons, {
-      mdxDirs: [fromSite(DOCS_PATH), SNIPPETS_DIR, fromRepo('fern/products'), fromRepo('fern/snippets')],
-      dataFiles: [NAV_PATH, SIDEBAR_PATH],
-      ymlDirs: [fromRepo('fern/docs.yml'), fromRepo('fern/products')],
+      paths: [...MDX_DIRS, ...['sidebars', 'browser-sdk_versioned_sidebars', 'config/nav.ts'].map((file) => fromSite(file))],
       extra: PAGE_ACTION_ICONS,
     }),
-    plugin(specData, {dirs: [fromSite(DOCS_PATH), SNIPPETS_DIR]}),
+    plugin(specData, {dirs: MDX_DIRS}),
     specFiles,
-    openapiPlugin,
-    ...changelogPlugins(),
+    ...docsPlugins,
+    ...openapiPlugins,
+    changelogPlugin,
+    changelogSidebar,
     llmsTxtPlugin,
   ],
 
@@ -128,11 +112,6 @@ const config: Config = {
     typesense,
     ...openapiThemeConfig,
   } satisfies Preset.ThemeConfig,
-
-  customFields: {
-    // Extra entries of the page-actions menu (title, subtitle, Font Awesome icon, url).
-    platform: {pageActions: readFernPlatformSettings().customPageActions},
-  },
 };
 
 export default config;

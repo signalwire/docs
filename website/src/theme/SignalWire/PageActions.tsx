@@ -11,7 +11,7 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {FernIcon} from '@site/src/components/fern/Icon';
 import {ArrowUpRight, Check, ChevronDown, Copy, ExternalLink, Printer} from './icons';
 import {useDropdown} from './useDropdown';
-import {INLINE_COUNT, pageActions, type CustomPageAction, type PageActionDef} from './pageActionsConfig';
+import {INLINE_COUNT, PAGE_ACTIONS, type PageActionDef} from './pageActionsConfig';
 
 /** "/docs/platform/x/" -> "/docs/platform/x.md"; the site root -> "/docs.md". */
 function markdownPath(pathname: string): string {
@@ -148,9 +148,6 @@ function MenuAction({action, urls, run, close}: {
 }
 
 export default function PageActions(): ReactNode {
-  const {siteConfig} = useDocusaurusContext();
-  const {pageActions: custom} = siteConfig.customFields!.platform as {pageActions: CustomPageAction[]};
-  const actions = pageActions(custom);
   const urls = useMarkdownUrls();
   const {copied, copy} = useCopyPage(urls.relative);
   const run = (action: PageActionDef) => (action.kind === 'print' ? window.print() : copy());
@@ -162,7 +159,7 @@ export default function PageActions(): ReactNode {
   );
   return (
     <div className="sw-page-actions" role="group" aria-label="Page actions">
-      {actions.slice(0, INLINE_COUNT).map((action) => (
+      {PAGE_ACTIONS.slice(0, INLINE_COUNT).map((action) => (
         <Fragment key={action.label}>
           <InlineAction action={action} urls={urls} copied={copied && action.kind === 'copy-page'} run={run} />
           {separator}
@@ -174,7 +171,7 @@ export default function PageActions(): ReactNode {
           <ChevronDown className="sw-page-actions__chevron" />
         </button>
         <div className="sw-dropdown-menu sw-page-actions__menu" {...panelProps}>
-          {actions.slice(INLINE_COUNT).map((action) => (
+          {PAGE_ACTIONS.slice(INLINE_COUNT).map((action) => (
             <MenuAction key={action.label} action={action} urls={urls} run={run} close={close} />
           ))}
         </div>

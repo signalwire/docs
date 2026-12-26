@@ -2,7 +2,7 @@
 
 Docusaurus versions of every component the Fern content uses, under the same names and props.
 They are registered globally in `src/theme/MDXComponents.tsx`, so MDX pages use them without
-imports. The inventory with counts is in `website/migration/notes/components.md`.
+imports.
 
 Each component renders Fern's own class names (`fern-*`), plus a CSS-module class that carries a
 small base style. The base styles in `styles.module.css` only lay things out and fall back to
@@ -18,17 +18,13 @@ Infima variables, so the pages read well without the theme. **Style the `fern-*`
 | `spec/` | The five spec components: `SpecSnippets.tsx`, which `index.tsx` loads on demand. The OpenAPI theme draws the fields |
 | `icons/` | `parse.ts` (Fern icon strings), `plugin.ts` (build-time SVG sprite of the Font Awesome icons in use), `lucide.tsx` (Fern's default callout and UI icons) |
 | `utils/` | `slug.ts` (github-slugger-compatible ids), `InlineMarkdown.tsx`, `MdxLink.tsx`, `useTabs.ts` (state, sync and ARIA props of a tab group), `useHashTarget.ts` (opens collapsed content a link points into), `useAnchor.ts` |
-| `tools/inventory.mjs` | Regenerates the tag and prop inventory: `node src/components/fern/tools/inventory.mjs` |
 | `../custom/` | Ported `fern/components`: VoiceWidget, Skeleton, SigmondWidget (`@/components/index`) |
 | `../../plugins/spec-data/`, `../../lib/spec/` | Writes a small JSON module for each endpoint, webhook and schema that the pages name; the lookups over the specs |
 
 ## No build-time conversion
 
 There are no remark plugins: each Fern tag is a component of the same name that does its own
-work when it renders. The few things that are not component behavior happen once, in the
-content migration (`scripts/migrate`): `<Markdown src>` snippets are inlined, Fern fence meta
-becomes Docusaurus meta (`title="…"`), raw asset paths get the `/docs` base, and a multi-line
-`<p>`/heading tag is joined onto one line.
+work when it renders. Fences take Docusaurus meta (`title="…"`).
 
 - **Block components written inline.** MDX parses `<Note>text</Note>` on one line (or Cards with
   no blank line between them) as inline content of a paragraph. The `p` override in
@@ -43,7 +39,7 @@ becomes Docusaurus meta (`title="…"`), raw asset paths get the `/docs` base, a
 - **`<ParamField toc>`** is accepted and ignored: Fern's "On this page" never lists fields.
 - **`<llms-only>` / `<llms-ignore>`** need no component: the llms-txt plugin applies them before
   MDX runs, so the page never sees the tags.
-- **A new component needs a Markdown rule** in `src/plugins/llms-txt/markdown/components.ts`, or the full
+- **A new component needs a Markdown rule** in `src/lib/llms-txt/markdown/components.ts`, or the full
   build stops at the first page that uses it.
 
 ## Classes and attributes
@@ -207,10 +203,10 @@ import {FernIcon} from '@site/src/components/fern/Icon';
 <FernIcon icon="fa-regular fa-planet-ringed" size={4} />   // 16px
 ```
 
-`signalwire-fern-icons` scans the MDX dirs, `nav.json`, `sidebars.js` and the Fern yml for icon
-strings at build time and writes the icons in use to one hashed SVG file, which pages reference
+`signalwire-fern-icons` scans the pages, the sidebars and `config/nav.ts` for icon strings at build
+time and writes the icons in use to one hashed SVG file, which pages reference
 with `<use>`. The build warns about an icon that no Font Awesome Free pack has. Icons named only in
-code go in `extra` in `config/components.ts`.
+code go in `extra` in `docusaurus.config.ts`.
 
 ## CSS variables
 

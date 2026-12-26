@@ -12,7 +12,7 @@
  *   1. every redirect source answers its 307/308 with the final URL as Location
  *   2. the same with a trailing slash, a query string, and ".md"
  *   3. every internal destination answers 200
- *   4. every URL in migration/live-urls.txt answers 200 with an HTML page
+ *   4. every page answers 200 with an HTML page
  *   5. every one of them has a Markdown export: <url>.md, and `Accept: text/markdown`
  *   6. single cases: homepage, llms.txt, feeds, 404s, headers, caching, negotiation, header injection
  *

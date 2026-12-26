@@ -2,20 +2,18 @@
  * Page chrome shared by the changelog index and entry pages.
  *
  * The changelog is a blog instance, so the docs plugin gives its routes no sidebar. This renders
- * them in the docs layout with the Platform sidebar, which `yarn migrate:content` resolves into
- * changelog/_entries/sidebar.json.
+ * them in the docs layout with the Platform sidebar, from src/plugins/changelog-sidebar.ts.
  */
 import React, {type ReactNode} from 'react';
 import clsx from 'clsx';
 import {HtmlClassNameProvider, ThemeClassNames} from '@docusaurus/theme-common';
 import {DocsSidebarProvider} from '@docusaurus/plugin-content-docs/client';
-import type {PropSidebar} from '@docusaurus/plugin-content-docs';
 import type {PropBlogPostMetadata} from '@docusaurus/plugin-content-blog';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import DocRootLayout from '@theme/DocRoot/Layout';
 import MDXContent from '@theme/MDXContent';
-import sidebar from '@site/changelog/_entries/sidebar.json';
+import sidebar from '@generated/signalwire-changelog-sidebar/default/sidebar.json';
 import {ChevronLeft} from '@site/src/theme/SignalWire/icons';
 import './changelog.css';
 
@@ -23,7 +21,7 @@ export default function ChangelogShell({className, children}: {className: string
   return (
     <Layout>
       <HtmlClassNameProvider className={clsx(ThemeClassNames.page.docsDocPage, 'plugin-docs', className)}>
-        <DocsSidebarProvider name={sidebar.name} items={sidebar.items as unknown as PropSidebar}>
+        <DocsSidebarProvider name={sidebar.name} items={sidebar.items}>
           <DocRootLayout>
             {/* Supplies the MDX components to every entry body rendered here. */}
             <MDXContent>

@@ -4,35 +4,32 @@
  */
 import React, {type ReactNode} from 'react';
 import Link from '@docusaurus/Link';
-import type {NavTab} from '@site/src/lib/nav/types';
 import {FernIcon} from '@site/src/components/fern/Icon';
-import {productTabs, useNavLocation} from '@site/src/lib/nav/useNav';
+import {useNavLinks, useNavLocation} from '@site/src/lib/nav/useNav';
 
-export function useHeaderTabs(): {tabs: NavTab[]; activeId?: string} {
-  const {product, version, tab} = useNavLocation();
-  return {tabs: productTabs(product, version), activeId: tab?.id};
+export function useHeaderTabs() {
+  const {product, version, tabs, tab: active} = useNavLocation();
+  const {toTab} = useNavLinks();
+  return tabs.map((tab) => ({...tab, href: toTab(product, tab, version), active: tab === active}));
 }
 
 export default function HeaderTabs(): ReactNode {
-  const {tabs, activeId} = useHeaderTabs();
+  const tabs = useHeaderTabs();
   if (tabs.length === 0) return null;
   return (
     <div className="sw-header-tabs">
       <nav className="sw-header-tabs__list" aria-label="Product sections">
-        {tabs.map((tab) => {
-          const active = tab.id === activeId && !tab.isLink;
-          return (
-            <Link
-              key={tab.id}
-              to={tab.href}
-              className="sw-header-tab"
-              data-state={active ? 'active' : 'inactive'}
-              aria-current={active ? 'page' : undefined}>
-              <FernIcon icon={tab.icon} />
-              <span>{tab.displayName}</span>
-            </Link>
-          );
-        })}
+        {tabs.map(({label, icon, href, active}) => (
+          <Link
+            key={label}
+            to={href}
+            className="sw-header-tab"
+            data-state={active ? 'active' : 'inactive'}
+            aria-current={active ? 'page' : undefined}>
+            <FernIcon icon={icon} />
+            <span>{label}</span>
+          </Link>
+        ))}
       </nav>
     </div>
   );

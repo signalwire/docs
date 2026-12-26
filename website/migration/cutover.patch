@@ -1,0 +1,316 @@
+diff --git a/website/README.md b/website/README.md
+index 37aac95..cac47ee 100644
+--- a/website/README.md
++++ b/website/README.md
+@@ -1,8 +1,4 @@
+ # signalwire.com/docs on Docusaurus
+ 
+-> **Until cutover, `fern/` is the source.** `yarn migrate:content` writes the pages, sidebars and
+-> nav below from it, so edit `fern/`. [`migration/CUTOVER.md`](migration/CUTOVER.md) makes these
+-> files the source; [`MIGRATION.md`](MIGRATION.md) says where things stand.
+-
+ ## Where things are
+ 
+@@ -17,5 +13,5 @@
+ | Products, header tabs, product switcher | `config/nav.ts` |
+ | API reference | Generated from the specs by `yarn gen:api`; `config/api-specs.mjs` lists the specs |
+-| Redirects | `redirects.yml` (in `fern/` until cutover); see [`scripts/redirects/README.md`](scripts/redirects/README.md) |
++| Redirects | `redirects.yml`; see [`scripts/redirects/README.md`](scripts/redirects/README.md) |
+ | Root `llms.txt`, text for agents | `llms.txt`, `config/agents.ts` |
+ | Images | `static/assets/`, as `/assets/…` in a page |
+@@ -64,7 +60,7 @@ Run `yarn install` once at the repo root, then from `website/`:
+ | `yarn verify:slugs` | Every URL of the Fern site (`migration/live-urls.txt`) is a page or a redirect. `--live` compares with the live sitemap |
+ | `yarn check:build` | llms.txt, exports, indexes, sitemap, GTM, attribution |
+-| `yarn check:markdown` | Every `.md` export: envelope, leftovers of JSX or the API explorer, tables, fences, links, size, and 40 pages against the fields of Fern's exports |
++| `yarn check:markdown` | Every `.md` export: envelope, leftovers of JSX or the API explorer, tables, fences, links, size |
+ | `yarn check:redirects` | Loops, chains, hidden pages, dead destinations (root: `yarn check:site`) |
+-| `yarn test:unit` | The converter, the API page generator, the Markdown export of API and Relay pages, and the request bodies the API pages start with. Needs no build |
++| `yarn test:unit` | The API page generator, the Markdown export of API and Relay pages, and the request bodies the API pages start with. Needs no build |
+ | `yarn test:nginx` | Real nginx in Docker on `build/`: every redirect, every page, exports, headers, 404s. `--url <origin>` tests a running server instead |
+ | `yarn typecheck` | `tsc --noEmit` over the config and `src/` |
+@@ -112,7 +108,4 @@ llms-txt plugin does both, with no setup here, and fails the build if agent-only
+ or a JS bundle.
+ 
+-**Accepting a change.** When `check:markdown` reports a golden field you changed on purpose, edit
+-`scripts/verify/golden.json`, or add the page to `GOLDEN_EXCEPTIONS` in `golden.mjs`.
+-
+ **Vendored plugin.** `vendor/` holds a build of `@signalwire/docusaurus-plugin-llms-txt` that isn't on
+ npm yet; it adds the source pipeline and the two tags above. To replace it, build the package in the plugin repo, set its
+@@ -155,6 +148,6 @@ yarn --cwd website test:nginx --url http://localhost:8080
+ ```
+ 
+-CI: [`deploy/github/docs-site.yml`](deploy/github/docs-site.yml) builds the site once, runs every
+-check on that build, packages it, and tests the image. It moves to `.github/workflows/` at cutover.
++CI: [`docs-site.yml`](../.github/workflows/docs-site.yml) builds the site once, runs every
++check on that build, packages it, and tests the image.
+ 
+ ## Search
+diff --git a/website/config/sitemap.ts b/website/config/sitemap.ts
+index 9f61891..490088e 100644
+--- a/website/config/sitemap.ts
++++ b/website/config/sitemap.ts
+@@ -2,16 +2,12 @@
+  * Sitemap at /docs/sitemap.xml: one <url> per page with <loc> and <lastmod>.
+  *
+- * An API page is as new as its spec. Until the cutover (migration/CUTOVER.md) every other page is as
+- * new as the fern/ file it comes from, in generated/sources.json.
++ * An API page is as new as its spec.
+  *
+  * Needs the full git history. Without git the build stops; SITEMAP_LASTMOD=off skips the dates.
+  */
+-import path from 'node:path';
+ import type {VcsConfig} from '@docusaurus/types';
+ import type * as Preset from '@docusaurus/preset-classic';
+ import {getVcsPreset} from '@docusaurus/utils';
+-import sources from '../generated/sources.json';
+ import {apiOfPage, specFile} from './api-specs.mjs';
+-import {fromRepo, fromSite} from './paths';
+ 
+ type SitemapOptions = NonNullable<Exclude<Preset.Options['sitemap'], false>>;
+@@ -21,7 +17,5 @@ const git = getVcsPreset('git-eager');
+ function sourceOf(page: string): string {
+   const api = apiOfPage(page);
+-  if (api) return specFile(api);
+-  const source = (sources as Record<string, string>)[path.relative(fromSite(), page)];
+-  return source ? fromRepo(source) : page;
++  return api ? specFile(api) : page;
+ }
+ 
+diff --git a/website/deploy/github/docs-site.yml b/website/deploy/github/docs-site.yml
+index abf95b0..fa9f7dc 100644
+--- a/website/deploy/github/docs-site.yml
++++ b/website/deploy/github/docs-site.yml
+@@ -1,7 +1,5 @@
+ # Builds signalwire.com/docs once, checks that build, and packages it as the nginx image.
+ #
+-# Lives in website/deploy/github/ until cutover, then moves to .github/workflows/ and replaces
+-# check.yml's fern steps, preview-docs.yml and publish-docs.yml. It doesn't push the image: add the
+-# registry and tags with the deploy step.
++# It doesn't push the image: add the registry and tags with the deploy step.
+ 
+ name: docs-site
+@@ -62,5 +60,4 @@ jobs:
+       - name: Generate pages and redirect maps
+         run: |
+-          yarn migrate:content
+           yarn gen:api
+           yarn gen:redirects
+diff --git a/website/deploy/github/search-index.yml b/website/deploy/github/search-index.yml
+index 9c6c345..1ac1c20 100644
+--- a/website/deploy/github/search-index.yml
++++ b/website/deploy/github/search-index.yml
+@@ -1,9 +1,4 @@
+ # Rebuilds the docs search index from the live site.
+ #
+-# Lives in website/deploy/github/ during the migration: move it to
+-# .github/workflows/ at cutover, not before. Until then https://signalwire.com/docs
+-# is the Fern site, which lacks the elements the scraper reads: the run would find
+-# too few records and keep the previous index (MIN_RECORDS in scrape.py).
+-#
+ # Secret: TYPESENSE_API_KEY, a key for typesense.signalwire.cloud that can write the
+ # signalwire-docs collections (see website/deploy/search/README.md). The
+diff --git a/website/deploy/search/README.md b/website/deploy/search/README.md
+index 18a444f..20ff468 100644
+--- a/website/deploy/search/README.md
++++ b/website/deploy/search/README.md
+@@ -2,6 +2,6 @@
+ 
+ `typesense-scraper.json` says what to index. `scrape.py` runs the stock DocSearch scraper
+-(`typesense/docsearch-scraper:0.12.2`) with it. `../github/search-index.yml` runs it daily and by
+-hand, once it is in `.github/workflows/`.
++(`typesense/docsearch-scraper:0.12.2`) with it. `search-index.yml` in `.github/workflows/`
++runs it daily and by hand.
+ 
+ The collection is on `typesense.signalwire.cloud`. `signalwire-docs` is an alias: each run fills a new
+diff --git a/website/package.json b/website/package.json
+index 6066704..817d0ff 100644
+--- a/website/package.json
++++ b/website/package.json
+@@ -7,5 +7,5 @@
+     "docusaurus": "docusaurus",
+     "build": "docusaurus build",
+-    "build:full": "yarn migrate:content && yarn gen:api && docusaurus build",
++    "build:full": "yarn gen:api && docusaurus build",
+     "clear": "docusaurus clear",
+     "typecheck": "tsc --noEmit",
+@@ -17,5 +17,4 @@
+     "test:nginx": "node scripts/redirects/test-nginx.mjs",
+     "verify": "yarn verify:slugs && yarn check:build && yarn check:markdown && yarn check:redirects --build build",
+-    "migrate:content": "node scripts/migrate/index.mjs",
+     "gen:api": "node scripts/api-reference/index.mjs",
+     "gen:redirects": "node scripts/redirects/generate.mjs"
+diff --git a/website/scripts/redirects/README.md b/website/scripts/redirects/README.md
+index 9434a25..b5c32d0 100644
+--- a/website/scripts/redirects/README.md
++++ b/website/scripts/redirects/README.md
+@@ -1,6 +1,5 @@
+ # Redirects
+ 
+-nginx sends every redirect. To add one, edit `redirects.yml` (in `fern/` until cutover), run
+-`yarn gen:redirects`, and commit the maps it writes to `provisioning/nginx/`. When you move or delete
++nginx sends every redirect. To add one, edit `redirects.yml`, run `yarn gen:redirects`, and commit the maps it writes to `provisioning/nginx/`. When you move or delete
+ a page, do that first: a rule whose source is still a page is an error.
+ 
+diff --git a/website/scripts/redirects/check.mjs b/website/scripts/redirects/check.mjs
+index a71780a..542d70a 100644
+--- a/website/scripts/redirects/check.mjs
++++ b/website/scripts/redirects/check.mjs
+@@ -13,7 +13,6 @@
+  *      large corpus (live pages, every source, old-URL candidates, wildcard expansions,
+  *      synthetic children, trailing slashes)
+- *   6. live parity: every first hop recorded in data/fern-live.json matches the model
+- *   7. the committed maps are current
+- *   8. when a build exists (--build, default build/): no redirect source is a built page
++ *   6. the committed maps are current
++ *   7. when a build exists (--build, default build/): no redirect source is a built page
+  *
+  * Usage (from website/): node scripts/redirects/check.mjs [--json report.json] [--show 15] [--build build]
+@@ -23,5 +22,5 @@ import fs from 'node:fs';
+ import path from 'node:path';
+ import {generate, render} from './generate.mjs';
+-import {isExternal, normalizePath, substitute} from './lib/rules.mjs';
++import {isExternal} from './lib/rules.mjs';
+ import {PATHS, SITE_DIR, fromSite} from './lib/inputs.mjs';
+ 
+@@ -197,54 +196,11 @@ check("5. the nginx maps give Fern's first-match result for every corpus path",
+ });
+ 
+-// 6. live parity: first hop from the snapshot equals the model's first hop
+-const liveMismatch = [];
+-const aliasServed = [];
+-const sameEnd = [];
+-if (snapshot) {
+-  for (const group of ['rules', 'landings', 'aliases', 'extras']) {
+-    for (const [p, res] of Object.entries(snapshot[group] ?? {})) {
+-      const [pathOnly, query] = p.split('?');
+-      const norm = normalizePath(pathOnly);
+-      const m = live.has(norm) ? null : model.firstMatch(norm);
+-      const hop = m ? m.rule : null;
+-      const ours = hop ? substitute(hop.destination, m.params) + (query ? `?${query}` : '') : null;
+-      if (res.status === 308 || res.status === 307) {
+-        if (ours === res.location) continue;
+-        // Implicit rules model Fern behavior rather than copy a rule, so they may take a
+-        // different first hop; the flattened end point must still match.
+-        const end = (x) => (x ? model.resolve(x.split('?')[0]).to : null);
+-        if (hop?.origin === 'implicit' && end(ours) === end(res.location)) {
+-          sameEnd.push({path: p, live: res.location, ours, end: end(ours)});
+-          continue;
+-        }
+-        liveMismatch.push({group, path: p, live: `${res.status} ${res.location}`, ours});
+-      } else if (res.status === 200) {
+-        if (hop && hop.implicit === 'default-version-alias') aliasServed.push({path: p, ours});
+-        else if (hop) liveMismatch.push({group, path: p, live: '200', ours});
+-      } else if (res.status === 404) {
+-        if (hop) liveMismatch.push({group, path: p, live: '404', ours});
+-      }
+-    }
+-  }
+-}
+-check('6. model first hop matches the live Fern site (data/fern-live.json)', liveMismatch, {
+-  describe: (x) => `[${x.group}] ${x.path}: live ${x.live}, ours ${x.ours}`,
+-});
+-check('6a. implicit rules: different first hop from Fern, same end point', sameEnd, {
+-  fatal: false,
+-  describe: (x) => `${x.path}: live -> ${x.live}, ours -> ${x.ours}; both end at ${x.end}`,
+-});
+-check('6b. Fern serves these default-version copies (200); the new site redirects them', aliasServed, {
+-  fatal: false,
+-  describe: (x) => `${x.path} -> ${x.ours}`,
+-});
+-
+-// 7. emitted files are current (the maps are committed)
++// 6. emitted files are current (the maps are committed)
+ const stale = Object.entries(generated.files)
+   .filter(([file, content]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content)
+   .map(([file]) => path.relative(SITE_DIR, file));
+-check('7. emitted files match redirects.yml (run gen:redirects if not)', stale, {describe: (x) => x});
++check('6. emitted files match redirects.yml (run gen:redirects if not)', stale, {describe: (x) => x});
+ 
+-// 8. against a build, when one exists: no redirect source is a built page
++// 7. against a build, when one exists: no redirect source is a built page
+ if (fs.existsSync(BUILD_DIR)) {
+   const built = [];
+@@ -254,6 +210,6 @@ if (fs.existsSync(BUILD_DIR)) {
+     if (fs.existsSync(f)) built.push(e.from);
+   }
+-  check(`8. no redirect source is a page in ${path.basename(BUILD_DIR)}/ (it would be shadowed)`, built, {describe: (x) => x});
+-} else console.log(`SKIP  8. no build at ${BUILD_DIR}`);
++  check(`7. no redirect source is a page in ${path.basename(BUILD_DIR)}/ (it would be shadowed)`, built, {describe: (x) => x});
++} else console.log(`SKIP  7. no build at ${BUILD_DIR}`);
+ 
+ console.log(`\ncorpus: ${corpusList.length} paths checked against the nginx emulator`);
+diff --git a/website/scripts/redirects/lib/inputs.mjs b/website/scripts/redirects/lib/inputs.mjs
+index fc515ed..e32ed6f 100644
+--- a/website/scripts/redirects/lib/inputs.mjs
++++ b/website/scripts/redirects/lib/inputs.mjs
+@@ -18,5 +18,5 @@ const CHANGELOG = `${BASE}/platform/changelog`;
+ 
+ export const PATHS = {
+-  redirects: fromRepo('fern/redirects.yml'),
++  redirects: fromSite('redirects.yml'),
+   liveSnapshot: fromSite('scripts/redirects/data/fern-live.json'),
+   candidates: fromSite('scripts/redirects/data/old-url-candidates.txt'),
+diff --git a/website/scripts/verify/build.mjs b/website/scripts/verify/build.mjs
+index 92e5548..3a6ae88 100644
+--- a/website/scripts/verify/build.mjs
++++ b/website/scripts/verify/build.mjs
+@@ -6,5 +6,4 @@
+  *   error  a built page has no Markdown export, or the export lacks Fern's preamble
+  *   error  a page doesn't link its export exactly once
+- *   error  an llms.txt that Fern served (migration/live-llms-indexes.txt) is not in the build
+  *   error  an llms.txt index links to a file that doesn't exist in the build
+  *   error  sitemap.xml missing, a <loc> with no built page or no <lastmod>, or a homepage URL
+@@ -92,13 +91,4 @@ function main() {
+   }
+ 
+-  // The paths agents already know
+-  const live = fs
+-    .readFileSync(path.join(SITE_DIR, 'migration/live-llms-indexes.txt'), 'utf8')
+-    .split('\n')
+-    .filter((l) => l.startsWith('/docs'));
+-  for (const url of live) {
+-    if (!fs.existsSync(path.join(B, url.slice('/docs/'.length)))) errors.push(`missing ${url}, which Fern served`);
+-  }
+-
+   // Index links
+   const indexes = files.filter((f) => path.basename(f) === 'llms.txt' && f !== rootLlms);
+diff --git a/website/scripts/verify/markdown.mjs b/website/scripts/verify/markdown.mjs
+index cbc0c40..3af49f0 100644
+--- a/website/scripts/verify/markdown.mjs
++++ b/website/scripts/verify/markdown.mjs
+@@ -12,5 +12,4 @@
+  *   paths      no field path repeats its own names (`a[].b[].a[].b[].c`)
+  *   size       nothing over 100 KB that isn't in LARGE
+- *   golden     40 pages keep the fields, types, flags and headings of Fern's exports (golden.mjs)
+  *
+  * Usage (from website/): node scripts/verify/markdown.mjs [--build build]
+@@ -21,5 +20,4 @@ import path from 'node:path';
+ import {fileURLToPath} from 'node:url';
+ import {readPages} from '../lib/pages.mjs';
+-import {checkGolden} from './golden.mjs';
+ 
+ const SITE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+@@ -266,10 +264,8 @@ function main() {
+   }
+   if (apiPages !== operations.size) errors.push(`${apiPages} API pages exported, the specs have ${operations.size}`);
+-  const golden = checkGolden(build, operations, readLines, (page, message) => errors.push(`${page}.md: ${message}`));
+ 
+   for (const e of errors) console.log(`error  ${e}`);
+   console.log(
+-    `\n${files.length} Markdown exports (${(bytes / 1e6).toFixed(1)} MB, ${apiPages} REST and webhook pages, ${links} internal links), ` +
+-      `${golden.pages} golden pages (${golden.compared} fields): ${errors.length} errors.`,
++    `\n${files.length} Markdown exports (${(bytes / 1e6).toFixed(1)} MB, ${apiPages} REST and webhook pages, ${links} internal links): ${errors.length} errors.`,
+   );
+   process.exitCode = errors.length ? 1 : 0;
+diff --git a/website/src/lib/llms-txt/indexes.ts b/website/src/lib/llms-txt/indexes.ts
+index 1c37c72..1f934a2 100644
+--- a/website/src/lib/llms-txt/indexes.ts
++++ b/website/src/lib/llms-txt/indexes.ts
+@@ -23,7 +23,4 @@
+  * and APIs. Those section indexes are the only ones written. A section's index
+  * sits at the URL of the section's own page, else at its labels: product, tab, section.
+- *
+- * migration/live-llms-indexes.txt holds the paths Fern served before the move;
+- * scripts/verify/build.mjs checks them.
+  */
+ 

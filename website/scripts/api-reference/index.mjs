@@ -1,49 +1,76 @@
 #!/usr/bin/env node
 /**
- * yarn gen:api: writes the API reference from fern/apis/**.
+ * yarn gen:api: writes the API reference from the specs in config/api-specs.mjs.
  *
- *   docs/api-reference/<api>/**         a page per endpoint, webhook or Relay method, at its live `slug`
- *   generated/api-sidebars/<api>.json   the sidebar items of each Fern `api:` node
- *   api-docs/**                         the OpenAPI specs the pages are made from (lib/openapi-gen.mjs)
- *
- * See migration/notes/api-reference.md for how Fern URLs are derived.
+ *   docs/<docs>/<dir>/<folder>/**            a page per endpoint, webhook or Relay method
+ *   api-docs/specs/<api>.json                each OpenAPI spec, for the guides and the Markdown exports
+ *   api-docs/pages/<docs>/<dir>/<folder>.json  the operations of one folder (lib/openapi-gen.mjs)
  */
 import fs from 'node:fs';
-import {API_SPECS, findApiNodes} from './lib/fern-nav.mjs';
+import path from 'node:path';
+import {APIS, folderOf, specFile} from '../../config/api-specs.mjs';
 import {asyncapiPackages, openapiPackages} from './lib/ir.mjs';
-import {resolveLayout, toSidebarItems} from './lib/layout.mjs';
 import {runPlugin, writeSpecs} from './lib/openapi-gen.mjs';
 import {writeRelayPages} from './lib/asyncapi-gen.mjs';
-import {fromRepo, fromSite, readYaml, rmrf, writeJson} from './lib/util.mjs';
+import {compareLabels, fromSite, readYaml, rmrf, writeJson} from './lib/util.mjs';
 
-for (const dir of ['docs/api-reference', 'generated/api-sidebars', 'api-docs']) rmrf(fromSite(dir));
-
-const urls = [];
-const restPages = [];
-for (const apiNode of findApiNodes()) {
-  const {apiName} = apiNode;
-  const {kind, spec: specFile} = API_SPECS[apiName] ?? {};
-  if (!kind) throw new Error(`Unknown api-name "${apiName}" in ${apiNode.navFile}`);
-  const openapi = kind === 'openapi';
-  const spec = readYaml(fromRepo(specFile));
-  const {tree, pages, warnings} = resolveLayout(openapi ? openapiPackages(spec) : asyncapiPackages(spec), apiNode);
-  for (const warning of warnings) console.warn(`[gen:api] note: ${warning}`);
-
-  const docIds = (openapi ? writeSpecs : writeRelayPages)({apiNode, spec, specFile, pages});
-  if (openapi) restPages.push(...docIds.values());
-  urls.push(...pages.map((page) => page.url));
-  const items = toSidebarItems(tree, {
-    apiName,
-    docIdFor: (node) => docIds.get(node.endpoint.uid),
-    topLevelCollapsible: Boolean(apiNode.variant),
-  });
-  writeJson(fromSite(`generated/api-sidebars/${apiName}.json`), items);
-  console.log(`[gen:api] ${apiName}: ${pages.length} pages under /docs${apiNode.baseUrl}`);
+/** The API's pages: `id` is the doc id, `url` the path after /docs. */
+export function pagesOf(api, spec) {
+  const packages = (api.kind === 'openapi' ? openapiPackages : asyncapiPackages)(spec);
+  const pages = [...packages.values()].flatMap(({endpoints}) =>
+    endpoints.map((endpoint, i) => {
+      const folder = folderOf(api, endpoint.source.tag ?? endpoint.source.channel, endpoint.kind === 'webhook');
+      const id = `${api.dir}/${folder}/${endpoint.slug}`;
+      const availability = endpoint.availability ?? (endpoint.deprecated ? 'deprecated' : api.availability?.[folder]);
+      return {endpoint, folder, id, url: `/${api.docs === 'default' ? '' : `${api.docs}/`}${id}`, position: api.specOrder ? i + 1 : undefined, availability};
+    }),
+  );
+  // Pages are listed by title. In a folder of several tags, tag by tag: its own, then as in `folders`.
+  const order = Object.keys(api.folders);
+  for (const inFolder of api.kind === 'openapi' ? Map.groupBy(pages, ({folder}) => folder).values() : []) {
+    const tags = [...Map.groupBy(inFolder, ({endpoint}) => endpoint.source.tag).values()];
+    if (tags.length === 1) continue;
+    tags.sort(([a], [b]) => order.indexOf(a.endpoint.source.tag) - order.indexOf(b.endpoint.source.tag));
+    const listed = tags.flatMap((tag) => tag.sort((a, b) => compareLabels(a.endpoint.label, b.endpoint.label)));
+    listed.forEach((page, i) => (page.position = i + 1));
+  }
+  return pages;
 }
 
-const duplicates = urls.filter((url, i) => urls.indexOf(url) !== i);
-if (duplicates.length) throw new Error(`[gen:api] two pages at ${duplicates.join(', ')}`);
+function main() {
+  rmrf(fromSite('api-docs'));
+  for (const api of APIS) {
+    const root = fromSite('docs', api.docs, api.dir);
+    for (const entry of fs.existsSync(root) ? fs.readdirSync(root, {withFileTypes: true}) : []) {
+      if (entry.isDirectory()) rmrf(path.join(root, entry.name));
+    }
+  }
 
-runPlugin();
-const missing = restPages.filter((docId) => !fs.existsSync(fromSite(`docs/${docId}.api.mdx`)));
-if (missing.length) throw new Error(`[gen:api] openapi-docs did not write ${missing.join(', ')}`);
+  const openapiPages = [];
+  const urls = new Set();
+  for (const api of APIS) {
+    const spec = readYaml(specFile(api));
+    const pages = pagesOf(api, spec);
+    for (const {url} of pages) {
+      if (urls.has(url)) throw new Error(`[gen:api] two pages at ${url}`);
+      urls.add(url);
+    }
+    if (api.kind === 'openapi') {
+      writeSpecs(api, spec, pages);
+      openapiPages.push(...pages.map(({id}) => `docs/${api.docs}/${id}.api.mdx`));
+    } else writeRelayPages(api, spec, pages);
+    const order = Object.values(api.folders);
+    for (const {folder, endpoint} of pages.filter((page) => page.folder.includes('/'))) {
+      const own = endpoint.kind === 'webhook' ? 'Webhooks' : endpoint.source.tag.split(': ').at(-1);
+      const category = {label: api.labels?.[folder] ?? own, position: order.indexOf(folder)};
+      writeJson(fromSite('docs', api.docs, api.dir, folder, '_category_.json'), category);
+    }
+    console.log(`[gen:api] ${api.name}: ${pages.length} pages`);
+  }
+
+  runPlugin(new Set(APIS.filter(({kind}) => kind === 'openapi').map(({docs}) => docs)));
+  const missing = openapiPages.filter((file) => !fs.existsSync(fromSite(file)));
+  if (missing.length) throw new Error(`[gen:api] openapi-docs did not write ${missing.join(', ')}`);
+}
+
+if (import.meta.filename === process.argv[1]) main();

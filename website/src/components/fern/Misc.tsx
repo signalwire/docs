@@ -1,5 +1,5 @@
 /**
- * Small components: <Tooltip tip>, <Badge>, <Button>, and <Markdown src>.
+ * Small components: <Tooltip tip>, <Badge> and <Button>.
  */
 import React, {useId, type ReactNode} from 'react';
 import clsx from 'clsx';
@@ -82,9 +82,4 @@ export function Button({
       {body}
     </button>
   );
-}
-
-/** Snippets are inlined when the pages are generated. A <Markdown src> left on a page fails the build. */
-export function Markdown({src}: {src?: string}): never {
-  throw new Error(`<Markdown src="${src}"> was not replaced with the snippet's content. Check that the file exists.`);
 }

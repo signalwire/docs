@@ -1,16 +1,10 @@
 /**
- * Signup attribution (port of `js: - path: js/signup-attribution.js,
- * strategy: afterInteractive` in fern/docs.yml).
- *
- * The script itself is not copied: fern/js/signup-attribution.js is a vendored
- * build shared with the marketing site ("do not edit it here"), so this module
- * loads that exact file. Its first statement sets window.SW_ATTR_CONFIG
- * (consent "termly", rollout "on"); the rest is the attribution build, which
- * adds `sw_attr` to signup and Log In links.
+ * Signup attribution: loads signup-attribution.js, a vendored build shared with the marketing site,
+ * which adds `sw_attr` to signup and Log in links. Its first statement is this site's configuration.
  *
  * Bundled, the file's UMD wrapper takes the CommonJS branch and does not boot
- * itself, so boot() is called here. Like Fern's afterInteractive strategy it
- * loads in its own chunk once the page has loaded, never during SSR.
+ * itself, so boot() is called here. It loads in its own chunk once the page has
+ * loaded, never during SSR.
  *
  * Client-side navigation: the script already re-decorates links through its
  * MutationObserver and popstate listener. onRouteDidUpdate also calls its
@@ -31,7 +25,7 @@ declare global {
 }
 
 function load(): void {
-  import('../../../fern/js/signup-attribution.js')
+  import('./signup-attribution.js')
     .then((mod: unknown) => {
       const api = ((mod as {default?: AttributionApi}).default ?? mod) as AttributionApi;
       api.boot(window);

@@ -1,108 +1,75 @@
-/**
- * Where the current page sits in nav.json: its product, version, header tab and variant.
- *
- * The active doc's sidebar id gives the exact answer through `nav.sidebars`. Pages without a
- * sidebar (the changelog) go by URL: the product with the longest matching slug, its version
- * with the longest matching slug (else the default version), and the tab whose href shares the
- * longest path prefix with the page (else the first tab that is not a link).
- */
-import {useMemo} from 'react';
+/** Where a page is in config/nav.ts, and the first page of what the menus list. */
 import {useLocation} from '@docusaurus/router';
-import {usePluginData} from '@docusaurus/useGlobalData';
-import {useActiveDocContext, useActivePlugin} from '@docusaurus/plugin-content-docs/client';
-import type {NavData, NavProduct, NavTab, NavVariant, NavVersion} from './types';
-
-/** nav.json, published by the 'signalwire-nav' plugin (config/content.ts). */
-export function useNavData(): NavData {
-  return usePluginData('signalwire-nav') as NavData;
-}
+import {useActiveDocContext, useActivePlugin, useAllDocsData, type GlobalVersion} from '@docusaurus/plugin-content-docs/client';
+import {PRODUCTS} from '@site/config/nav';
+import type {NavProduct, NavTab, NavVariant} from './types';
 
 export interface NavLocation {
-  product?: NavProduct;
-  version?: NavVersion;
+  product: NavProduct;
+  /** All versions of a versioned product, and the one of this page. */
+  versions: GlobalVersion[];
+  version?: GlobalVersion;
+  tabs: NavTab[];
   tab?: NavTab;
   variant?: NavVariant;
 }
 
-/** Resolve product/version/tab for a sidebar id using nav.sidebars. */
-export function locateSidebar(nav: NavData, sidebarId: string | undefined): NavLocation {
-  if (!sidebarId || !nav.sidebars?.[sidebarId]) return {};
-  const where = nav.sidebars[sidebarId];
-  const product = nav.products.find((p) => p.id === where.product);
-  const version = product?.versions?.find((v) => v.id === where.version);
-  const tabs = version?.tabs ?? product?.tabs ?? [];
-  const tab = tabs.find((t) => t.id === where.tab);
-  const variant = tab?.variants?.find((v) => v.id === where.variant);
-  return {product, version, tab, variant};
+const tabsOf = (product: NavProduct, version?: GlobalVersion): NavTab[] =>
+  (version && product.versions?.[version.name]?.tabs) ?? product.tabs ?? [];
+
+const sidebarsOf = (tab: NavTab): (string | undefined)[] => tab.variants?.map((v) => v.sidebar) ?? [tab.sidebar];
+
+/** The docs instance of a product. */
+function useInstanceOf() {
+  const instances = useAllDocsData();
+  return (product: NavProduct) => (product.path in instances ? product.path : 'default');
 }
 
-/** Sidebar id of the active doc, on any page (undefined outside docs). */
-function useActiveSidebarId(): string | undefined {
-  const plugin = useActivePlugin({failfast: false});
-  const context = useActiveDocContext(plugin?.pluginId);
-  return plugin ? context.activeDoc?.sidebar : undefined;
-}
-
-const trimSlash = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
-
-function isUnder(pathname: string, prefix: string): boolean {
-  const a = trimSlash(pathname);
-  const b = trimSlash(prefix);
-  return a === b || a.startsWith(b === '/' ? '/' : `${b}/`);
-}
-
-function commonSegments(a: string, b: string): number {
-  const x = trimSlash(a).split('/');
-  const y = trimSlash(b).split('/');
-  let n = 0;
-  while (n < x.length && n < y.length && x[n] === y[n]) n++;
-  return n;
-}
-
-export function productTabs(product?: NavProduct, version?: NavVersion): NavTab[] {
-  return version?.tabs ?? product?.tabs ?? [];
-}
-
-function defaultVersion(product?: NavProduct): NavVersion | undefined {
-  return product?.versions?.find((v) => v.default) ?? product?.versions?.[0];
-}
-
-function locateByUrl(nav: NavData, pathname: string): NavLocation {
-  const productPath = (p: NavProduct) => (p.slug ? `/docs/${p.slug}` : '/docs');
-  const product = [...nav.products]
-    .filter((p) => isUnder(pathname, productPath(p)))
-    .sort((a, b) => productPath(b).length - productPath(a).length)[0];
-  if (!product) return {};
-  const version =
-    [...(product.versions ?? [])]
-      .filter((v) => isUnder(pathname, v.slug))
-      .sort((a, b) => b.slug.length - a.slug.length)[0] ?? defaultVersion(product);
-  const tabs = productTabs(product, version).filter((t) => !t.isLink);
-  let tab: NavTab | undefined;
-  let best = 0;
-  for (const candidate of tabs) {
-    const hrefs = [candidate.href, ...(candidate.variants ?? []).map((v) => v.href)];
-    for (const href of hrefs) {
-      // A shared prefix only counts past the product (and version) segments.
-      const score = commonSegments(pathname, href);
-      if (score > best) {
-        best = score;
-        tab = candidate;
-      }
-    }
-  }
-  const floor = trimSlash(version?.slug ?? productPath(product)).split('/').length;
-  if (!tab || best <= floor) tab = tabs[0];
-  return {product, version, tab};
-}
-
-export function useNavLocation(): NavLocation & {nav: NavData} {
-  const nav = useNavData();
-  const sidebarId = useActiveSidebarId();
+/**
+ * By the sidebar of the page's doc. A page without one (the changelog, search) belongs to the product
+ * with the longest matching path, and its first tab.
+ */
+export function useNavLocation(): NavLocation {
+  const instances = useAllDocsData();
+  const instanceOf = useInstanceOf();
+  const instance = useActivePlugin()?.pluginId;
+  const {activeVersion, activeDoc} = useActiveDocContext(instance);
   const {pathname} = useLocation();
-  return useMemo(() => {
-    const fromSidebar = locateSidebar(nav, sidebarId);
-    if (fromSidebar.product) return {...fromSidebar, nav};
-    return {...locateByUrl(nav, pathname), nav};
-  }, [nav, sidebarId, pathname]);
+  const sidebar = activeDoc?.sidebar;
+
+  const versionOf = (product: NavProduct) => (product.versions ? activeVersion : undefined);
+  const bySidebar = PRODUCTS.find(
+    (p) => sidebar && instanceOf(p) === instance && (p.sidebar === sidebar || tabsOf(p, versionOf(p)).some((tab) => sidebarsOf(tab).includes(sidebar))),
+  );
+  const byPath = () =>
+    PRODUCTS.filter((p) => `${pathname}/`.startsWith(p.path ? `/docs/${p.path}/` : '/docs')).sort((a, b) => b.path.length - a.path.length)[0]!;
+  const product = bySidebar ?? byPath();
+  const version = versionOf(product);
+  const tabs = tabsOf(product, version);
+  const tab = tabs.find((t) => sidebar && sidebarsOf(t).includes(sidebar)) ?? tabs.find((t) => !t.to);
+  return {
+    product,
+    versions: product.versions ? instances[instanceOf(product)]!.versions : [],
+    version,
+    tabs,
+    tab,
+    variant: tab?.variants?.find((v) => v.sidebar === sidebar),
+  };
+}
+
+/** Links to the first page of a sidebar, tab, product or version. */
+export function useNavLinks() {
+  const instances = useAllDocsData();
+  const instanceOf = useInstanceOf();
+  const toSidebar = (product: NavProduct, sidebar: string, version?: GlobalVersion): string => {
+    const {versions} = instances[instanceOf(product)]!;
+    return (version ?? versions.find((v) => v.isLast)!).sidebars![sidebar]!.link!.path;
+  };
+  const toTab = (product: NavProduct, tab: NavTab, version?: GlobalVersion): string =>
+    tab.to ?? toSidebar(product, sidebarsOf(tab)[0]!, version);
+  const toProduct = (product: NavProduct, version?: GlobalVersion): string => {
+    const tabs = tabsOf(product, version ?? instances[instanceOf(product)]!.versions.find((v) => v.isLast));
+    return product.sidebar ? toSidebar(product, product.sidebar) : toTab(product, tabs.find((tab) => !tab.to)!, version);
+  };
+  return {toSidebar, toTab, toProduct};
 }

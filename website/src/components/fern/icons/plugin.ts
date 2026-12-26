@@ -1,10 +1,8 @@
 /**
  * Build-time Font Awesome sprite for Fern icon strings (Node only).
  *
- * Collects every icon string the site uses (MDX `icon=` props in the docs and snippets, nav.json,
- * sidebar customProps, and while fern/ exists, the Fern ymls and MDX), resolves each one to SVG
- * path data, and writes one `<symbol>` per icon to a sprite that src/components/fern/Icon.tsx
- * imports. The bundler emits it once under a content hash, so pages carry only `<use>` references.
+ * Collects every icon the pages, sidebars and config/nav.ts name, resolves each one to SVG path
+ * data, and writes one `<symbol>` per icon to a sprite that src/components/fern/Icon.tsx imports. The bundler emits it once under a content hash, so pages carry only `<use>` references.
  *
  * Fern renders Font Awesome **Pro** icons. Resolution order for `regular foo`:
  *   1. a Pro package for that style, if installed (`@fortawesome/pro-regular-svg-icons`): exact;
@@ -21,7 +19,7 @@ import {parseIcon, type FaStyle} from './parse';
 
 /**
  * Pro-only names used by SignalWire content, mapped to the closest Free icon. Every entry is a
- * visible change from the live site and is listed in migration/notes/components.md.
+ * visible change from Font Awesome Pro.
  */
 const SUBSTITUTES: Record<string, {style: FaStyle; name: string}> = {
   'planet-ringed': {style: 'solid', name: 'earth-americas'},
@@ -48,7 +46,7 @@ const SUBSTITUTES: Record<string, {style: FaStyle; name: string}> = {
 type IconDef = {iconName: string; icon: [number, number, unknown[], string, string | string[]]};
 type Pack = Map<string, IconDef>;
 
-const requireFromSite = createRequire(path.resolve(__dirname, '../../../../package.json'));
+const requireFromSite = createRequire(__filename);
 
 function loadPack(pkg: string): Pack | null {
   let mod: Record<string, unknown>;
@@ -92,66 +90,24 @@ function resolveFaIcon(style: FaStyle, name: string): IconDef | undefined {
 
 // --- collecting icon strings ---------------------------------------------------------------
 
-const ATTR_RE = /\bicon=(?:"([^"]+)"|'([^']+)'|\{\s*["'`]([^"'`]+)["'`]\s*\})/g;
-const YML_RE = /^\s*-?\s*icon:\s*["']?([^"'\n#]+?)["']?\s*$/gm;
-
-function walkFiles(dir: string, exts: string[], out: string[] = []): string[] {
-  if (!fs.existsSync(dir)) return out;
-  for (const ent of fs.readdirSync(dir, {withFileTypes: true})) {
-    if (ent.name === 'node_modules' || ent.name.startsWith('.')) continue;
-    const p = path.join(dir, ent.name);
-    if (ent.isDirectory()) walkFiles(p, exts, out);
-    else if (exts.some((e) => ent.name.endsWith(e))) out.push(p);
-  }
-  return out;
-}
-
-function collectFromJson(value: unknown, out: Set<string>): void {
-  if (Array.isArray(value)) value.forEach((v) => collectFromJson(v, out));
-  else if (value && typeof value === 'object') {
-    for (const [k, v] of Object.entries(value)) {
-      if (k === 'icon' && typeof v === 'string') out.add(v);
-      else collectFromJson(v, out);
-    }
-  }
-}
+/** `icon="…"` and `icon={'…'}` in MDX, `icon: '…'` in TypeScript and JSON, and front matter without quotes. */
+const ICON_RE = /\bicon["']?\s*[:=]\s*\{?\s*(["'`])(.+?)\1|^icon:\s*([^"'\s].*)$/gm;
 
 export interface IconPluginOptions {
-  /** Folders scanned for MDX `icon=` props. */
-  mdxDirs: string[];
-  /** JSON / CommonJS files whose `icon` keys are collected (nav.json, sidebars.js). */
-  dataFiles: string[];
-  /** Folders (or single yml files) scanned for yml `icon:` keys (fern/ while it exists). */
-  ymlDirs: string[];
+  /** Files, and folders of files, that name icons. */
+  paths: string[];
   /** Icons the components themselves use. */
   extra: string[];
 }
 
-function collectIconStrings(opts: IconPluginOptions): Set<string> {
-  const found = new Set<string>(opts.extra);
-  for (const dir of opts.mdxDirs) {
-    for (const file of walkFiles(dir, ['.md', '.mdx'])) {
-      const src = fs.readFileSync(file, 'utf8');
-      for (const m of src.matchAll(ATTR_RE)) found.add(m[1] ?? m[2] ?? m[3]);
-    }
-  }
-  for (const file of opts.dataFiles) {
-    if (!fs.existsSync(file)) continue;
-    try {
-      const data = file.endsWith('.json') ? JSON.parse(fs.readFileSync(file, 'utf8')) : requireFromSite(file);
-      collectFromJson(data, found);
-    } catch {
-      // A malformed generated file is the content area's to report.
-    }
-  }
-  for (const dir of opts.ymlDirs) {
-    const files = dir.endsWith('.yml') || dir.endsWith('.yaml') ? (fs.existsSync(dir) ? [dir] : []) : walkFiles(dir, ['.yml', '.yaml']);
-    for (const file of files) {
-      const src = fs.readFileSync(file, 'utf8');
-      for (const m of src.matchAll(YML_RE)) found.add(m[1].trim());
-    }
-  }
-  return found;
+function collectIconStrings({paths, extra}: IconPluginOptions): Set<string> {
+  const files = paths.flatMap((p) =>
+    fs.statSync(p).isDirectory()
+      ? fs.readdirSync(p, {recursive: true, encoding: 'utf8'}).flatMap((file) => (/\.(mdx|json|ts)$/.test(file) ? [path.join(p, file)] : []))
+      : [p],
+  );
+  const named = files.flatMap((file) => [...fs.readFileSync(file, 'utf8').matchAll(ICON_RE)].map((m) => (m[2] ?? m[3])!.trim()));
+  return new Set([...extra, ...named]);
 }
 
 /** The sprite, plus the icons no installed pack has. */

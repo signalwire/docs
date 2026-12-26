@@ -1,7 +1,7 @@
 /**
  * Fern redirect rules: parsing, classification and matching.
  *
- * Fern semantics (fern/redirects.yml header, verified against the live site):
+ * Fern semantics (redirects.yml header, verified against the live site):
  *   - rules are tried top to bottom and the FIRST match wins;
  *   - a source is a path pattern: literal segments, `:name` (exactly one
  *     segment) and `:name*` (zero or more segments, so `/a/:slug*` also matches
@@ -18,7 +18,7 @@ import YAML from 'yaml';
 
 /**
  * @typedef {object} Rule
- * @property {number} index        position in fern/redirects.yml (0-based); derived rules carry their parent's
+ * @property {number} index        position in redirects.yml (0-based); derived rules carry their parent's
  * @property {number} line         1-based line of the `- source:` entry (0 for implicit rules)
  * @property {string} source
  * @property {string} destination
@@ -27,7 +27,7 @@ import YAML from 'yaml';
  * @property {'fern' | 'implicit'} origin
  * @property {string} [note]
  * @property {number} [status]     HTTP status Fern answers with (308 for redirects.yml)
- * @property {string[]} [comment]  the comment above the rule's group in fern/redirects.yml
+ * @property {string[]} [comment]  the comment above the rule's group in redirects.yml
  * @property {number} [group]      line the group starts on: rules up to the next comment share one
  */
 
@@ -100,10 +100,10 @@ export function substitute(destination, params) {
 }
 
 /**
- * Parse fern/redirects.yml, keeping order and the source line of each entry.
+ * Parse redirects.yml, keeping order and the source line of each entry.
  * @returns {{rules: Rule[], problems: string[]}}
  */
-export function parseFernRedirects(file) {
+export function parseRedirects(file) {
   const text = fs.readFileSync(file, 'utf8');
   const doc = YAML.parseDocument(text, {keepSourceTokens: true});
   const lineStarts = [0];

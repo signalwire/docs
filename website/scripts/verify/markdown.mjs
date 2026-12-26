@@ -11,21 +11,18 @@
  *   types      on Relay pages, a named type is defined, and a type under "## Types" is used
  *   paths      no field path repeats its own names (`a[].b[].a[].b[].c`)
  *   size       nothing over 100 KB that isn't in LARGE
- *   golden     40 pages keep the fields, types, flags and headings of Fern's exports
- *              (migration/fixtures/markdown/golden.json)
+ *   golden     40 pages keep the fields, types, flags and headings of Fern's exports (golden.mjs)
  *
- * Usage (from website/):
- *   node scripts/verify/markdown.mjs [--build build]
- *   node scripts/verify/markdown.mjs --write-golden <folder of Fern exports>
- *
+ * Usage (from website/): node scripts/verify/markdown.mjs [--build build]
  * Exit codes: 0 clean, 1 errors, 2 usage error.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {readPages} from '../lib/pages.mjs';
+import {checkGolden} from './golden.mjs';
 
 const SITE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const GOLDEN_FILE = path.join(SITE_DIR, 'migration/fixtures/markdown/golden.json');
 const MAX_BYTES = 100_000;
 
 /** Exports that may pass MAX_BYTES, and why. */
@@ -70,163 +67,6 @@ function readLines(text) {
 
 const withoutCode = (line) => line.replace(/(`+)(?:(?!`).|(?!\1)`+)*?\1(?!`)/g, (m) => '`'.repeat(1) + '_'.repeat(Math.max(m.length - 2, 0)) + '`');
 
-const headingText = (line) =>
-  line
-    .replace(/^#+\s+/, '')
-    .replace(/\s*\\?\[#[^\]]*\]\s*$/, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-    .toLowerCase();
-
-const PRIMITIVES = new Set(['string', 'integer', 'long', 'double', 'float', 'boolean', 'datetime', 'date', 'enum', 'any', 'object', 'file']);
-
-/** Named and inline objects are both `@`: only their names differ between the two exporters. */
-function normalType(type) {
-  const m = /^((?:list of |map from string to )*)(.*)$/.exec(type.replace(/`/g, ''));
-  if (m[2].startsWith('(')) return `${m[1]}@`;
-  if (/ or /.test(type)) return '@';
-  // Fern writes `any` for a field that is always null.
-  if (m[2] === 'null') return `${m[1]}any`;
-  return m[1] + (PRIMITIVES.has(m[2]) && m[2] !== 'object' ? m[2] : '@');
-}
-
-/** The same for the wording on REST pages: `string<uuid>`, `integer<int32>[]`, `Name (string)`, `any of`. */
-function normalOpenApiType(type, facts) {
-  const m = /^(?:\(?([\w. ]+) \(([^)]*)\)\)?|(.*?))((?:\[\])*)$/.exec(type);
-  const lists = 'list of '.repeat(m[4].length / 2);
-  const [, base, format] = /^(\w+)(?:<([^>]*)>)?$/.exec(m[2] ?? m[3]) ?? [];
-  if (/^(?:string|integer|number|boolean)$/.test(base) && /(?:possible (?:item )?values|value): /.test(facts)) return `${lists}enum`;
-  const known = {string: {'date-time': 'datetime', date: 'date'}, integer: {int64: 'long'}, number: {float: 'float'}}[base];
-  return lists + (known?.[format] ?? {string: 'string', integer: 'integer', number: 'double', boolean: 'boolean', any: 'any'}[base] ?? '@');
-}
-
-/** A REST page's field: `` - `path.to[].name` (type, required, facts) ``. */
-function openApiField(line) {
-  const m = /^\s*- `([^`]+)` \(((?:[^(),`]|\([^()]*\)(?:\[\])*)+)(.*)\)$/.exec(line);
-  if (!m || /^circular reference/.test(m[2])) return [];
-  const [, path, type, facts] = m;
-  const name = path.replace(/(?:\[\])+$/, '').split('.').pop();
-  const flag = (word) => (new RegExp(`^, (?:required, )?${word}\\b`).test(facts) ? word : '');
-  const only = /, possible values: `([^`]+)`(?!, `)/.exec(facts)?.[1];
-  return [
-    ['field', name, normalOpenApiType(type.trim(), facts), flag('required') || 'optional', flag('deprecated')].join('|'),
-    ...(only ? [`tag|${name}|${only}`] : []),
-  ];
-}
-
-/** `{type: object, additionalProperties: T}`: Fern's "map from string to T", a `<key>` field below its parent here. */
-function openApiMap(line, parents) {
-  const m = /^\s*- `(.+)\.<key>` \((.+?), additional property/.exec(line);
-  const parent = m && parents.get(m[1]);
-  return parent ? [parent.replace(/^([^|]*\|[^|]*\|)@/, (_, start) => `${start}map from string to ${normalOpenApiType(m[2], '')}`)] : [];
-}
-
-/** Fields of any of the grammars: `` **`path`** `type` — required ``, `` - `name` (type, required) `` and the REST pages'. */
-function fieldsOf(lines, isOpenApi = false) {
-  const out = new Set();
-  const byPath = new Map();
-  for (const line of lines) {
-    if (isOpenApi) {
-      const fields = openApiField(line);
-      if (fields.length) byPath.set(/`([^`]+)`/.exec(line)[1], fields[0]);
-      [...fields, ...openApiMap(line, byPath)].forEach((f) => out.add(f));
-    }
-    const param = /^\*\*(`+) ?(.+?) ?\1\*\*(?: (`+)(.+?)\3)?(?: — (.*))?$/.exec(line.trim());
-    // Without a type it is a code sample's title.
-    if (param && !param[4]) continue;
-    if (param) {
-      const flags = (param[5] ?? '').split(/,\s*(?=required|default:)/).map((f) => f.trim());
-      out.add(['param', param[2], param[4].replace(/ toc=\{true\}/, ''), flags.includes('required') ? 'required' : '', flags.includes('deprecated') || /^deprecated/.test(param[5] ?? '') ? 'deprecated' : ''].join('|'));
-      continue;
-    }
-    const field = /^\s*[-*] `([^`]+)`(?: header)? \((.+?), (required|optional)\b([^)]*)/.exec(line);
-    if (field) out.add(['field', field[1], normalType(field[2]), field[3], /\bdeprecated\b/.test(field[4]) ? 'deprecated' : ''].join('|'));
-    const tag = /^\s*[-*] `([^`]+)`: `([^`]+)`/.exec(line);
-    if (tag) out.add(`tag|${tag[1]}|${tag[2]}`);
-  }
-  return out;
-}
-
-// --- golden pages -------------------------------------------------------------------------------
-
-/** Headings Fern generates around spec content, which our exports word differently. */
-const FERN_HEADINGS = /^(?:schema.*|request|response(?: \d+)?|payload|asyncapi specification|sdk code|\d{3}.*|errors|types|examples)$/;
-
-function goldenEntry(page, text) {
-  const {lines} = readLines(text);
-  const entry = {page, headings: [], fields: [...fieldsOf(lines)].sort()};
-  const api = /^Reference: /m.test(text);
-  for (const line of lines) {
-    if (!/^#{1,6} /.test(line)) continue;
-    const heading = headingText(line);
-    if (heading && !FERN_HEADINGS.test(heading) && !(api && /^### /.test(line))) entry.headings.push(heading);
-  }
-  if (/^## AsyncAPI Specification/m.test(text)) {
-    // Fern prints the raw spec: keep the property names.
-    const names = new Set();
-    for (const m of text.matchAll(/^( *)properties:\n((?:\1 {2}.*\n)+)/gm)) {
-      for (const p of m[2].matchAll(new RegExp(`^${m[1]}  ([\\w.$]+):`, 'gm'))) names.add(p[1]);
-    }
-    entry.properties = [...names].sort();
-  }
-  return entry;
-}
-
-function writeGolden(dir) {
-  const pages = JSON.parse(fs.readFileSync(GOLDEN_FILE, 'utf8')).pages.map((p) => p.page);
-  const file = (page) => (page === 'index' ? path.join(dir, 'docs.md') : path.join(dir, 'docs', `${page}.md`));
-  const entries = pages.map((page) => goldenEntry(page, fs.readFileSync(file(page), 'utf8')));
-  fs.writeFileSync(
-    GOLDEN_FILE,
-    `{\n"about": ${JSON.stringify(GOLDEN_ABOUT)},\n"pages": [\n${entries.map((e) => JSON.stringify(e)).join(',\n')}\n]\n}\n`,
-  );
-  console.log(`${GOLDEN_FILE}: ${entries.length} pages, ${entries.reduce((n, e) => n + e.fields.length, 0)} fields`);
-}
-
-const GOLDEN_ABOUT =
-  'Fields and headings of 40 Markdown exports as Fern served them in December 2026. scripts/verify/markdown.mjs compares ours with them.';
-
-/** Where our export says something else on purpose. */
-const GOLDEN_EXCEPTIONS = {
-  // Fern names the union of two enums; we list its values.
-  'apis/rest/calls/call-commands': [/^field\|type\|@\|required/],
-};
-
-function checkGolden(build, operations, report) {
-  const {pages} = JSON.parse(fs.readFileSync(GOLDEN_FILE, 'utf8'));
-  let compared = 0;
-  for (const {page, headings, fields, properties = []} of pages) {
-    const file = path.join(build, `${page}.md`);
-    if (!fs.existsSync(file)) {
-      report(page, 'golden page is not in the build');
-      continue;
-    }
-    const text = fs.readFileSync(file, 'utf8');
-    const {lines} = readLines(text);
-    const ours = [...fieldsOf(lines, operations.has(page))];
-    const have = new Set(ours);
-    const except = GOLDEN_EXCEPTIONS[page] ?? [];
-    for (const field of fields) {
-      compared++;
-      if (have.has(field) || except.some((re) => re.test(field))) continue;
-      // Nested fields carry their parent's path in ours.
-      const [kind, name, ...rest] = field.split('|');
-      const tail = `|${rest.join('|')}`;
-      if (kind === 'param' && ours.some((f) => f.startsWith('param|') && f.endsWith(`${name.replace(/^[^.[]*(?=[.[])/, '')}${tail}`))) continue;
-      report(page, `field differs from Fern's: ${field}`);
-    }
-    const names = new Set(ours.map((f) => f.split('|')[1]));
-    for (const p of properties) {
-      compared++;
-      if (!names.has(p) && !except.some((re) => re.test(p))) report(page, `property of Fern's export is missing: ${p}`);
-    }
-    const words = headingText(`# ${lines.join(' ')}`);
-    for (const h of headings) if (!FERN_HEADINGS.test(h) && !words.includes(h)) report(page, `heading of Fern's export is missing: ${h}`);
-  }
-  return {pages: pages.length, compared};
-}
-
 // --- checks -------------------------------------------------------------------------------------
 
 function walk(dir, accept, out = []) {
@@ -239,26 +79,9 @@ function walk(dir, accept, out = []) {
   return out;
 }
 
-/** Page path (`platform/projects`) -> source text, for every MDX page. */
-function readSources() {
-  const out = new Map();
-  const add = (dir, base) => {
-    if (!fs.existsSync(dir)) return;
-    for (const file of walk(dir, (n) => /\.mdx?$/.test(n) && !n.startsWith('_'))) {
-      const text = fs.readFileSync(file, 'utf8');
-      const slug = /^slug: *["']?([^"'\n]+)/m.exec(text)?.[1];
-      if (slug) out.set((base + slug.replace(/^\//, '')).replace(/\/$/, '') || 'index', text);
-    }
-  };
-  add(path.join(SITE_DIR, 'docs'), '');
-  add(path.join(SITE_DIR, 'changelog'), 'platform/changelog/');
-  return out;
-}
-
 function readOperations() {
   const out = new Map();
   const dir = path.join(SITE_DIR, 'api-docs/specs');
-  if (!fs.existsSync(dir)) return out;
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const doc = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
     for (const kind of ['paths', 'webhooks']) {
@@ -369,7 +192,6 @@ function main() {
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--build') build = path.resolve(argv[++i]);
-    else if (argv[i] === '--write-golden') return writeGolden(path.resolve(argv[++i]));
     else {
       console.error(`Unknown argument ${argv[i]}`);
       process.exit(2);
@@ -382,7 +204,7 @@ function main() {
 
   const errors = [];
   const files = walk(build, (n) => n.endsWith('.md')).filter((f) => !path.relative(build, f).startsWith('assets'));
-  const sources = readSources();
+  const sources = readPages();
   const operations = readOperations();
   const onDisk = new Map();
   const exists = (rel) => {
@@ -416,7 +238,8 @@ function main() {
 
     const source = sources.get(page);
     if (source && !/^api_method:/m.test(source)) {
-      const wanted = countMermaid(source);
+      const partials = [...source.matchAll(/^import .* from '@site\/(.*\.mdx)';$/gm)].map(([, file]) => fs.readFileSync(path.join(SITE_DIR, file), 'utf8'));
+      const wanted = countMermaid([source, ...partials].join('\n'));
       const got = fences.filter((l) => l === 'mermaid').length;
       if (wanted !== got) report(`${got} mermaid diagrams, the source has ${wanted}`);
     }
@@ -441,10 +264,8 @@ function main() {
 
     if (Buffer.byteLength(text) > MAX_BYTES && !LARGE[page]) report(`${Math.round(Buffer.byteLength(text) / 1000)} KB: too large for one read; shorten it or add it to LARGE`);
   }
-  // A build of the fixtures has neither the golden nor the API pages.
-  const full = files.length > 1000;
-  if (full && operations.size && apiPages !== operations.size) errors.push(`${apiPages} API pages exported, the specs have ${operations.size}`);
-  const golden = full ? checkGolden(build, operations, (page, message) => errors.push(`${page}.md: ${message}`)) : {pages: 0, compared: 0};
+  if (apiPages !== operations.size) errors.push(`${apiPages} API pages exported, the specs have ${operations.size}`);
+  const golden = checkGolden(build, operations, readLines, (page, message) => errors.push(`${page}.md: ${message}`));
 
   for (const e of errors) console.log(`error  ${e}`);
   console.log(

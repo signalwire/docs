@@ -8,7 +8,7 @@ import {Card, CardGroup, Cards} from './Card';
 import {CodeBlock, CodeBlocks} from './CodeBlocks';
 import {Frame} from './Frame';
 import Icon from './Icon';
-import {Badge, Button, Markdown, Tooltip} from './Misc';
+import {Badge, Button, Tooltip} from './Misc';
 import {Indent, ParamField} from './ParamField';
 import {
   EndpointRequestSnippet,
@@ -40,7 +40,6 @@ export const fernComponents = {
   Tooltip,
   Badge,
   Button,
-  Markdown,
   // Callouts
   Callout,
   Note,

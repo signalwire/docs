@@ -1,9 +1,7 @@
 /**
  * REST pages, written by docusaurus-plugin-openapi-docs.
  *
- * A spec is completed (live URL, availability, descriptions) and written twice:
- *   api-docs/specs/<api>.json                   the whole API, for the guides and the Markdown exports
- *   api-docs/api-reference/<api>/<folder>.json  the operations of docs/api-reference/<api>/<folder>
+ * A spec is completed (URL, availability, descriptions) and written twice, whole and by folder of pages.
  * The plugin names a page after its operationId and writes all pages of a spec to one folder, so a
  * spec per folder gives every page its place. config/openapi.ts has the plugin's options.
  */
@@ -50,54 +48,47 @@ function usedComponents({components, paths, webhooks}) {
   return used;
 }
 
-/**
- * The specs of one API.
- * @returns {{docIds: Map<string, string>, files: Record<string, object>}} endpoint uid -> doc id, and
- *   the specs by file
- */
-export function apiSpecs({apiNode, spec, specFile, pages}) {
-  const {apiName, baseUrl} = apiNode;
+/** The specs of one API, by file. */
+export function apiSpecs(api, spec, pages) {
   const full = structuredClone(spec);
-  const docIds = new Map();
-  const folders = new Map();
   for (const page of pages) {
-    const {uid, source, method, description} = page.endpoint;
+    const {source, method, description, deprecated} = page.endpoint;
     const [section, key] = locate(source);
     Object.assign(full[section][key][method], {
       'x-sw-slug': page.url,
-      'x-sw-source': specFile,
       'x-sw-availability': page.availability,
+      'x-sw-sidebar': api.sidebar,
+      'x-sw-sidebar-position': page.position,
+      'x-sw-sidebar-props': JSON.stringify({method, ...(deprecated && {availability: 'deprecated'})}),
       // Quoted for the page's front matter: the plugin's own quoting breaks on `""`.
       'x-sw-description': JSON.stringify(description),
     });
-    const docId = path.posix.join('api-reference', apiName, path.posix.relative(baseUrl, page.url));
-    docIds.set(uid, docId);
-    const folder = path.posix.dirname(docId);
-    folders.set(folder, [...(folders.get(folder) ?? []), page]);
   }
   full.components = usedComponents(full);
   shareTypeDescriptions(full);
-  const files = {[`api-docs/specs/${apiName}.json`]: full};
+  const files = {[`api-docs/specs/${api.name}.json`]: full};
   const drawn = structuredClone(full);
   simplifyTypes(drawn);
-  for (const [folder, folderPages] of folders) files[`api-docs/${folder}.json`] = specFor(drawn, folderPages);
-  return {docIds, files};
+  for (const [folder, folderPages] of Map.groupBy(pages, (page) => page.folder)) {
+    files[`api-docs/pages/${api.docs}/${api.dir}/${folder}.json`] = specFor(drawn, folderPages);
+  }
+  return files;
 }
 
-export function writeSpecs(api) {
-  const {docIds, files} = apiSpecs(api);
-  for (const [file, spec] of Object.entries(files)) writeJson(fromSite(file), spec);
-  return docIds;
+export function writeSpecs(api, spec, pages) {
+  for (const [file, content] of Object.entries(apiSpecs(api, spec, pages))) writeJson(fromSite(file), content);
 }
 
-/** Runs the plugin for every folder. It logs a page it cannot write and goes on, so callers check the files. */
-export function runPlugin() {
+/** Runs the plugin of each docs instance. It logs a page it cannot write and goes on, so callers check the files. */
+export function runPlugin(instances) {
   const cli = path.join(path.dirname(require.resolve('@docusaurus/core/package.json')), 'bin/docusaurus.mjs');
-  const {status, stdout, stderr} = spawnSync(process.execPath, [cli, 'gen-api-docs', 'all', '--plugin-id', 'openapi'], {
-    cwd: fromSite(),
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (status !== 0) throw new Error(`gen-api-docs exited with ${status}\n${stdout}${stderr}`);
-  process.stderr.write(stderr);
+  for (const docs of instances) {
+    const {status, stdout, stderr} = spawnSync(process.execPath, [cli, 'gen-api-docs', 'all', '--plugin-id', `openapi-${docs}`], {
+      cwd: fromSite(),
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    if (status !== 0) throw new Error(`gen-api-docs exited with ${status}\n${stdout}${stderr}`);
+    process.stderr.write(stderr);
+  }
 }

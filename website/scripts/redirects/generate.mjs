@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * gen:redirects: port fern/redirects.yml (plus Fern's implicit redirects) to
+ * gen:redirects: port redirects.yml (plus Fern's implicit redirects) to
  * the Docusaurus site.
  *
  * Writes
@@ -9,12 +9,12 @@
  *
  * nginx is the only thing that redirects; the build contains no redirect pages.
  *
- * Inputs: fern/redirects.yml, fern/docs.yml (versions), migration/live-urls.txt,
+ * Inputs: redirects.yml, the site's pages and versions,
  * scripts/redirects/data/fern-live.json (live Fern snapshot: landing redirects),
  * scripts/redirects/data/old-url-candidates.txt (test corpus).
  *
  * Usage (from website/): node scripts/redirects/generate.mjs [--quiet]
- * Exits 1 when fern/redirects.yml can't be parsed. Rule problems are reported by check.mjs.
+ * Exits 1 when redirects.yml can't be parsed. Rule problems are reported by check.mjs.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,12 +23,11 @@ import {emitNginxMaps, flatten} from './lib/emit.mjs';
 import {
   PATHS,
   SITE_DIR,
-  defaultVersionAliases,
-  docExists,
   loadCandidates,
   loadFernRules,
   loadLiveSnapshot,
   loadLiveUrls,
+  versionAliases,
 } from './lib/inputs.mjs';
 
 const quiet = process.argv.includes('--quiet');
@@ -36,16 +35,15 @@ const log = (...a) => !quiet && console.log(...a);
 
 export function generate() {
   const {rules: fernRules, problems: parseProblems} = loadFernRules();
-  if (parseProblems.length) throw new Error(`fern/redirects.yml:\n  ${parseProblems.join('\n  ')}`);
+  if (parseProblems.length) throw new Error(`redirects.yml:\n  ${parseProblems.join('\n  ')}`);
   const live = loadLiveUrls();
   const snapshot = loadLiveSnapshot();
   const model = buildModel({
     fernRules,
     live,
     snapshot,
-    aliases: defaultVersionAliases(),
+    aliases: versionAliases(),
     candidates: loadCandidates(),
-    builtDoc: docExists,
   });
   const flat = flatten(model);
   return {model, flat, snapshot, fernRules, live};
