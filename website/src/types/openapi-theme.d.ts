@@ -9,11 +9,6 @@ declare module '@theme/ApiExplorer/TryItDrawer/events' {
   export function openTryIt(): void;
 }
 
-declare module '@theme/ApiExplorer/useApiLayout' {
-  export type ApiLayout = 'classic' | 'modern';
-  export default function useApiLayout(): ApiLayout;
-}
-
 declare module '@theme/utils/fieldAnchors' {
   import type {ReactNode} from 'react';
   export function useFieldAnchor(name?: string): string | undefined;
@@ -61,11 +56,6 @@ declare module 'docusaurus-theme-openapi-docs/lib/markdown/schema' {
 }
 
 // theme/ApiExplorer and theme/ApiExplorer/ResponsePreview.
-declare module '@theme-original/ApiExplorer' {
-  import type {ReactNode} from 'react';
-  export default function ApiExplorer(props: {item: any; infoPath?: string}): ReactNode;
-}
-
 declare module '@theme/ApiExplorer/CodeSnippets' {
   import type {ReactNode} from 'react';
   export default function CodeSnippets(props: {
@@ -89,12 +79,6 @@ declare module '@theme/ApiExplorer/TryItDrawer' {
 
 declare module '@theme/ApiExplorer/useCanSendRequest' {
   export default function useCanSendRequest(method: string): boolean;
-}
-
-declare module '@theme/ApiExplorer/Body/slice' {
-  export function setStringRawBody(body: string): {type: string; payload: string};
-  export function setStringFormBody(payload: {key: string; value: string}): {type: string; payload: unknown};
-  export function clearFormBodyKey(key: string): {type: string; payload: string};
 }
 
 declare module '@theme-original/ApiExplorer/Body' {
@@ -142,11 +126,6 @@ declare module 'docusaurus-plugin-openapi-docs/lib/openapi/createResponseExample
 
 declare module 'postman-collection';
 
-declare module '@theme/ApiExplorer/Server/slice' {
-  export function setServer(payload: string): {type: string; payload: string};
-  export function setServerVariable(payload: string): {type: string; payload: string};
-}
-
 declare module '@theme/ApiExplorer/FormItem' {
   import type {ReactNode} from 'react';
   export default function FormItem(props: {label?: string; type?: string; required?: boolean; children?: ReactNode; className?: string}): ReactNode;
@@ -163,37 +142,46 @@ declare module '@theme/ApiExplorer/FormSelect' {
   }): ReactNode;
 }
 
-declare module '@theme/ApiExplorer/FormTextInput' {
-  import type {ChangeEventHandler, ReactNode} from 'react';
-  export default function FormTextInput(props: {
-    value?: string;
-    placeholder?: string;
-    onChange?: ChangeEventHandler<HTMLInputElement>;
-    label?: string;
-    password?: boolean;
-  }): ReactNode;
-}
-
-declare module '@theme/ApiExplorer/Authorization/slice' {
-  export function setAuthData(payload: {scheme: string; key: string; value?: string}): {type: string; payload: unknown};
-  export function setSelectedAuth(payload: string): {type: string; payload: string};
-}
-
 declare module '@theme-original/ApiExplorer/TryItDrawer' {
   import type {ReactNode} from 'react';
   export default function TryItDrawer(props: {item: any; infoPath?: string; snippets?: ReactNode}): ReactNode;
 }
 
-declare module '@theme-original/ApiExplorer/utils/endpoint' {
-  import type {JSX} from 'react';
-  export function colorForMethod(
-    method: string,
-  ): 'success' | 'info' | 'warning' | 'primary' | 'danger' | 'secondary' | undefined;
-  export function renderPath(path: string): (string | JSX.Element)[];
-  export function statusTone(code: number | string): 'success' | 'info' | 'danger';
+// Modules whose own declarations, shipped with the theme, serve as they are.
+declare module '@theme/ApiExplorer/Authorization/slice' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/Authorization/slice';
+}
+
+declare module '@theme/ApiExplorer/Body/slice' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/Body/slice';
+}
+
+declare module '@theme/ApiExplorer/FormTextInput' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/FormTextInput';
+  export {default} from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/FormTextInput';
+}
+
+declare module '@theme/ApiExplorer/Server/slice' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/Server/slice';
+}
+
+declare module '@theme/ApiExplorer/utils/mediaType' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/utils/mediaType';
 }
 
 declare module '@theme/Schema/normalize' {
-  export function getDiscriminator(schema: any): {propertyName: string; mapping?: Record<string, any>} | undefined;
-  export function findPropertyDeep(schema: any, propertyName: string): any | undefined;
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/Schema/normalize';
+}
+
+declare module '@theme/SkeletonLoader' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/SkeletonLoader';
+  export {default} from 'docusaurus-theme-openapi-docs/lib/theme/SkeletonLoader';
+}
+
+declare module '@theme-original/ApiExplorer/buildPostmanRequest' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/buildPostmanRequest';
+}
+
+declare module '@theme-original/ApiExplorer/utils/endpoint' {
+  export * from 'docusaurus-theme-openapi-docs/lib/theme/ApiExplorer/utils/endpoint';
 }

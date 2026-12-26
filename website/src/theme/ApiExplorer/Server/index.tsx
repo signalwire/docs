@@ -68,6 +68,8 @@ export default function Server({labelId}: {labelId?: string}): ReactNode {
           <FormItem key={key}>
             <FormTextInput
               label={key}
+              paramName={key}
+              isRequired
               placeholder={bare(spec) || key}
               value={v.default === spec ? '' : v.default}
               onChange={(e) => set(key, e.target.value.trim())}

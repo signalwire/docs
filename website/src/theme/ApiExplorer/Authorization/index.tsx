@@ -7,10 +7,9 @@
  * Arranged as Fern's explorer: a banner, "Enter your project_id and
  * api_token", red until the secret (password, token or key) is filled and
  * green after; it opens a card with one field per credential and Close and
- * Reset buttons. The card starts open while the secret is missing. Field
- * names come from the spec's `x-fern-basic` / `x-fern-bearer` names when it
- * has them, as in Fern; otherwise from the theme's generic ones. An operation
- * that accepts several schemes gets a picker of them at the top of the card.
+ * Reset buttons. The card starts open while the secret is missing. An
+ * operation that accepts several schemes gets a picker of them at the top of
+ * the card.
  */
 import React, {useState, type ReactNode} from 'react';
 import clsx from 'clsx';
@@ -18,33 +17,8 @@ import FormItem from '@theme/ApiExplorer/FormItem';
 import FormTextInput from '@theme/ApiExplorer/FormTextInput';
 import {setAuthData, setSelectedAuth} from '@theme/ApiExplorer/Authorization/slice';
 import {useTypedDispatch, useTypedSelector} from '@theme/ApiItem/hooks';
+import {credentialFields, type CredentialField as Field, type Scheme} from '@site/src/components/api/credentials';
 import Lucide from '@site/src/components/fern/icons/lucide';
-
-type Scheme = {
-  key: string;
-  type: string;
-  scheme?: string;
-  name?: string;
-  'x-fern-basic'?: {username?: {name?: string}; password?: {name?: string}};
-  'x-fern-bearer'?: {name?: string};
-};
-type Field = {scheme: string; key: string; label: string; secret: boolean};
-
-function fieldsOf(a: Scheme): Field[] {
-  const scheme = a.scheme?.toLowerCase();
-  if (a.type === 'http' && scheme === 'basic') {
-    const names = a['x-fern-basic'];
-    return [
-      {scheme: a.key, key: 'username', label: names?.username?.name ?? 'username', secret: false},
-      {scheme: a.key, key: 'password', label: names?.password?.name ?? 'password', secret: true},
-    ];
-  }
-  if ((a.type === 'http' && scheme === 'bearer') || a.type === 'oauth2') {
-    return [{scheme: a.key, key: 'token', label: a['x-fern-bearer']?.name ?? 'token', secret: true}];
-  }
-  if (a.type === 'apiKey') return [{scheme: a.key, key: 'apiKey', label: a.name ?? a.key, secret: true}];
-  return [];
-}
 
 function joinAnd(labels: string[]): string {
   if (labels.length < 2) return labels.join('');
@@ -57,7 +31,7 @@ export default function Authorization(): ReactNode {
   const selected = useTypedSelector((state: any) => state.auth.selected) as string | undefined;
   const dispatch = useTypedDispatch();
 
-  const fields = selected === undefined ? [] : (options[selected] ?? []).flatMap(fieldsOf);
+  const fields = selected === undefined ? [] : (options[selected] ?? []).flatMap(credentialFields);
   const value = (f: Field) => data[f.scheme]?.[f.key] ?? '';
   const ready = fields.some((f) => f.secret) && fields.filter((f) => f.secret).every((f) => value(f) !== '');
   const [open, setOpen] = useState(!ready);
@@ -66,7 +40,7 @@ export default function Authorization(): ReactNode {
 
   const set = (f: Field, v: string) => dispatch(setAuthData({scheme: f.scheme, key: f.key, value: v || undefined}));
   const optionKeys = Object.keys(options);
-  const label = (key: string) => joinAnd((options[key] ?? []).flatMap(fieldsOf).map((f) => f.label));
+  const label = (key: string) => joinAnd((options[key] ?? []).flatMap(credentialFields).map((f) => f.label));
 
   return (
     <div className="sw-auth">

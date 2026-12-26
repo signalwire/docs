@@ -22,7 +22,7 @@ Run `yarn install` once at the repo root, then from `website/`:
 | `yarn check:source` | `check:mdx` + `check:redirects` (root: `yarn check:site`) |
 | `yarn check:build` | Platform outputs of a finished build: llms.txt, exports, indexes, sitemap, GTM, attribution |
 | `yarn check:markdown` | Every `.md` export of a finished build: envelope, leftovers of JSX or the API explorer, tables, fences, links, size, and 40 pages against the fields of Fern's exports |
-| `yarn test:unit` | The Markdown export of API and Relay pages, from a small made-up spec to the finished text. Needs no build |
+| `yarn test:unit` | The Markdown export of API and Relay pages, from a small made-up spec to the finished text, and the request bodies the API pages start with, against the published specs. Needs no build |
 | `yarn verify:slugs` | Every live URL is still served (`migration/live-urls.txt`) |
 | `yarn verify` | `verify:slugs` + `check:build` + `check:markdown` + `check:redirects --build build` (root: `yarn verify:site`) |
 | `yarn test:nginx` | Real nginx in Docker on `build/`: every redirect, every live URL, exports, headers, 404s. `--url <origin>` tests a running server instead |

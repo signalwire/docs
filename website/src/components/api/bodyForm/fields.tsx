@@ -9,11 +9,14 @@
  *   or all of them. An added property gets a remove button;
  * - a union is a segmented switch (three variants or fewer) or a menu, with
  *   the chosen variant's fields under it. Choosing a variant starts it over
- *   from its initial value;
+ *   from its initial value. Null is a variant like any other, with no field;
  * - a list or a map gets "Add new item", each item with a remove button;
  * - anything else is edited as JSON.
  *
- * Every control is controlled: it gets its value and reports the new one.
+ * Every control is controlled: it gets its value and reports the new one. What
+ * a value can't say (which of two variants it fits was picked, the rows of a
+ * map while two share a key) is local state, dropped once the value changes
+ * from outside.
  */
 import React, {useEffect, useRef, useState, type ReactNode} from 'react';
 import clsx from 'clsx';
@@ -24,26 +27,31 @@ import {
   initialValue,
   kindOf,
   mapValueSchema,
-  matchVariant,
   canonical,
+  pinnedValue,
+  shownVariant,
   typeLabel,
   variantLabel,
+  variantValue,
   variantsOf,
+  type Choice,
   type Kind,
   type Schema,
 } from './schema';
 
-type ControlProps = {schema: Schema; value: unknown; onChange: (value: unknown) => void; label?: string};
+type ControlProps = {
+  schema: Schema;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  label?: string;
+  /** State for a union's pick, when the parent needs it too. */
+  choice?: [Choice | null, (choice: Choice) => void];
+};
 
 const BLOCK_KINDS = new Set<Kind>(['union', 'object', 'map', 'array', 'any']);
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
-
-/** A property pinned to one value (a discriminator such as `command`) has nothing to edit. */
-function isPinned(s: Schema): boolean {
-  return (Array.isArray(s?.enum) && s.enum.length === 1) || s?.const !== undefined;
 }
 
 function IconButton({icon, label, onClick}: {icon: string; label: string; onClick: () => void}): ReactNode {
@@ -129,6 +137,8 @@ export function Control(props: ControlProps): ReactNode {
       return <NumberControl {...props} />;
     case 'string':
       return <TextControl {...props} />;
+    case 'null':
+      return null;
     default:
       return <JsonControl {...props} />;
   }
@@ -244,22 +254,26 @@ function JsonControl({value, onChange, label}: ControlProps): ReactNode {
   );
 }
 
-function UnionControl({schema, value, onChange, label}: ControlProps): ReactNode {
+function UnionControl({schema, value, onChange, label, choice}: ControlProps): ReactNode {
   const variants = variantsOf(schema)!;
-  const [chosen, setChosen] = useState<{index: number; value: string} | null>(null);
-  const index = chosen && chosen.value === canonical(value) ? chosen.index : matchVariant(schema, value);
+  const own = useState<Choice | null>(null);
+  const [chosen, setChosen] = choice ?? own;
+  const index = shownVariant(schema, value, chosen);
+  const report = (i: number, next: unknown) => {
+    setChosen({index: i, value: canonical(next)});
+    onChange(next);
+  };
   // A new variant starts from its initial value, keeping the scalar values
   // (a call `id`, `from`) of properties it shares with the old one.
   const pick = (i: number) => {
-    const next = initialValue(variants[i]);
+    const next = variantValue(variants[i]);
     if (isPlainObject(next) && isPlainObject(value)) {
       const props: Record<string, Schema> = variants[i].properties ?? {};
       for (const [key, v] of Object.entries(value)) {
-        if (key in props && !isPinned(props[key]) && v !== null && typeof v !== 'object') next[key] = v;
+        if (key in props && pinnedValue(props[key]) === undefined && v !== null && typeof v !== 'object') next[key] = v;
       }
     }
-    setChosen({index: i, value: canonical(next)});
-    onChange(next);
+    report(i, next);
   };
   const labels = variants.map((v, i) => variantLabel(v, i, schema));
   const segmented = variants.length <= 3 && labels.every((l) => l.length <= 32);
@@ -283,7 +297,7 @@ function UnionControl({schema, value, onChange, label}: ControlProps): ReactNode
         />
       )}
       <div className={clsx('sw-union__body', BLOCK_KINDS.has(kindOf(variants[index])) && 'sw-union__body--nested')}>
-        <Control key={index} schema={variants[index]} value={value} onChange={onChange} label={label} />
+        <Control key={index} schema={variants[index]} value={value} onChange={(next) => report(index, next)} label={label} />
       </div>
     </div>
   );
@@ -350,7 +364,7 @@ function ObjectFields({schema, value, onChange}: ControlProps): ReactNode {
   const [added, setAdded] = useState<string[]>([]);
   const shown = (k: string) => required.has(k) || k in obj || added.includes(k);
   const visible = props
-    .filter(([k, p]) => shown(k) && !(required.has(k) && isPinned(p)))
+    .filter(([k, p]) => shown(k) && !(required.has(k) && pinnedValue(p) !== undefined))
     .sort(([a], [b]) => Number(required.has(b)) - Number(required.has(a)));
   const hidden = props.filter(([k]) => !shown(k));
 
@@ -429,13 +443,17 @@ function ArrayControl({schema, value, onChange, label}: ControlProps): ReactNode
 }
 
 function MapControl({schema, value, onChange, label}: ControlProps): ReactNode {
-  const obj = isPlainObject(value) ? value : {};
-  const entries = Object.entries(obj);
   const valueSchema = mapValueSchema(schema);
-  const rebuild = (pairs: [string, unknown][]) => onChange(Object.fromEntries(pairs));
+  const [rows, setRows] = useState<[string, unknown][]>([]);
+  const entries = canonical(Object.fromEntries(rows)) === canonical(value) ? rows : Object.entries(isPlainObject(value) ? value : {});
+  const taken = (key: string) => entries.filter(([k]) => k === key).length;
+  const rebuild = (pairs: [string, unknown][]) => {
+    setRows(pairs);
+    onChange(Object.fromEntries(pairs));
+  };
   const freshKey = () => {
     let n = entries.length + 1;
-    while (`key${n}` in obj) n += 1;
+    while (taken(`key${n}`)) n += 1;
     return `key${n}`;
   };
   return (
@@ -443,10 +461,11 @@ function MapControl({schema, value, onChange, label}: ControlProps): ReactNode {
       {entries.map(([key, v], i) => (
         // eslint-disable-next-line react/no-array-index-key
         <div key={i} className="sw-list__item sw-list__item--entry">
-          <div className="sw-input sw-list__key">
+          <div className={clsx('sw-input sw-list__key', taken(key) > 1 && 'sw-input__json--invalid')}>
             <input
               className="sw-input__field"
               aria-label={`${label ?? 'Map'} key ${i + 1}`}
+              aria-invalid={taken(key) > 1}
               value={key}
               onChange={(e) => rebuild(entries.map(([k, x], j) => (j === i ? [e.target.value, x] : [k, x])))}
             />
