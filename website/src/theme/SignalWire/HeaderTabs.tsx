@@ -1,13 +1,12 @@
 /**
- * Header tabs of the current product (and version): fern/docs.yml
- * `layout.tabs-placement: header`. A second header row on desktop; the mobile
- * menu lists the same tabs (Navbar/MobileSidebar/PrimaryMenu).
+ * Header tabs of the current product (and version): a second header row on desktop. The mobile
+ * menu lists the same tabs (MobileMenu.tsx).
  */
 import React, {type ReactNode} from 'react';
 import Link from '@docusaurus/Link';
 import type {NavTab} from '@site/src/lib/nav/types';
-import NavIcon from './NavIcon';
-import {productTabs, useNavLocation} from './nav';
+import {FernIcon} from '@site/src/components/fern/Icon';
+import {productTabs, useNavLocation} from '@site/src/lib/nav/useNav';
 
 export function useHeaderTabs(): {tabs: NavTab[]; activeId?: string} {
   const {product, version, tab} = useNavLocation();
@@ -29,7 +28,7 @@ export default function HeaderTabs(): ReactNode {
               className="sw-header-tab"
               data-state={active ? 'active' : 'inactive'}
               aria-current={active ? 'page' : undefined}>
-              <NavIcon icon={tab.icon} />
+              <FernIcon icon={tab.icon} />
               <span>{tab.displayName}</span>
             </Link>
           );

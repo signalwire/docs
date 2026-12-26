@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import type {LoadContext, Plugin, PluginConfig} from '@docusaurus/types';
 import type {AreaConfig} from './types';
+import remarkSections from '../src/lib/changelog/remarkSections';
 import {DOCS_PATH, IS_FIXTURE_BUILD, firstExisting, fromSite} from './paths';
 
 /** Sidebars module: SIDEBAR_PATH, fixtures sample, generated, or the empty stub. */
@@ -84,6 +85,7 @@ function changelogPlugins(): PluginConfig[] {
         blogListComponent: '@site/src/lib/changelog/ChangelogListPage',
         blogPostComponent: '@site/src/lib/changelog/ChangelogPostPage',
         postsPerPage: 'ALL',
+        remarkPlugins: [remarkSections],
         // Fern has no archive page; tag pages stay (Docusaurus can't turn them off).
         archiveBasePath: null,
         blogSidebarCount: 0,

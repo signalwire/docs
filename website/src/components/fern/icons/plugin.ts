@@ -1,19 +1,17 @@
 /**
- * Build-time Font Awesome registry for Fern icon strings (Node only).
+ * Build-time Font Awesome sprite for Fern icon strings (Node only).
  *
  * Collects every icon string the site uses (MDX `icon=` props in the docs and snippets, nav.json,
  * sidebar customProps, and while fern/ exists, the Fern ymls and MDX), resolves each one to SVG
- * path data, and publishes the table as global data (`usePluginData('signalwire-fern-icons')`).
- * Only the icons actually used ship to the browser.
+ * path data, and writes one `<symbol>` per icon to a sprite that src/components/fern/Icon.tsx
+ * imports. The bundler emits it once under a content hash, so pages carry only `<use>` references.
  *
  * Fern renders Font Awesome **Pro** icons. Resolution order for `regular foo`:
  *   1. a Pro package for that style, if installed (`@fortawesome/pro-regular-svg-icons`): exact;
  *   2. the Free package for that style (`free-regular-svg-icons`): exact;
- *   3. the SUBSTITUTES table below (Pro-only names, chosen by hand): substituted;
- *   4. the same name in Free solid: solid-fallback (right glyph, heavier weight);
- *   otherwise: missing (the component renders an empty box and warns in development).
- * Installing the Pro packages (needs a Font Awesome Pro npm token) makes every icon exact with
- * no code change. The build logs a summary; migration/notes/components.md has the full table.
+ *   3. the SUBSTITUTES table below (Pro-only names, chosen by hand);
+ *   4. the same name in Free solid (right glyph, heavier weight);
+ *   otherwise the build warns and the icon renders as an empty box.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,29 +19,11 @@ import {createRequire} from 'node:module';
 import type {LoadContext, Plugin} from '@docusaurus/types';
 import {parseIcon, type FaStyle} from './parse';
 
-export type IconStatus = 'exact' | 'substituted' | 'solid-fallback' | 'missing';
-
-export interface IconEntry {
-  /** viewBox width and height */
-  w: number;
-  h: number;
-  /** path data; two entries for duotone (secondary, primary) */
-  d: string | string[];
-  /** what was rendered, e.g. "far:comment-dots" */
-  as: string;
-  status: IconStatus;
-}
-
-export interface IconRegistry {
-  icons: Record<string, IconEntry>;
-  missing: string[];
-}
-
 /**
  * Pro-only names used by SignalWire content, mapped to the closest Free icon. Every entry is a
  * visible change from the live site and is listed in migration/notes/components.md.
  */
-export const SUBSTITUTES: Record<string, {style: FaStyle; name: string}> = {
+const SUBSTITUTES: Record<string, {style: FaStyle; name: string}> = {
   'planet-ringed': {style: 'solid', name: 'earth-americas'},
   'waveform-lines': {style: 'solid', name: 'wave-square'},
   'rectangle-api': {style: 'solid', name: 'code'},
@@ -63,17 +43,6 @@ export const SUBSTITUTES: Record<string, {style: FaStyle; name: string}> = {
   sparkles: {style: 'solid', name: 'wand-magic-sparkles'},
   'user-headset': {style: 'solid', name: 'headset'},
   webhook: {style: 'solid', name: 'link'},
-};
-
-const PREFIX: Record<string, string> = {
-  solid: 'fas',
-  regular: 'far',
-  light: 'fal',
-  thin: 'fat',
-  duotone: 'fad',
-  brands: 'fab',
-  'sharp-solid': 'fass',
-  'sharp-regular': 'fasr',
 };
 
 type IconDef = {iconName: string; icon: [number, number, unknown[], string, string | string[]]};
@@ -111,24 +80,14 @@ function pack(kind: 'pro' | 'free', style: FaStyle): Pack | null {
   return packCache.get(id)!;
 }
 
-function entry(def: IconDef, style: FaStyle, status: IconStatus): IconEntry {
-  const [w, h, , , d] = def.icon;
-  return {w, h, d, as: `${PREFIX[style] ?? style}:${def.iconName}`, status};
-}
-
-export function resolveFaIcon(style: FaStyle, name: string): IconEntry | null {
-  const pro = pack('pro', style)?.get(name);
-  if (pro) return entry(pro, style, 'exact');
-  const free = pack('free', style)?.get(name);
-  if (free) return entry(free, style, 'exact');
+function resolveFaIcon(style: FaStyle, name: string): IconDef | undefined {
   const sub = SUBSTITUTES[name];
-  if (sub) {
-    const def = pack('pro', sub.style)?.get(sub.name) ?? pack('free', sub.style)?.get(sub.name);
-    if (def) return entry(def, sub.style, 'substituted');
-  }
-  const solid = pack('free', 'solid')?.get(name);
-  if (solid) return entry(solid, 'solid', style === 'solid' ? 'exact' : 'solid-fallback');
-  return null;
+  return (
+    pack('pro', style)?.get(name) ??
+    pack('free', style)?.get(name) ??
+    (sub && (pack('pro', sub.style)?.get(sub.name) ?? pack('free', sub.style)?.get(sub.name))) ??
+    pack('free', 'solid')?.get(name)
+  );
 }
 
 // --- collecting icon strings ---------------------------------------------------------------
@@ -165,11 +124,11 @@ export interface IconPluginOptions {
   /** Folders (or single yml files) scanned for yml `icon:` keys (fern/ while it exists). */
   ymlDirs: string[];
   /** Icons the components themselves use. */
-  extra?: string[];
+  extra: string[];
 }
 
-export function collectIconStrings(opts: IconPluginOptions): Set<string> {
-  const found = new Set<string>(opts.extra ?? []);
+function collectIconStrings(opts: IconPluginOptions): Set<string> {
+  const found = new Set<string>(opts.extra);
   for (const dir of opts.mdxDirs) {
     for (const file of walkFiles(dir, ['.md', '.mdx'])) {
       const src = fs.readFileSync(file, 'utf8');
@@ -195,37 +154,40 @@ export function collectIconStrings(opts: IconPluginOptions): Set<string> {
   return found;
 }
 
-export function buildRegistry(strings: Iterable<string>): IconRegistry {
-  const icons: Record<string, IconEntry> = {};
+/** The sprite, plus the icons no installed pack has. */
+export function buildSprite(strings: Iterable<string>): {svg: string; missing: string[]} {
+  const symbols = new Map<string, string>();
   const missing: string[] = [];
   for (const raw of strings) {
     const parsed = parseIcon(raw);
-    if (!parsed || parsed.kind !== 'fa' || icons[parsed.key]) continue;
-    const resolved = resolveFaIcon(parsed.style, parsed.name);
-    if (resolved) icons[parsed.key] = resolved;
-    else missing.push(parsed.key);
+    if (parsed?.kind !== 'fa' || symbols.has(parsed.id)) continue;
+    const def = resolveFaIcon(parsed.style, parsed.name);
+    if (!def) {
+      missing.push(raw);
+      continue;
+    }
+    const [w, h, , , d] = def.icon;
+    // Duotone icons are two paths: the secondary one, faded, then the primary.
+    const paths = Array.isArray(d) ? `<path opacity=".4" d="${d[0]}"/><path d="${d[1]}"/>` : `<path d="${d}"/>`;
+    symbols.set(parsed.id, `<symbol id="${parsed.id}" viewBox="0 0 ${w} ${h}">${paths}</symbol>`);
   }
-  return {icons, missing: missing.sort()};
+  return {svg: `<svg xmlns="http://www.w3.org/2000/svg">${[...symbols.values()].sort().join('')}</svg>`, missing: missing.sort()};
 }
 
-export default function fernIconsPlugin(_context: LoadContext, options: IconPluginOptions): Plugin<IconRegistry> {
+export default function fernIconsPlugin(_context: LoadContext, options: IconPluginOptions): Plugin<string> {
   return {
     name: 'signalwire-fern-icons',
     async loadContent() {
-      const registry = buildRegistry(collectIconStrings(options));
-      const counts: Record<string, number> = {};
-      for (const e of Object.values(registry.icons)) counts[e.status] = (counts[e.status] ?? 0) + 1;
-      const summary = Object.entries(counts)
-        .map(([k, v]) => `${v} ${k}`)
-        .join(', ');
-      console.info(`[fern-icons] ${Object.keys(registry.icons).length} icons (${summary || 'none'})`);
-      if (registry.missing.length) {
-        console.warn(`[fern-icons] no Free equivalent for: ${registry.missing.join(', ')}`);
-      }
-      return registry;
+      const {svg, missing} = buildSprite(collectIconStrings(options));
+      if (missing.length) console.warn(`[fern-icons] not in Font Awesome Free, drawn as an empty box: ${missing.join(', ')}`);
+      return svg;
     },
     async contentLoaded({content, actions}) {
-      actions.setGlobalData(content);
+      await actions.createData('icons.sprite', content);
     },
+    // `.sprite`, because Docusaurus turns every `.svg` import from a component into a React component.
+    configureWebpack: () => ({
+      module: {rules: [{test: /\.sprite$/, type: 'asset/resource', generator: {filename: 'assets/images/[name]-[contenthash:8].svg'}}]},
+    }),
   };
 }

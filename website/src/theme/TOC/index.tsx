@@ -1,20 +1,13 @@
 /**
- * Swizzled (eject) from @docusaurus/theme-classic TOC.
- *
- * Fern's right-hand TOC (`#fern-toc`): an "On this page" title, the heading
- * list on a 2px track that turns accent beside the active heading, and a
- * "Scroll to top" button once the page has scrolled (Fern's replacement for
- * Docusaurus' floating back-to-top button, which BackToTopButton disables).
+ * Swizzled (wrap): an "On this page" title above the headings, and under them a "Scroll to top"
+ * button once the page has scrolled, in place of Docusaurus' floating one.
  */
 import React, {type ReactNode, useState} from 'react';
-import clsx from 'clsx';
+// No public equivalent in theme-common; Docusaurus' own BackToTopButton uses it too.
 import {useScrollPosition} from '@docusaurus/theme-common/internal';
-import TOCItems from '@theme/TOCItems';
+import TOC from '@theme-original/TOC';
 import type {Props} from '@theme/TOC';
 import {ArrowUp} from '@site/src/theme/SignalWire/icons';
-
-const LINK_CLASS_NAME = 'table-of-contents__link toc-highlight';
-const LINK_ACTIVE_CLASS_NAME = 'table-of-contents__link--active';
 
 function ScrollToTop(): ReactNode {
   const [visible, setVisible] = useState(false);
@@ -23,7 +16,7 @@ function ScrollToTop(): ReactNode {
     <button
       type="button"
       className="sw-toc__top"
-      data-visible={visible ? 'true' : 'false'}
+      data-visible={visible}
       tabIndex={visible ? 0 : -1}
       onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}>
       <ArrowUp />
@@ -32,14 +25,14 @@ function ScrollToTop(): ReactNode {
   );
 }
 
-export default function TOC({className, ...props}: Props): ReactNode {
+export default function TOCWithTitle(props: Props): ReactNode {
   return (
-    <div className={clsx('sw-toc', 'thin-scrollbar', className)}>
+    <div className="sw-toc">
       <div className="sw-toc__title" id="sw-toc-title">
         On this page
       </div>
       <nav aria-labelledby="sw-toc-title">
-        <TOCItems {...props} linkClassName={LINK_CLASS_NAME} linkActiveClassName={LINK_ACTIVE_CLASS_NAME} />
+        <TOC {...props} />
       </nav>
       <ScrollToTop />
     </div>

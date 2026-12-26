@@ -57,8 +57,3 @@ export const fernComponents = {
   WebhookPayloadSnippet,
   Schema,
 };
-
-export {FernIcon, useIconRegistry} from './Icon';
-export {parseIcon} from './icons/parse';
-export {default as InlineMarkdown} from './utils/InlineMarkdown';
-export {default as MdxLink} from './utils/MdxLink';

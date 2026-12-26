@@ -80,7 +80,7 @@ Code fence meta (after the language): `{N}` 2107, `title="…"` 206, `title="…
   hoisted. It is not compiled as a separate module, because Docusaurus's MDX fallback loader
   (used for files outside the content dirs) applies no remark plugins.
 - **Language selection is site-wide and persistent,** as on Fern. `CodeBlocks` and `Tabs` share
-  the `language` key, `?language=` sets it, and `Tabs groupId` syncs its own group.
+  the `language` key, and `Tabs groupId` syncs its own group.
 - **Raw `<img src="/assets/…">`** (63 in the content) is rewritten to `FernImg`, which adds
   `baseUrl`. Fern serves site paths from the domain root, and MDX never routes literal JSX tags
   through MDXComponents.

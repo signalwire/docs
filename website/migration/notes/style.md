@@ -13,7 +13,7 @@ now renders with Astro and Tailwind v4) plus `fern/docs.yml`, `fern/styles.css`,
 |---|---|
 | `src/css/fonts.css` | `@font-face` for Lexend 400 (body), Instrument Sans 500/700 (headings), JetBrains Mono 400 (code), plus metric-matched fallback faces (Fern's `size-adjust` values) |
 | `src/css/tokens.css` | brand palette (`fern/brand-tokens.css`), Fern accent/grayscale/Radix scales for light and dark, layout sizes, and the Infima variable mapping |
-| `src/css/base.css` | html/body, headings, focus ring, scrollbars, and the utility rules from `fern/styles.css` (`img.diagram`, `.light-only`/`.dark-only`, status dot, Postman button, `.required-yes/no`, mermaid overflow, `.llms-hint`) |
+| `src/css/base.css` | html/body, headings, focus ring, scrollbars, and the utility rules from `fern/styles.css` (`img.diagram`, status dot, Postman button, mermaid overflow, `.llms-hint`) |
 | `src/css/layout.css` | sidebar 288px, 640px article centered in the main column, TOC 288px; `layout: custom`; print |
 | `src/css/navbar.css` | header row, product/version selectors, search slot, navbar buttons, Support dropdown, header tabs, mobile panel |
 | `src/css/sidebar.css` | sections, folders, links, badges, variant switcher |
@@ -21,14 +21,14 @@ now renders with Astro and Tailwind v4) plus `fern/docs.yml`, `fern/styles.css`,
 | `src/css/code.css` | code blocks, titles, copy button, Docusaurus tabs, `.fern-code*` |
 | `src/css/fern-components.css` | Fern component class names (below) and Docusaurus admonitions mapped onto Fern callouts |
 | `src/css/landing.css` | the homepage `.lp-*` rules, ported from `fern/styles.css` (LANDING PAGE section) |
-| `src/css/custom.css` | last-resort overrides (empty) |
-| `config/style.ts` | `customCss` order, navbar links, color mode, Prism themes, TOC depth, the icon plugin |
+| `config/style.ts` | `customCss` order, navbar logo and items, color mode, Prism themes, TOC depth |
 | `src/theme/SignalWire/*` | shared chrome pieces: nav lookup, icons, badges, dropdowns, product switcher, version dropdown, header tabs, variant switcher, page actions |
 
-Swizzles (all ejected from `@docusaurus/theme-classic` 3.10.2): `Navbar/Content`, `Navbar/Layout`,
-`Navbar/Logo`, `Navbar/MobileSidebar/PrimaryMenu`, `DocSidebar/Desktop/Content`, `DocSidebar/Mobile`,
-`DocSidebarItem` (+ `/Link`, `/Category`), `DocRoot/Layout/Main`, `DocItem/Layout`, `DocItem/Content`,
-`DocItem/Paginator`, `DocBreadcrumbs`, `TOC`, `BackToTopButton`.
+Swizzles of `@docusaurus/theme-classic` 3.10.2. Wrapped: `Navbar/Content` (adds the header tabs),
+`DocSidebar/Desktop/Content`, `DocSidebarItem`, `TOC`. Ejected: `DocSidebar/Mobile`,
+`DocSidebarItem/Link`, `DocSidebarItem/Category`, `DocItem/Layout`, `DocItem/Content`,
+`DocItem/Paginator`, `DocBreadcrumbs`. The product switcher, version dropdown and mobile menu are
+custom navbar items (`NavbarItem/ComponentTypes`).
 
 ## nav.json: which file the chrome reads
 
@@ -48,7 +48,7 @@ The current page's product / version / tab / variant comes from the active doc's
 through `nav.sidebars` (exact). Pages outside a docs sidebar (changelog, API pages from another
 plugin) fall back to the URL: longest product slug, longest version slug (else the default
 version), then the tab whose first page shares the longest path with the URL, else the product's
-first non-link tab. See `src/theme/SignalWire/nav.ts`.
+first non-link tab. See `src/lib/nav/useNav.ts`.
 
 ## Selector assumptions for components
 
@@ -58,16 +58,16 @@ selector below is what the CSS matches, so keep the markup to it.
 | Component | Markup the CSS expects |
 |---|---|
 | Callout | `.fern-callout[data-intent=note|info|tip|success|check|warning|error|danger|launch]` containing an optional `.fern-callout-title`; any `svg` inside takes the intent's icon color. Docusaurus admonitions (`.theme-admonition-note/info/tip/warning/caution/danger`) get the same colors |
-| Card | `.fern-card`; render a link card as `a.fern-card` (or add `.interactive`) for the hover lift. Parts: `.fern-card-icon` / `.card-icon`, `.fern-card-icon-row`, `.fern-card-title`, `.fern-card-description`, `.fern-card-content`. Groups: `.fern-card-group`, a grid with 2 columns from 640px; set `style="--fern-card-group-cols: N"` for Fern's `cols` |
-| Steps | `.fern-steps` > `.fern-step`, with the number in `.fern-step-number` and the heading anchor `.fern-step > .fern-anchor` |
-| Accordion | `.fern-accordion` (optionally `.fern-card`) > `details.fern-accordion-item` > `summary.fern-accordion-trigger` (`.fern-accordion-trigger-title`, `.fern-accordion-trigger-arrow`), body `.fern-accordion-content` |
+| Card | `.fern-card`; render a link card as `a.fern-card` (or add `.interactive`) for the hover lift. Parts: `.card-icon`, `.fern-card-icon-row`, `.fern-card-title`, `.fern-card-body`. Groups: `.fern-card-group`, a grid with 2 columns from 640px; set `style="--fern-card-group-cols: N"` for Fern's `cols` |
+| Steps | `.fern-steps` > `.fern-step`, with the number in the heading anchor `.fern-step > .fern-anchor` |
+| Accordion | `.fern-accordion-group` > `details.fern-accordion-item` > `summary.fern-accordion-trigger` (`.fern-accordion-trigger-title`, `.fern-accordion-trigger-arrow`), body `.fern-accordion-content` |
 | ParamField | `.fern-api-property` > `.fern-api-property-header` (`.fern-api-property-key` in mono, `.fern-api-property-meta`, `.fern-api-property-required`), `.fern-api-property-description` |
 | Code | Docusaurus `CodeBlock` is styled directly (`.theme-code-block`, `[class*='codeBlockTitle']`, `[class*='buttonGroup']`). A Fern-shaped block may use `.fern-code` with a `.fern-code-header`; code-group tabs are `.fern-code-group-tab[data-state=active]` with the text in `.fern-code-label` |
 | Tabs | Docusaurus `Tabs` (`.tabs`, `.tabs__item--active`) get Fern's underline tabs |
 | Frame | `.fern-frame` with `.fern-frame-caption` |
 | Indent | `.fern-indent` |
 | Tooltip | `.fern-tooltip-trigger` |
-| Icon | render with `@site/src/theme/SignalWire/NavIcon` (`<NavIcon icon="fa-regular fa-rocket" />`) or read paths with `useFaIcon()` from `@site/src/theme/SignalWire/useFaIcon` |
+| Icon | render with `FernIcon` from `@site/src/components/fern/Icon` |
 | Badges | `@site/src/theme/SignalWire/Badges` exports `AvailabilityBadge` and `MethodBadge` (`.sw-badge`, `--green/blue/amber/orange/red/accent`) |
 
 Dark mode is `[data-theme='dark']` on `<html>`, not Fern's `.dark` class. Component CSS ported
@@ -91,42 +91,9 @@ Sidebar `customProps` rendered: `icon`, `availability`, `method` (GET green, POS
 amber, PATCH orange, DELETE red, label DEL), `hidden` (item kept, not displayed), `fernKind`
 (`section` at the top level renders as a heading; everything else as a chevron folder).
 
-## Icons (decision needed)
+## Icons
 
-Fern names Font Awesome **Pro** icons. The `signalwire-style-icons` plugin (in `config/style.ts`)
-collects every icon string in nav.json, the sidebars, the generated API sidebars, the page-actions
-config and every `fa-<style> fa-<name>` string in the docs and snippets, resolves them against the
-free packs already in `package.json`, and publishes the SVG paths as global data. Nothing is
-downloaded at runtime and no icon font loads.
-
-Resolution: the requested style first, then the other free styles under the same name or alias
-(for example `fa-home` resolves to `house`). The build prints both lists. Against the whole of
-`fern/` (44 distinct icon strings):
-
-- **Resolved as written (14):** brands fa-golang, brands fa-java, brands fa-php, brands fa-python,
-  brands fa-rust, brands fa-typescript, fa-regular fa-bell, fa-regular fa-clock, fa-regular
-  fa-comments, fa-regular fa-compass, fa-regular fa-envelope, fa-regular fa-folder, fa-regular
-  fa-home, fa-regular fa-star.
-- **Same icon, solid weight instead of regular (21):** arrow-pointer, bolt, book, code,
-  diagram-project, globe, key, microphone, plug, robot, rocket, server, tower-broadcast,
-  triangle-exclamation, user-check, user-clock, users, video, volume-high, warning, wrench. These
-  draw filled rather than outlined.
-- **Missing from every free pack, render nothing (9):** fa-books, fa-browser, fa-message-dots,
-  fa-phone-arrow-down-left, fa-phone-arrow-up-right, fa-planet-ringed, fa-rectangle-api,
-  fa-scroll-old, fa-waveform-lines. Today that leaves an empty icon box on the Platform, Browser
-  SDK, APIs and Compatibility API products and no icon on the Platform, Calling and Messaging tabs.
-
-Options for the integrator (not decided here, per MIGRATION.md):
-
-1. **Font Awesome Pro.** Add `@fortawesome/pro-regular-svg-icons` (needs the SignalWire Pro
-   token in `.npmrc`) and add it to `getPacks()` in `config/style.ts`; the resolver then finds
-   every icon in its requested style with no other change.
-2. **Licensed SVG subset.** Export the nine missing icons from a Pro account into
-   `website/static/img/icons/` and have content write those paths into nav.json. Path icons
-   already render as `<img>` (inverted in dark mode, as Fern does for its custom SVGs).
-3. **Accept substitutes.** Pick free replacements and have content rewrite the icon names.
-
-Fern's own sprite was not copied: the Pro paths are licensed to Fern's kit.
+See "Icons for the theme" in `src/components/fern/README.md`.
 
 ## Page actions
 

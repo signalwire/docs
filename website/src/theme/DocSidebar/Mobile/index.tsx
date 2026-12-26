@@ -1,9 +1,7 @@
 /**
- * Swizzled (eject) from @docusaurus/theme-classic DocSidebar/Mobile.
- *
- * Adds Fern's tab variant selector above the sidebar items in the mobile
- * panel. The panel renders inside the navbar, outside DocsSidebarProvider,
- * so the sidebar name travels in the filler props.
+ * Swizzled (eject): the tab variant selector sits above the sidebar items in the mobile panel.
+ * The panel renders inside the navbar, outside DocsSidebarProvider, so the sidebar name travels
+ * in the filler props.
  */
 import React from 'react';
 import clsx from 'clsx';
@@ -12,10 +10,12 @@ import {
   type NavbarSecondaryMenuComponent,
   ThemeClassNames,
 } from '@docusaurus/theme-common';
+// No public equivalent; the original imports it too.
 import {useNavbarMobileSidebar} from '@docusaurus/theme-common/internal';
+import {useDocsSidebar} from '@docusaurus/plugin-content-docs/client';
 import DocSidebarItems from '@theme/DocSidebarItems';
 import type {Props} from '@theme/DocSidebar/Mobile';
-import VariantSwitcher, {useSidebarName} from '@site/src/theme/SignalWire/VariantSwitcher';
+import VariantSwitcher from '@site/src/theme/SignalWire/VariantSwitcher';
 
 type MobileProps = Props & {sidebarName?: string};
 
@@ -45,7 +45,7 @@ const DocSidebarMobileSecondaryMenu: NavbarSecondaryMenuComponent<MobileProps> =
 };
 
 function DocSidebarMobile(props: Props) {
-  const sidebarName = useSidebarName();
+  const sidebarName = useDocsSidebar()?.name;
   return <NavbarSecondaryMenuFiller component={DocSidebarMobileSecondaryMenu} props={{...props, sidebarName}} />;
 }
 

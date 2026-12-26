@@ -1,16 +1,15 @@
 /**
- * Version selector for versioned products (Browser SDK v4 / v3 / v2): the
- * current version's display name with a chevron, opening a list with each
- * version's availability badge and a check on the current one. Selecting a
- * version goes to that version's first page (nav.json `href`).
+ * Version selector in the navbar for versioned products (Browser SDK v4 / v3 / v2): the current
+ * version's name with a chevron, opening a list with each version's availability badge.
+ * Selecting a version goes to its first page.
  */
 import React, {type ReactNode} from 'react';
 import Link from '@docusaurus/Link';
-import type {NavProduct, NavVersion} from '@site/src/lib/nav/types';
+import type {NavVersion} from '@site/src/lib/nav/types';
+import {useNavLocation} from '@site/src/lib/nav/useNav';
 import {AvailabilityBadge} from './Badges';
 import {Check, ChevronDown} from './icons';
 import {useDropdown} from './useDropdown';
-import {useNavLocation} from './nav';
 
 export function VersionList({
   versions,
@@ -42,30 +41,21 @@ export function VersionList({
   );
 }
 
-export function useCurrentVersion(): {product?: NavProduct; version?: NavVersion} {
-  const {product, version} = useNavLocation();
-  return {product, version};
-}
-
 export default function VersionDropdown(): ReactNode {
-  const {product, version} = useCurrentVersion();
-  const {open, toggle, close, rootRef, triggerRef} = useDropdown();
+  const {product, version} = useNavLocation();
+  const {close, rootRef, triggerProps, panelProps} = useDropdown();
   const versions = product?.versions ?? [];
   if (versions.length < 2 || !version) return null;
   return (
     <div className="sw-selector sw-version-selector" ref={rootRef}>
       <button
-        ref={triggerRef}
-        type="button"
         className="sw-selector__trigger sw-selector__trigger--version"
-        aria-haspopup="true"
-        aria-expanded={open}
         aria-label={`Version: ${version.displayName}`}
-        onClick={toggle}>
+        {...triggerProps}>
         <span>{version.displayName}</span>
         <ChevronDown className="sw-selector__chevron" />
       </button>
-      <div className="sw-dropdown-menu sw-version-menu" hidden={!open}>
+      <div className="sw-dropdown-menu sw-version-menu" {...panelProps}>
         <VersionList versions={versions} currentId={version.id} onSelect={close} />
       </div>
     </div>

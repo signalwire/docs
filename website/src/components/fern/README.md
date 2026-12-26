@@ -13,11 +13,11 @@ Infima variables, so the pages read well without the theme. **Style the `fern-*`
 
 | Path | What |
 |---|---|
-| `index.ts` | `fernComponents` (the MDX map), plus `FernIcon`, `useIconRegistry`, `parseIcon`, `InlineMarkdown`, `MdxLink` |
+| `index.ts` | `fernComponents` (the MDX map) |
 | `Accordion.tsx`, `Callout.tsx`, `Card.tsx`, `CodeBlocks.tsx`, `Frame.tsx`, `Icon.tsx`, `Misc.tsx`, `ParamField.tsx`, `Steps.tsx`, `Tabs.tsx` | The components |
 | `spec/` | The five spec components: `SpecSnippets.tsx`, which `index.tsx` loads on demand. The OpenAPI theme draws the fields |
-| `icons/` | `parse.ts` (Fern icon strings), `plugin.ts` (build-time Font Awesome registry), `lucide.tsx` (Fern's default callout and UI icons) |
-| `utils/` | `slug.ts` (github-slugger-compatible ids), `InlineMarkdown.tsx`, `MdxLink.tsx`, `selectionSync.ts`, `useAnchor.ts` |
+| `icons/` | `parse.ts` (Fern icon strings), `plugin.ts` (build-time SVG sprite of the Font Awesome icons in use), `lucide.tsx` (Fern's default callout and UI icons) |
+| `utils/` | `slug.ts` (github-slugger-compatible ids), `InlineMarkdown.tsx`, `MdxLink.tsx`, `useTabs.ts` (state, sync and ARIA props of a tab group), `useHashTarget.ts` (opens collapsed content a link points into), `useAnchor.ts` |
 | `tools/inventory.mjs` | Regenerates the tag and prop inventory: `node src/components/fern/tools/inventory.mjs` |
 | `../custom/` | Ported `fern/components`: VoiceWidget, Skeleton, SigmondWidget (`@/components/index`) |
 | `../../plugins/spec-data/`, `../../lib/spec/` | Writes a small JSON module for each endpoint, webhook and schema that the pages name; the lookups over the specs |
@@ -89,8 +89,8 @@ div.fern-code.fern-code-group
 ```
 
 An untitled tab is labeled by language (`C#`, `XML`, `Python`). The selected language syncs
-across every group and `Tabs` on the site, persists in localStorage (`fern-selection:language`),
-and honors `?language=`.
+across every group and `Tabs` on the site and persists (`useStorageSlot`, key
+`docusaurus.tab.language`).
 
 **Left to style:** the code-group restyling of `.theme-code-block` inside a group (one shared
 header). Also Fern's fence defaults: line numbers on, and a 20-line `maxLines` limit with
@@ -107,8 +107,8 @@ div.fern-tabs
     div.fern-tab-content
 ```
 
-Tabs sync by `language` when tabs set it, otherwise by `groupId` (`fern-selection:group:<id>`).
-A URL hash matching a tab's `id` or the slug of its title selects it.
+Tabs sync by `groupId` (`docusaurus.tab.<id>`), or by `language` when tabs set it. A URL hash that
+names something inside a tab, or the slug of its title, opens the tab.
 
 ### Accordions: `Accordion`, `AccordionGroup`
 
@@ -121,7 +121,7 @@ div.fern-accordion-group
     div.fern-accordion-content
 ```
 
-Opens when the URL hash matches its id.
+Opens when the URL hash names it or something inside it.
 
 ### Steps: `Steps`, `Step`
 
@@ -190,32 +190,27 @@ same styles, in `src/theme/ApiItem/api-reference.css`.
 
 | Element | Markup |
 |---|---|
-| `Icon` | `svg.fern-icon.fern-mdx-icon.svg-inline--fa.fa-<name>[data-prefix][data-icon][data-fern-icon][data-icon-status]`. `size` is in 4px units, `color` sets `color` |
+| `Icon` | `svg.fern-icon.fern-mdx-icon[data-icon=<style>-<name>] > use`. `size` is in 4px units, `color` sets `color` |
 | File icon | `img.fern-file-icon` |
-| Unmapped icon | `span.fern-icon.fern-icon--missing` (outlined in dev, warns in the console) |
 | `Tooltip` | `span.fern-tooltip > span.fern-tooltip-trigger + span[role=tooltip].fern-tooltip-content`, shown on hover and focus by the base CSS |
 | `Badge` | `span.fern-docs-badge[data-intent]` |
 | `Button` | `a.fern-button[data-intent]` (a `button` without `href`) `> span.fern-button-content > span.fern-button-text` |
 | Links | Markdown links render `a.fern-mdx-link` |
 
-`data-icon-status` is `exact`, `substituted` (a Free icon standing in for a Pro one), or
-`solid-fallback` (the Free solid version of a regular icon). See the notes for the table.
-
 ## Icons for the theme
 
-Nav and product icons use the same registry:
+Nav and product icons use the same sprite:
 
 ```tsx
-import {FernIcon, useIconRegistry, parseIcon} from '@site/src/components/fern';
+import {FernIcon} from '@site/src/components/fern/Icon';
 
 <FernIcon icon="fa-regular fa-planet-ringed" size={4} />   // 16px
 ```
 
 `signalwire-fern-icons` scans the MDX dirs, `nav.json`, `sidebars.js` and the Fern yml for icon
-strings at build time and ships only the SVG paths in use (global data,
-`usePluginData('signalwire-fern-icons')`). An icon string the scan did not see renders the
-missing placeholder. Pass any new source of icon strings to `iconOptions` in
-`config/components.ts`.
+strings at build time and writes the icons in use to one hashed SVG file, which pages reference
+with `<use>`. The build warns about an icon that no Font Awesome Free pack has. Icons named only in
+code go in `extra` in `config/components.ts`.
 
 ## CSS variables
 
@@ -231,5 +226,5 @@ directly, with no fallback. The theme must define: `--accent`, `--accent-a11`,
 `--card-hover-shadow`, `--card-hover-border`, `--card-inset`, `--card-inset-hover`, `--code-bg`,
 `--error-text`, `--fg-default`, `--fg-muted`, `--fg-secondary`, `--fg-subtle`,
 `--interactive-link-default`, `--interactive-link-hover`, `--radius-xl`, `--status-success`,
-`--sw-fuchsia-rgb`, `--table-row-hover`, `--type-letter-spacing-eyebrow`. Content also uses
+`--sw-fuchsia-rgb`, `--table-row-hover`. Content also uses
 `--status-success` and `--status-error` as `<Icon color>`.

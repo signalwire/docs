@@ -1,6 +1,6 @@
 /**
- * Parses a Fern icon string. Shared by the build-time icon registry (Node) and the <Icon>
- * component (browser), so both agree on the lookup key.
+ * Parses a Fern icon string. Shared by the build-time sprite (Node) and the <Icon> component
+ * (browser), so both agree on the symbol id.
  *
  * Fern accepts, and SignalWire's content uses, all of these:
  *   "fa-regular fa-rocket"   "regular rocket"   "fa-solid fa-key"   "brands fa-python"
@@ -10,8 +10,8 @@
 export type FaStyle = 'solid' | 'regular' | 'light' | 'thin' | 'duotone' | 'brands' | 'sharp-solid' | 'sharp-regular';
 
 export type ParsedIcon =
-  | {kind: 'fa'; style: FaStyle; name: string; key: string}
-  | {kind: 'file'; src: string; key: string};
+  | {kind: 'fa'; style: FaStyle; name: string; id: string}
+  | {kind: 'file'; src: string};
 
 const STYLE_WORDS: Record<string, FaStyle> = {
   solid: 'solid',
@@ -29,7 +29,7 @@ const STYLE_WORDS: Record<string, FaStyle> = {
   fab: 'brands',
 };
 
-export function isIconFile(icon: string): boolean {
+function isIconFile(icon: string): boolean {
   return /^(\.{0,2}\/|https?:)/.test(icon) || /\.(svg|png|jpe?g|webp|gif)$/i.test(icon);
 }
 
@@ -41,7 +41,7 @@ export function parseIcon(raw: string | undefined | null): ParsedIcon | null {
     // Fern resolves nav-yml relative paths against the yml file; every one of them points into
     // fern/assets, which is served at /assets. Normalize to the site path.
     const src = icon.startsWith('http') ? icon : '/' + icon.replace(/^(\.\.?\/)+/, '').replace(/^\//, '');
-    return {kind: 'file', src, key: src};
+    return {kind: 'file', src};
   }
   const words = icon.split(/\s+/).map((w) => w.replace(/^fa-/, ''));
   let style: FaStyle = 'solid';
@@ -55,5 +55,5 @@ export function parseIcon(raw: string | undefined | null): ParsedIcon | null {
   }
   if (sharp && (style === 'solid' || style === 'regular')) style = `sharp-${style}` as FaStyle;
   if (!name) return null;
-  return {kind: 'fa', style, name, key: `${style}:${name}`};
+  return {kind: 'fa', style, name, id: `${style}-${name}`};
 }

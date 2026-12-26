@@ -5,7 +5,7 @@
  */
 import React, {type ReactNode} from 'react';
 import type {SidebarItemCustomProps} from '@site/src/lib/nav/types';
-import NavIcon from './NavIcon';
+import {FernIcon} from '@site/src/components/fern/Icon';
 import {AvailabilityBadge, MethodBadge} from './Badges';
 
 export default function SidebarLabel({
@@ -19,7 +19,7 @@ export default function SidebarLabel({
     <>
       {customProps?.icon && (
         <span className="sw-sidebar-link__icon">
-          <NavIcon icon={customProps.icon} />
+          <FernIcon icon={customProps.icon} />
         </span>
       )}
       <span className="sw-sidebar-link__title">{label}</span>

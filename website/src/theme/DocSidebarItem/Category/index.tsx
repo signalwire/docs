@@ -1,17 +1,12 @@
 /**
- * Swizzled (eject) from @docusaurus/theme-classic DocSidebarItem/Category.
- *
- * Two Fern renderings of a category:
- * - every top-level category (level 1: Fern `section:`, `folder:` or `api:`
- *   package) is a heading over its items, with a chevron only when the yml
- *   makes it collapsible;
- * - nested categories are rows with a chevron, their items nested behind a
- *   hairline.
- * Expansion behavior is unchanged from the original component.
+ * Swizzled (eject): our row markup (icon, label, badge, chevron) in place of Infima's. A top-level
+ * category is a heading over its items; a nested one is a link row with its items behind a
+ * hairline. Behavior is the original's.
  */
 import React, {type ComponentProps, type ReactNode, useEffect, useMemo} from 'react';
 import clsx from 'clsx';
 import {ThemeClassNames, useThemeConfig, usePrevious, Collapsible, useCollapsible} from '@docusaurus/theme-common';
+// No public equivalent; the original imports it too.
 import {isSamePath} from '@docusaurus/theme-common/internal';
 import {
   isActiveSidebarItem,
@@ -130,9 +125,6 @@ function DocSidebarItemCategoryEmpty({item, ...props}: Props): ReactNode {
 function DocSidebarItemCategoryCollapsible({item, onItemClick, activePath, level, index, ...props}: Props): ReactNode {
   const {items, label, collapsible, className, href} = item;
   const customProps = item.customProps as SidebarItemCustomProps | undefined;
-  // Fern draws every top-level group as a section heading, whether the nav yml
-  // calls it a `section:`, a `folder:` or an `api:` package. Only nested groups
-  // become chevron rows.
   const isSection = level === 1;
   const {
     docs: {
@@ -182,73 +174,17 @@ function DocSidebarItemCategoryCollapsible({item, onItemClick, activePath, level
     }
   };
 
-  const children = (
-    <Collapsible
-      lazy
-      as="ul"
-      className={clsx('menu__list', 'sw-sidebar-group', !isSection && 'sw-sidebar-group--nested')}
-      collapsed={collapsed}>
-      <DocSidebarItems
-        items={items}
-        tabIndex={collapsed ? -1 : 0}
-        onItemClick={onItemClick}
-        activePath={activePath}
-        level={level + 1}
-      />
-    </Collapsible>
+  const isLink = Boolean(href) || collapsible;
+  const row = (
+    <>
+      <SidebarLabel label={label} customProps={customProps} />
+      {collapsible && !href && (
+        <span className="sw-sidebar-folder__toggle" aria-hidden="true">
+          <ChevronRight className="sw-sidebar-folder__chevron" />
+        </span>
+      )}
+    </>
   );
-
-  if (isSection) {
-    const heading = <SidebarLabel label={label} customProps={customProps} />;
-    return (
-      <li
-        className={clsx(
-          ThemeClassNames.docs.docSidebarItemCategory,
-          ThemeClassNames.docs.docSidebarItemCategoryLevel(level),
-          'menu__list-item',
-          'sw-sidebar-section',
-          collapsible && 'sw-sidebar-folder',
-          {'menu__list-item--collapsed': collapsed},
-          className,
-        )}>
-        <div className="sw-sidebar-folder__row">
-          {href ? (
-            <Link
-              className="sw-sidebar-heading"
-              to={href}
-              onClick={handleItemClick}
-              aria-current={isCurrentPage ? 'page' : undefined}
-              {...props}>
-              {heading}
-            </Link>
-          ) : collapsible ? (
-            <a
-              className="sw-sidebar-heading"
-              href="#"
-              role="button"
-              aria-expanded={!collapsed}
-              onClick={handleItemClick}
-              {...props}>
-              {heading}
-            </a>
-          ) : (
-            <div className="sw-sidebar-heading">{heading}</div>
-          )}
-          {collapsible && (
-            <ToggleButton
-              collapsed={collapsed}
-              label={label}
-              onClick={(e) => {
-                e.preventDefault();
-                updateCollapsed();
-              }}
-            />
-          )}
-        </div>
-        {children}
-      </li>
-    );
-  }
 
   return (
     <li
@@ -256,22 +192,27 @@ function DocSidebarItemCategoryCollapsible({item, onItemClick, activePath, level
         ThemeClassNames.docs.docSidebarItemCategory,
         ThemeClassNames.docs.docSidebarItemCategoryLevel(level),
         'menu__list-item',
-        'sw-sidebar-folder',
+        isSection && 'sw-sidebar-section',
+        collapsible && 'sw-sidebar-folder',
         {'menu__list-item--collapsed': collapsed},
         className,
       )}>
-      <div className={clsx('sw-sidebar-folder__row', isCurrentPage && 'sw-sidebar-folder__row--active')}>
-        <Link
-          className={clsx('menu__link', 'sw-sidebar-link', {'menu__link--active': isCurrentPage})}
-          onClick={handleItemClick}
-          aria-current={isCurrentPage ? 'page' : undefined}
-          role={collapsible && !href ? 'button' : undefined}
-          aria-expanded={collapsible && !href ? !collapsed : undefined}
-          href={collapsible ? (hrefWithSSRFallback ?? '#') : hrefWithSSRFallback}
-          {...props}>
-          <SidebarLabel label={label} customProps={customProps} />
-        </Link>
-        {collapsible && (
+      <div className="sw-sidebar-folder__row">
+        {isLink ? (
+          <Link
+            className={isSection ? 'sw-sidebar-heading' : clsx('menu__link', 'sw-sidebar-link', {'menu__link--active': isCurrentPage})}
+            onClick={handleItemClick}
+            aria-current={isCurrentPage ? 'page' : undefined}
+            role={collapsible && !href ? 'button' : undefined}
+            aria-expanded={collapsible && !href ? !collapsed : undefined}
+            href={collapsible ? (hrefWithSSRFallback ?? '#') : hrefWithSSRFallback}
+            {...props}>
+            {row}
+          </Link>
+        ) : (
+          <div className="sw-sidebar-heading">{row}</div>
+        )}
+        {collapsible && href && (
           <ToggleButton
             collapsed={collapsed}
             label={label}
@@ -282,7 +223,19 @@ function DocSidebarItemCategoryCollapsible({item, onItemClick, activePath, level
           />
         )}
       </div>
-      {children}
+      <Collapsible
+        lazy
+        as="ul"
+        className={clsx('menu__list', 'sw-sidebar-group', !isSection && 'sw-sidebar-group--nested')}
+        collapsed={collapsed}>
+        <DocSidebarItems
+          items={items}
+          tabIndex={collapsed ? -1 : 0}
+          onItemClick={onItemClick}
+          activePath={activePath}
+          level={level + 1}
+        />
+      </Collapsible>
     </li>
   );
 }

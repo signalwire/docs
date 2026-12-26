@@ -1,7 +1,7 @@
 /**
- * Fern <CodeBlock title language for> and <CodeBlocks>.
+ * <CodeBlock title language for> and <CodeBlocks>.
  *
- * Both shapes Fern accepts work as written:
+ * Both shapes work:
  *   <CodeBlocks>```py title="A" …```  ```ts title="B" …```</CodeBlocks>
  *   <CodeBlocks><CodeBlock title="A">```py …```</CodeBlock> …</CodeBlocks>
  * A tab is labeled by the <CodeBlock> title, else the fence's `title="…"`, else its language; the
@@ -9,19 +9,18 @@
  * <CodeBlock title="X"> hands the title to its fence, so the theme CodeBlock draws its usual
  * title bar.
  *
- * Tabs sync site-wide by language (or by the `for` group), and the choice persists, as on Fern.
- * Every tab's code stays in the HTML (inactive ones `hidden`) so search and llms.txt see it.
+ * Tabs sync site-wide by language, or by the `for` value. Every tab's code stays in the HTML (inactive ones `hidden`) so search and llms.txt see it.
  */
-import React, {Children, cloneElement, createContext, isValidElement, useContext, useId, useState, type ReactElement, type ReactNode} from 'react';
+import React, {Children, cloneElement, createContext, isValidElement, useContext, type ReactElement, type ReactNode} from 'react';
 import clsx from 'clsx';
-import {normalize, useSyncedSelection} from './utils/selectionSync';
+import {useTabs, type TabItem} from './utils/useTabs';
 import styles from './styles.module.css';
 
 export interface CodeBlockProps {
   title?: string;
   /** Defaults to the fence's language. */
   language?: string;
-  /** Fern custom sync group; overrides language-based sync. */
+  /** Syncs by this value instead of the language. */
   for?: string;
   className?: string;
   children?: ReactNode;
@@ -126,7 +125,7 @@ export function CodeBlock({title, language, className, children}: CodeBlockProps
   );
 }
 
-type Item = {title: string; syncValue: string | null; element: ReactElement<CodeBlockProps>};
+type Item = TabItem & {element: ReactElement<CodeBlockProps>};
 
 function itemsOf(children: ReactNode): Item[] {
   const items: Item[] = [];
@@ -138,10 +137,9 @@ function itemsOf(children: ReactNode): Item[] {
     const fence = Children.toArray(element.props.children).map(fenceOf).find(Boolean) ?? null;
     const language = element.props.language ?? (fence ? fenceLanguage(fence.code) : undefined);
     const title = element.props.title || (fence ? fenceTitle(fence.code) : undefined);
-    const sync = element.props.for ?? language;
     items.push({
       title: title || languageLabel(language),
-      syncValue: sync ? normalize(sync) : null,
+      value: (element.props.for ?? language)?.toLowerCase(),
       element: element as ReactElement<CodeBlockProps>,
     });
   });
@@ -150,55 +148,21 @@ function itemsOf(children: ReactNode): Item[] {
 
 export function CodeBlocks({className, children}: {className?: string; children?: ReactNode}) {
   const items = itemsOf(children);
-  const id = useId();
-  const [synced, setSynced] = useSyncedSelection(items.some((i) => i.syncValue) ? 'language' : null);
-  const [local, setLocal] = useState<number | null>(null);
-  const syncedIndex = synced ? items.findIndex((i) => i.syncValue === synced) : -1;
-  const active = local !== null && (syncedIndex < 0 || items[local]?.syncValue === synced) ? local : syncedIndex >= 0 ? syncedIndex : (local ?? 0);
+  const {tabProps, panelProps} = useTabs(items, 'language');
 
-  const select = (index: number) => {
-    setLocal(index);
-    const v = items[index]?.syncValue;
-    if (v) setSynced(v);
-  };
-
-  if (items.length === 0) return null;
   return (
     <div className={clsx('fern-code', 'fern-code-group', styles.codeGroup, className)}>
       <div className={clsx('fern-code-header', 'fern-code-group-header', styles.codeGroupHeader)}>
         <div className={clsx('fern-x-overflow', 'fern-code-group-tabs', styles.codeGroupTabs)} role="tablist">
           {items.map((item, index) => (
-            <button
-              key={index}
-              type="button"
-              role="tab"
-              id={`${id}-tab-${index}`}
-              aria-selected={index === active}
-              aria-controls={`${id}-panel-${index}`}
-              data-state={index === active ? 'active' : 'inactive'}
-              tabIndex={index === active ? 0 : -1}
-              className={clsx('fern-code-group-tab', styles.codeGroupTab)}
-              onClick={() => select(index)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  const next = (index + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length;
-                  select(next);
-                  document.getElementById(`${id}-tab-${next}`)?.focus();
-                }
-              }}>
+            <button key={index} {...tabProps(index)} className={clsx('fern-code-group-tab', styles.codeGroupTab)}>
               <span className={clsx('fern-code-label', 'fern-code-group-tab-label')}>{item.title}</span>
             </button>
           ))}
         </div>
       </div>
       {items.map((item, index) => (
-        <div
-          key={index}
-          role="tabpanel"
-          id={`${id}-panel-${index}`}
-          aria-labelledby={`${id}-tab-${index}`}
-          hidden={index !== active}
-          className={clsx('fern-code-group-content', styles.codeGroupContent)}>
+        <div key={index} {...panelProps(index)} className={clsx('fern-code-group-content', styles.codeGroupContent)}>
           <InGroup.Provider value>{item.element}</InGroup.Provider>
         </div>
       ))}

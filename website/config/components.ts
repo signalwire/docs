@@ -4,7 +4,7 @@
  *
  * - `@/components` alias: Fern MDX imports custom components as
  *   `import { VoiceWidget } from "@/components/index"`; this maps them to src/components/custom.
- * - signalwire-fern-icons: build-time Font Awesome registry for Fern icon strings.
+ * - signalwire-fern-icons: build-time Font Awesome sprite for every icon name the site uses.
  * - signalwire-spec-data: a small JSON module for each endpoint, webhook or schema that a page shows
  *   with the spec components (<Schema>, <EndpointSchemaSnippet> …).
  *
@@ -15,6 +15,7 @@ import type {Plugin, PluginModule, PluginOptions} from '@docusaurus/types';
 import type {AreaConfig} from './types';
 import {DOCS_PATH, IS_FIXTURE_BUILD, SNIPPETS_DIR, fromRepo, fromSite} from './paths';
 import fernIconsPlugin, {type IconPluginOptions} from '../src/components/fern/icons/plugin';
+import {PAGE_ACTION_ICONS} from '../src/theme/SignalWire/pageActionsConfig';
 import specDataPlugin from '../src/plugins/spec-data';
 
 function fernComponentAliasPlugin(): Plugin {
@@ -36,6 +37,7 @@ const iconOptions: IconPluginOptions = {
     ? [fromSite('migration/fixtures/generated/nav.sample.json'), fromSite('migration/fixtures/generated/sidebars.sample.js')]
     : [fromSite('generated/nav.json'), fromSite('generated/sidebars.js')],
   ymlDirs: [fromRepo('fern/docs.yml'), fromRepo('fern/products')],
+  extra: PAGE_ACTION_ICONS,
 };
 
 const components: AreaConfig = {

@@ -17,10 +17,6 @@ const AVAILABILITY: Record<Availability, {short: string; long: string; color: st
   deprecated: {short: 'Deprecated', long: 'Deprecated', color: 'red'},
 };
 
-export function availabilityLabel(availability: string | undefined): string | undefined {
-  return availability ? AVAILABILITY[availability as Availability]?.long : undefined;
-}
-
 export function AvailabilityBadge({
   availability,
   large,

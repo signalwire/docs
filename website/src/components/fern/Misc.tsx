@@ -1,5 +1,5 @@
 /**
- * Small Fern components: <Tooltip tip>, <Badge>, <Button>, and the <Markdown src> fallback.
+ * Small components: <Tooltip tip>, <Badge>, <Button>, and <Markdown src>.
  */
 import React, {useId, type ReactNode} from 'react';
 import clsx from 'clsx';
@@ -84,14 +84,7 @@ export function Button({
   );
 }
 
-/**
- * <Markdown src="/snippets/x.mdx" />. The remark plugin replaces every one of these with the
- * snippet's content at build time, so this only renders when that didn't happen (snippet file
- * missing, or the page bypassed the shared MDX pipeline). It renders nothing visible.
- */
-export function Markdown({src, children}: {src?: string; children?: ReactNode}) {
-  if (process.env.NODE_ENV !== 'production') {
-    console.warn(`[fern] <Markdown src="${src}"> was not inlined by the content migration.`);
-  }
-  return children ? <>{children}</> : null;
+/** Snippets are inlined when the pages are generated. A <Markdown src> left on a page fails the build. */
+export function Markdown({src}: {src?: string}): never {
+  throw new Error(`<Markdown src="${src}"> was not replaced with the snippet's content. Check that the file exists.`);
 }

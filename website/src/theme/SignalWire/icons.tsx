@@ -1,6 +1,5 @@
 /**
- * UI glyphs Fern draws with Lucide (chevrons, check, copy, ...), inlined as
- * 24px stroke SVGs so the chrome needs no icon font.
+ * Lucide glyphs of the site chrome (chevrons, check, copy, ...).
  */
 import React, {type ReactNode, type SVGProps} from 'react';
 
@@ -94,12 +93,17 @@ export const Printer = (p: GlyphProps) => (
   </Lucide>
 );
 
-export const FileText = (p: GlyphProps) => (
+export const Search = (p: GlyphProps) => (
   <Lucide {...p}>
-    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-    <path d="M10 9H8" />
-    <path d="M16 13H8" />
-    <path d="M16 17H8" />
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.3-4.3" />
+  </Lucide>
+);
+
+export const Rss = (p: GlyphProps) => (
+  <Lucide {...p}>
+    <path d="M4 11a9 9 0 0 1 9 9" />
+    <path d="M4 4a16 16 0 0 1 16 16" />
+    <circle cx="5" cy="19" r="1" />
   </Lucide>
 );

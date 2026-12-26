@@ -4,7 +4,7 @@
  * Differences from the original:
  * - Renders nothing when search is off (no `themeConfig.typesense`, see
  *   scripts/platform/typesense.ts). This file is used either way.
- * - Fern's search button: an outlined field with a "/" hint, an icon on phones.
+ * - The search button is an outlined field with a "/" hint, an icon on phones.
  * - Each hit shows where it lives ("Python › Relay › Call"), because many reference
  *   pages share a title: every SDK has a `record`.
  * - On a page of one SDK language or of an older Browser SDK version, results from the
@@ -13,11 +13,13 @@
 import React, {useCallback, useMemo, useRef, useState, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import Link from '@docusaurus/Link';
-import {useHistory, useLocation} from '@docusaurus/router';
+import {useHistory} from '@docusaurus/router';
 import {useThemeConfig} from '@docusaurus/theme-common';
 import {useBaseUrlUtils} from '@docusaurus/useBaseUrl';
 import {useDocSearchKeyboardEvents, type DocSearchModalProps} from 'typesense-docsearch-react';
 import {useTypesenseContextualFilters} from 'docusaurus-theme-search-typesense/client';
+import {useNavLocation} from '@site/src/lib/nav/useNav';
+import {Search} from '@site/src/theme/SignalWire/icons';
 import './styles.css';
 
 type ModalComponent = (props: DocSearchModalProps) => ReactNode;
@@ -60,16 +62,11 @@ const Hit: HitComponent = ({hit, children}) => {
   );
 };
 
-/** The tag (scraper config) of the SDK language or old version the reader is in. */
-function contextTag(pathname: string): string | undefined {
-  return pathname.match(/\/(?:server-sdks\/reference\/(python|typescript)|browser-sdk\/(v[23]))(?:\/|$)/)
-    ?.slice(1)
-    .find(Boolean);
-}
-
 function useSearchParameters(base: SearchConfig['typesenseSearchParameters']) {
   const contextualFilter = useTypesenseContextualFilters();
-  const tag = contextTag(useLocation().pathname);
+  // Records of an SDK language or an older version carry its nav id as a tag (scraper config).
+  const {variant, version} = useNavLocation();
+  const tag = variant?.id ?? (version?.default ? undefined : version?.id);
   return useMemo(() => {
     const [match, ...rest] = String(base.sort_by).split(/,(?![^(]*\))/);
     return {
@@ -78,15 +75,6 @@ function useSearchParameters(base: SearchConfig['typesenseSearchParameters']) {
       ...(tag && {sort_by: [match, `_eval(tags:=${tag}):desc`, ...rest].join(',')}),
     };
   }, [base, contextualFilter, tag]);
-}
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  );
 }
 
 function DocSearch({searchPagePath = 'search', typesenseSearchParameters, ...config}: SearchConfig): ReactNode {
@@ -156,7 +144,7 @@ function DocSearch({searchPagePath = 'search', typesenseSearchParameters, ...con
         onFocus={loadModal}
         onMouseOver={loadModal}
         onTouchStart={loadModal}>
-        <SearchIcon />
+        <Search />
         <span className="sw-search-button__label">Search</span>
         <kbd className="sw-search-button__key">/</kbd>
       </button>
