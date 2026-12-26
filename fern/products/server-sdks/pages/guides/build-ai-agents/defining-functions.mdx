@@ -150,38 +150,43 @@ package main
 
 import (
     "fmt"
-    "github.com/signalwire/signalwire-agents-go/pkg/agent"
-    "github.com/signalwire/signalwire-agents-go/pkg/swaig"
+
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
 func main() {
-    a := agent.NewAgent("order-agent")
-    a.AddLanguage("English", "en-US", "rime.spore")
-    a.PromptAddSection("Role", "You are an order status assistant. Help customers check their orders.")
+    a := agent.NewAgentBase(agent.WithName("order-agent"))
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
 
+    a.PromptAddSection("Role",
+        "You are an order status assistant. Help customers check their orders.", nil)
+
+    // Define a function the AI can call
     a.DefineTool(agent.ToolDefinition{
         Name:        "check_order",
         Description: "Look up order status by order number",
         Parameters: map[string]any{
-            "type": "object",
-            "properties": map[string]any{
-                "order_number": map[string]any{
-                    "type": "string", "description": "The order number to look up",
-                },
+            "order_number": map[string]any{
+                "type":        "string",
+                "description": "The order number to look up",
             },
-            "required": []string{"order_number"},
         },
-        Handler: func(args map[string]any, raw map[string]any) *swaig.FunctionResult {
+        Required: []string{"order_number"},
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
+            orderNumber, _ := args["order_number"].(string)
+
+            // Your business logic here - database lookup, API call, etc.
             orders := map[string]string{
                 "12345": "Shipped Monday, arriving Thursday",
                 "67890": "Processing, ships tomorrow",
             }
-            orderNum := args["order_number"].(string)
-            status, ok := orders[orderNum]
+
+            status, ok := orders[orderNumber]
             if !ok {
                 status = "Order not found"
             }
-            return swaig.NewFunctionResult(fmt.Sprintf("Order %s: %s", orderNum, status))
+            return swaig.NewFunctionResult(fmt.Sprintf("Order %s: %s", orderNumber, status))
         },
     })
 
@@ -219,31 +224,35 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.AgentBase;
-import com.signalwire.agents.FunctionResult;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import java.util.List;
 import java.util.Map;
 
 public class OrderAgent {
-    public static void main(String[] args) {
-        AgentBase agent = new AgentBase("order-agent");
+    public static void main(String[] args) throws Exception {
+        AgentBase agent = AgentBase.builder().name("order-agent").build();
         agent.addLanguage("English", "en-US", "rime.spore");
         agent.promptAddSection("Role",
             "You are an order status assistant. Help customers check their orders.");
 
+        // Define a function the AI can call
         agent.defineTool("check_order",
             "Look up order status by order number",
             Map.of("type", "object",
                 "properties", Map.of("order_number",
                     Map.of("type", "string", "description", "The order number to look up")),
-                "required", java.util.List.of("order_number")),
+                "required", List.of("order_number")),
             (fnArgs, raw) -> {
+                String orderNumber = (String) fnArgs.get("order_number");
+
+                // Your business logic here - database lookup, API call, etc.
                 Map<String, String> orders = Map.of(
                     "12345", "Shipped Monday, arriving Thursday",
                     "67890", "Processing, ships tomorrow");
-                String status = orders.getOrDefault(
-                    (String) fnArgs.get("order_number"), "Order not found");
-                return new FunctionResult(
-                    "Order " + fnArgs.get("order_number") + ": " + status);
+
+                String status = orders.getOrDefault(orderNumber, "Order not found");
+                return new FunctionResult("Order " + orderNumber + ": " + status);
             });
 
         agent.run();
@@ -253,62 +262,97 @@ public class OrderAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents;
+use strict;
+use warnings;
+use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
 
-my $agent = SignalWire::Agents::AgentBase->new(name => 'order-agent');
-$agent->add_language('English', 'en-US', 'rime.spore');
+my $agent = SignalWire::Agent::AgentBase->new(name => 'order-agent');
+$agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
+
 $agent->prompt_add_section('Role',
     'You are an order status assistant. Help customers check their orders.');
 
+# Define a function the AI can call
 $agent->define_tool(
     name        => 'check_order',
     description => 'Look up order status by order number',
     parameters  => {
         type       => 'object',
         properties => {
-            order_number => { type => 'string', description => 'The order number to look up' }
+            order_number => {
+                type        => 'string',
+                description => 'The order number to look up',
+            },
         },
-        required => ['order_number']
+        required => ['order_number'],
     },
     handler => sub {
-        my ($args, $raw) = @_;
-        my %orders = ('12345' => 'Shipped Monday, arriving Thursday',
-                      '67890' => 'Processing, ships tomorrow');
-        my $status = $orders{$args->{order_number}} // 'Order not found';
-        return FunctionResult->new("Order $args->{order_number}: $status");
-    }
+        my ($args, $raw_data) = @_;
+        my $order_number = $args->{order_number};
+
+        # Your business logic here - database lookup, API call, etc.
+        my %orders = (
+            '12345' => 'Shipped Monday, arriving Thursday',
+            '67890' => 'Processing, ships tomorrow',
+        );
+
+        my $status = $orders{$order_number} // 'Order not found';
+        return SignalWire::SWAIG::FunctionResult->new("Order $order_number: $status");
+    },
 );
 
-$agent->run();
+$agent->run;
 ```
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/agents.h>
+#include <signalwire/agent/agent_base.hpp>
+#include <map>
+#include <string>
+
+using namespace signalwire;
 using json = nlohmann::json;
 
+class OrderAgent : public agent::AgentBase {
+public:
+    OrderAgent() : AgentBase("order-agent") {
+        add_language({"English", "en-US", "rime.spore"});
+
+        prompt_add_section("Role",
+            "You are an order status assistant. Help customers check their orders.");
+
+        // Define a function the AI can call
+        define_tool("check_order",
+            "Look up order status by order number",
+            {{"type", "object"},
+             {"properties", {
+                 {"order_number", {
+                     {"type", "string"},
+                     {"description", "The order number to look up"}}}}},
+             {"required", {"order_number"}}},
+            [this](const json& args, const json& raw_data) {
+                return check_order(args, raw_data);
+            });
+    }
+
+private:
+    swaig::FunctionResult check_order(const json& args, const json&) {
+        std::string order_number = args.value("order_number", "");
+
+        // Your business logic here - database lookup, API call, etc.
+        const std::map<std::string, std::string> orders = {
+            {"12345", "Shipped Monday, arriving Thursday"},
+            {"67890", "Processing, ships tomorrow"}};
+
+        auto it = orders.find(order_number);
+        std::string status = (it != orders.end()) ? it->second : "Order not found";
+        return swaig::FunctionResult("Order " + order_number + ": " + status);
+    }
+};
+
 int main() {
-    auto agent = signalwire::AgentBase("order-agent");
-    agent.add_language("English", "en-US", "rime.spore");
-    agent.prompt_add_section("Role",
-        "You are an order status assistant. Help customers check their orders.");
-
-    agent.define_tool("check_order",
-        "Look up order status by order number",
-        {{"type", "object"},
-         {"properties", {{"order_number",
-             {{"type", "string"}, {"description", "The order number to look up"}}}}},
-         {"required", {"order_number"}}},
-        [](const json& args, const json& raw) -> swaig::FunctionResult {
-            std::map<std::string, std::string> orders = {
-                {"12345", "Shipped Monday, arriving Thursday"},
-                {"67890", "Processing, ships tomorrow"}};
-            auto it = orders.find(args["order_number"].get<std::string>());
-            std::string status = (it != orders.end()) ? it->second : "Order not found";
-            return swaig::FunctionResult(
-                "Order " + args["order_number"].get<std::string>() + ": " + status);
-        });
-
+    OrderAgent agent;
     agent.run();
 }
 ```

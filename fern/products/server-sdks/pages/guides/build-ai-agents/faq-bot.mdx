@@ -64,16 +64,26 @@ agent.run();
 ```go
 package main
 
-import "github.com/signalwire/signalwire-agents-go/pkg/prefabs"
+import "github.com/signalwire/signalwire-go/v3/pkg/prefabs"
 
 func main() {
-    agent := prefabs.NewFAQBotAgent(
-        prefabs.WithFAQs([]prefabs.FAQ{
-            {Question: "What are your business hours?", Answer: "We're open Monday through Friday, 9 AM to 5 PM."},
-            {Question: "Where are you located?", Answer: "Our main office is at 123 Main Street, Downtown."},
-            {Question: "How do I contact support?", Answer: "Email support@example.com or call 555-1234."},
-        }),
-    )
+    agent := prefabs.NewFAQBotAgent(prefabs.FAQBotOptions{
+        FAQs: []prefabs.FAQ{
+            {
+                Question: "What are your business hours?",
+                Answer:   "We're open Monday through Friday, 9 AM to 5 PM.",
+            },
+            {
+                Question: "Where are you located?",
+                Answer:   "Our main office is at 123 Main Street, Downtown.",
+            },
+            {
+                Question: "How do I contact support?",
+                Answer:   "Email support@example.com or call 555-1234.",
+            },
+        },
+    })
+
     agent.Run()
 }
 ```
@@ -81,32 +91,74 @@ func main() {
 <Tab title="Ruby">
 ```ruby
 require 'signalwire'
+require 'signalwire/prefabs/faq_bot'
 
-agent = SignalWireAgents::Prefabs::FAQBotAgent.new(
+faq_bot = SignalWire::Prefabs::FaqBot.new(
   faqs: [
-    { question: "What are your business hours?", answer: "We're open Monday through Friday, 9 AM to 5 PM." },
-    { question: "Where are you located?", answer: "Our main office is at 123 Main Street, Downtown." },
-    { question: "How do I contact support?", answer: "Email support@example.com or call 555-1234." }
+    {
+      'question' => 'What are your business hours?',
+      'answer'   => "We're open Monday through Friday, 9 AM to 5 PM."
+    },
+    {
+      'question' => 'Where are you located?',
+      'answer'   => 'Our main office is at 123 Main Street, Downtown.'
+    },
+    {
+      'question' => 'How do I contact support?',
+      'answer'   => 'Email support@example.com or call 555-1234.'
+    }
   ]
 )
+
+# The Ruby prefab supplies the prompt, data, and search handler; serve them from an agent.
+agent = SignalWire::AgentBase.new(name: faq_bot.name, route: faq_bot.route)
+
+faq_bot.prompt_sections.each do |section|
+  agent.prompt_add_section(section['title'], section['body'], bullets: section['bullets'])
+end
+agent.set_global_data(faq_bot.global_data)
+
+agent.define_tool(
+  name:        'search_faqs',
+  description: 'Search for FAQs matching a specific query or category',
+  parameters:  {
+    'query' => { 'type' => 'string', 'description' => 'The search query' }
+  }
+) do |args, raw_data|
+  faq_bot.handle_search(args, raw_data)
+end
 
 agent.run
 ```
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.prefabs.FAQBotAgent;
-import com.signalwire.agents.prefabs.FAQ;
+import com.signalwire.sdk.prefabs.FAQBotAgent;
 
 import java.util.List;
+import java.util.Map;
 
 public class Main {
-    public static void main(String[] args) {
-        FAQBotAgent agent = new FAQBotAgent(List.of(
-            new FAQ("What are your business hours?", "We're open Monday through Friday, 9 AM to 5 PM."),
-            new FAQ("Where are you located?", "Our main office is at 123 Main Street, Downtown."),
-            new FAQ("How do I contact support?", "Email support@example.com or call 555-1234.")
-        ));
+    public static void main(String[] args) throws Exception {
+        FAQBotAgent agent = new FAQBotAgent(
+            "faq_bot",
+            List.of(
+                Map.of(
+                    "question", "What are your business hours?",
+                    "answer", "We're open Monday through Friday, 9 AM to 5 PM."
+                ),
+                Map.of(
+                    "question", "Where are you located?",
+                    "answer", "Our main office is at 123 Main Street, Downtown."
+                ),
+                Map.of(
+                    "question", "How do I contact support?",
+                    "answer", "Email support@example.com or call 555-1234."
+                )
+            ),
+            "/faq",
+            3000
+        );
         agent.run();
     }
 }
@@ -114,14 +166,25 @@ public class Main {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents::Prefabs::FAQBotAgent;
+use strict;
+use warnings;
+use SignalWire::Prefabs::FAQBot;
 
-my $agent = FAQBotAgent->new(
+my $agent = SignalWire::Prefabs::FAQBot->new(
     faqs => [
-        { question => "What are your business hours?", answer => "We're open Monday through Friday, 9 AM to 5 PM." },
-        { question => "Where are you located?", answer => "Our main office is at 123 Main Street, Downtown." },
-        { question => "How do I contact support?", answer => "Email support@example.com or call 555-1234." },
-    ]
+        {
+            question => 'What are your business hours?',
+            answer   => "We're open Monday through Friday, 9 AM to 5 PM.",
+        },
+        {
+            question => 'Where are you located?',
+            answer   => 'Our main office is at 123 Main Street, Downtown.',
+        },
+        {
+            question => 'How do I contact support?',
+            answer   => 'Email support@example.com or call 555-1234.',
+        },
+    ],
 );
 
 $agent->run;
@@ -193,10 +256,10 @@ agent.Run();
 | TypeScript | `import { FAQBotAgent } from '@signalwire/sdk'` |
 {/*
 
-| Go | `"github.com/signalwire/signalwire-agents-go/pkg/prefabs"` |
-| Ruby | `require 'signalwire'` then `SignalWireAgents::Prefabs::FAQBotAgent` |
-| Java | `import com.signalwire.agents.prefabs.FAQBotAgent` |
-| Perl | `use SignalWire::Agents::Prefabs::FAQBotAgent` |
+| Go | `"github.com/signalwire/signalwire-go/v3/pkg/prefabs"` |
+| Ruby | `require 'signalwire/prefabs/faq_bot'` then `SignalWire::Prefabs::FaqBot` |
+| Java | `import com.signalwire.sdk.prefabs.FAQBotAgent` |
+| Perl | `use SignalWire::Prefabs::FAQBot` |
 | C++ | `#include <signalwire/prefabs/faq_bot_agent.hpp>` |
 | PHP | `use SignalWire\Prefabs\FAQBotAgent` |
 | C# | `using SignalWire.Prefabs;` |

@@ -52,8 +52,8 @@ model DomainApplication {
   @example("domain_application")
   type: string;
 
-  @doc("The unique domain for this application, combining your space subdomain and identifier.")
-  @example("your-space-test-id")
+  @doc("The domain SignalWire generated for this application. Use this value instead of building it from your Space name and `identifier`. The SIP host is this value followed by `.dapp.signalwire.com`.")
+  @example("your-space--test-id")
   domain: string;
 
   @doc("A string representing the friendly name for this domain application.")

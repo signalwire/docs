@@ -37,6 +37,25 @@ describe("typeToSchema", () => {
     deepStrictEqual(s.properties.items, { type: "array", items: { type: "string" } });
     deepStrictEqual(s.properties.state, { type: "string", enum: ["a", "b"] });
   });
+
+  it("emits a named array model as an array component with its constraints and doc", async () => {
+    const program = await compileModels(`
+      @doc("Some tags.") @minItems(1) model Tags is string[];
+      model Foo { tags: (string | Tags)[]; }
+    `);
+    const reg = createSchemaRegistry(program);
+    reg.refFor(program.getGlobalNamespaceType().models.get("Foo")!);
+    deepStrictEqual((reg.schemas.Foo as any).properties.tags, {
+      type: "array",
+      items: { oneOf: [{ type: "string" }, { $ref: "#/components/schemas/Tags" }] },
+    });
+    deepStrictEqual(reg.schemas.Tags, {
+      type: "array",
+      items: { type: "string" },
+      minItems: 1,
+      description: "Some tags.",
+    });
+  });
 });
 
 describe("constraints, defaults, and examples", () => {

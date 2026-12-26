@@ -95,20 +95,31 @@ server.run();
 ```go
 package main
 
-import "github.com/signalwire/signalwire-agents-go/pkg/agents"
+import (
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/server"
+)
+
+func newSalesAgent() *agent.AgentBase {
+    a := agent.NewAgentBase(agent.WithName("sales-agent"))
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
+    a.PromptAddSection("Role", "You are a sales representative.", nil)
+    return a
+}
+
+func newSupportAgent() *agent.AgentBase {
+    a := agent.NewAgentBase(agent.WithName("support-agent"))
+    a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
+    a.PromptAddSection("Role", "You are a support specialist.", nil)
+    return a
+}
 
 func main() {
-    sales := agents.NewAgentBase(agents.WithName("sales-agent"))
-    sales.AddLanguage("English", "en-US", "rime.spore")
-    sales.PromptAddSection("Role", "You are a sales representative.")
+    srv := server.NewAgentServer(server.WithServerHost("0.0.0.0"), server.WithServerPort(3000))
 
-    support := agents.NewAgentBase(agents.WithName("support-agent"))
-    support.AddLanguage("English", "en-US", "rime.spore")
-    support.PromptAddSection("Role", "You are a support specialist.")
+    srv.Register(newSalesAgent(), "/sales")
+    srv.Register(newSupportAgent(), "/support")
 
-    srv := agents.NewAgentServer("0.0.0.0", 3000)
-    srv.Register(sales, "/sales")
-    srv.Register(support, "/support")
     srv.Run()
 }
 ```
@@ -133,64 +144,83 @@ server.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.AgentBase;
-import com.signalwire.agents.AgentServer;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.server.AgentServer;
 
 public class MultiAgentApp {
-    public static void main(String[] args) {
-        var sales = new AgentBase("sales-agent");
+    public static void main(String[] args) throws Exception {
+        var sales = AgentBase.builder().name("sales-agent").route("/sales").build();
         sales.addLanguage("English", "en-US", "rime.spore");
         sales.promptAddSection("Role", "You are a sales representative.");
 
-        var support = new AgentBase("support-agent");
+        var support = AgentBase.builder().name("support-agent").route("/support").build();
         support.addLanguage("English", "en-US", "rime.spore");
         support.promptAddSection("Role", "You are a support specialist.");
 
-        new AgentServer(3000)
-            .register(sales, "/sales")
-            .register(support, "/support")
-            .run();
+        var server = new AgentServer("0.0.0.0", 3000);
+
+        server.register(sales, "/sales");
+        server.register(support, "/support");
+
+        server.run();
     }
 }
 ```
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents;
+use strict;
+use warnings;
+use SignalWire::Agent::AgentBase;
+use SignalWire::Server::AgentServer;
 
-my $sales = SignalWire::Agents::AgentBase->new(name => 'sales-agent');
-$sales->add_language('English', 'en-US', 'rime.spore');
+my $sales = SignalWire::Agent::AgentBase->new(name => 'sales-agent');
+$sales->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
 $sales->prompt_add_section('Role', 'You are a sales representative.');
 
-my $support = SignalWire::Agents::AgentBase->new(name => 'support-agent');
-$support->add_language('English', 'en-US', 'rime.spore');
+my $support = SignalWire::Agent::AgentBase->new(name => 'support-agent');
+$support->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
 $support->prompt_add_section('Role', 'You are a support specialist.');
 
-my $server = SignalWire::Agents::AgentServer->new(host => '0.0.0.0', port => 3000);
+my $server = SignalWire::Server::AgentServer->new(host => '0.0.0.0', port => 3000);
+
 $server->register($sales, '/sales');
 $server->register($support, '/support');
+
 $server->run;
 ```
 </Tab>
 <Tab title="C++">
 ```cpp
-#include <signalwire/agents/agent_base.h>
-#include <signalwire/agents/agent_server.h>
-using namespace signalwire::agents;
+#include <signalwire/agent/agent_base.hpp>
+#include <signalwire/server/agent_server.hpp>
+#include <memory>
+
+using namespace signalwire;
+
+class SalesAgent : public agent::AgentBase {
+public:
+    SalesAgent() : AgentBase("sales-agent") {
+        add_language({"English", "en-US", "rime.spore"});
+        prompt_add_section("Role", "You are a sales representative.");
+    }
+};
+
+class SupportAgent : public agent::AgentBase {
+public:
+    SupportAgent() : AgentBase("support-agent") {
+        add_language({"English", "en-US", "rime.spore"});
+        prompt_add_section("Role", "You are a support specialist.");
+    }
+};
 
 int main() {
-    AgentBase sales("sales-agent");
-    sales.add_language("English", "en-US", "rime.spore");
-    sales.prompt_add_section("Role", "You are a sales representative.");
+    server::AgentServer server("0.0.0.0", 3000);
 
-    AgentBase support("support-agent");
-    support.add_language("English", "en-US", "rime.spore");
-    support.prompt_add_section("Role", "You are a support specialist.");
+    server.register_agent(std::make_shared<SalesAgent>(), "/sales");
+    server.register_agent(std::make_shared<SupportAgent>(), "/support");
 
-    server::AgentServer srv("0.0.0.0", 3000);
-    srv.register_agent(sales, "/sales");
-    srv.register_agent(support, "/support");
-    srv.run();
+    server.run();
 }
 ```
 </Tab>

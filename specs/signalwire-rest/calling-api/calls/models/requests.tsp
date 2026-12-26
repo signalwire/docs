@@ -495,11 +495,11 @@ model CallSipHeader {
 @doc("Common `dial` parameters, shared by the URL and inline-SWML forms of the command.")
 model CallCreateParamsBase {
   @doc("The address that initiates the call. For PSTN destinations, must be an E.164 number; for SIP/Verto destinations may also be a SIP URI (`sip:user@host`) or a short caller-id token.")
-  @example("sip:from-sip@example-112233445566.sip.signalwire.com")
+  @example("sip:from-sip@example--112233445566.sip.signalwire.com")
   from: string;
 
   @doc("Destination address. Accepts E.164 (`+xxxxxxxxxxx`), SIP URI (`sip:` / `sips:`), Verto URI (`verto:`), client address (`client:`), or a [resource address](/docs/platform/addresses) such as `/public/support`. Required unless `to_script` is provided.")
-  @example("sip:from-sip@example-112233445567.sip.signalwire.com")
+  @example("sip:from-sip@example--112233445567.sip.signalwire.com")
   to?: string;
 
   @doc("SIP authentication username, forwarded to the destination when `to` is a SIP URI. Ignored for PSTN and WebRTC/Verto destinations. Write-only — never returned in the call response.")

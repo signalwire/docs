@@ -26,7 +26,7 @@ model SipAddress {
   @example("8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d")
   resource_id: uuid;
 
-  @doc("URL-safe name for the SIP address. Used to build its SIP URI.")
+  @doc("URL-safe name for the SIP address.")
   @example("support-line")
   name: string;
 
@@ -38,8 +38,8 @@ model SipAddress {
   @example("public")
   context: string;
 
-  @doc("Full SIP URI for this address.")
-  @example("sip:my-space-support-line@sip.signalwire.com")
+  @doc("The SIP URI of the address's host, with no user part. `user` holds the username. Use this value instead of building the host from your Space name and Domain.")
+  @example("sip:my-space--public.dapp.signalwire.com")
   uri: string;
 
   @doc("SIP username used to reach this address. `*` accepts any username.")

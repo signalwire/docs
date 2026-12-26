@@ -62,18 +62,19 @@ agent.run();
 ```go
 package main
 
-import "github.com/signalwire/signalwire-agents-go/pkg/prefabs"
+import "github.com/signalwire/signalwire-go/v3/pkg/prefabs"
 
 func main() {
-    agent := prefabs.NewConciergeAgent(
-        "Grand Hotel",
-        []string{"room service", "spa bookings", "restaurant reservations", "tours"},
-        map[string]prefabs.Amenity{
+    agent := prefabs.NewConciergeAgent(prefabs.ConciergeOptions{
+        VenueName: "Grand Hotel",
+        Services:  []string{"room service", "spa bookings", "restaurant reservations", "tours"},
+        Amenities: map[string]prefabs.Amenity{
             "pool": {Hours: "7 AM - 10 PM", Location: "2nd Floor"},
             "gym":  {Hours: "24 hours", Location: "3rd Floor"},
             "spa":  {Hours: "9 AM - 8 PM", Location: "4th Floor"},
         },
-    )
+    })
+
     agent.Run()
 }
 ```
@@ -81,38 +82,73 @@ func main() {
 <Tab title="Ruby">
 ```ruby
 require 'signalwire'
+require 'signalwire/prefabs/concierge'
 
-agent = SignalWireAgents::Prefabs::ConciergeAgent.new(
-  venue_name: "Grand Hotel",
-  services: ["room service", "spa bookings", "restaurant reservations", "tours"],
-  amenities: {
-    "pool" => { hours: "7 AM - 10 PM", location: "2nd Floor" },
-    "gym" => { hours: "24 hours", location: "3rd Floor" },
-    "spa" => { hours: "9 AM - 8 PM", location: "4th Floor" }
+concierge = SignalWire::Prefabs::Concierge.new(
+  venue_name: 'Grand Hotel',
+  services:   ['room service', 'spa bookings', 'restaurant reservations', 'tours'],
+  amenities:  {
+    'pool' => { 'hours' => '7 AM - 10 PM', 'location' => '2nd Floor' },
+    'gym'  => { 'hours' => '24 hours', 'location' => '3rd Floor' },
+    'spa'  => { 'hours' => '9 AM - 8 PM', 'location' => '4th Floor' }
   }
 )
+
+# The Ruby prefab supplies the prompt, data, and tool handlers; serve them from an agent.
+agent = SignalWire::AgentBase.new(name: concierge.name, route: concierge.route)
+
+concierge.prompt_sections.each do |section|
+  agent.prompt_add_section(section['title'], section['body'], bullets: section['bullets'])
+end
+agent.set_global_data(concierge.global_data)
+
+agent.define_tool(
+  name:        'check_availability',
+  description: 'Check availability for a service on a specific date and time',
+  parameters:  {
+    'service' => { 'type' => 'string', 'description' => 'The service to check (e.g., spa, restaurant)' },
+    'date'    => { 'type' => 'string', 'description' => 'The date to check (YYYY-MM-DD format)' },
+    'time'    => { 'type' => 'string', 'description' => 'The time to check (HH:MM format, 24-hour)' }
+  }
+) do |args, raw_data|
+  concierge.check_availability(args, raw_data)
+end
+
+agent.define_tool(
+  name:        'get_directions',
+  description: 'Get directions to a specific location or amenity',
+  parameters:  {
+    'location' => { 'type' => 'string', 'description' => 'The location or amenity to get directions to' }
+  }
+) do |args, raw_data|
+  concierge.get_directions(args, raw_data)
+end
 
 agent.run
 ```
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.prefabs.ConciergeAgent;
-import com.signalwire.agents.prefabs.Amenity;
+import com.signalwire.sdk.prefabs.ConciergeAgent;
 
 import java.util.List;
 import java.util.Map;
 
 public class Main {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         ConciergeAgent agent = new ConciergeAgent(
+            "concierge",
             "Grand Hotel",
+            List.of(
+                Map.of("name", "pool", "hours", "7 AM - 10 PM", "location", "2nd Floor"),
+                Map.of("name", "gym", "hours", "24 hours", "location", "3rd Floor"),
+                Map.of("name", "spa", "hours", "9 AM - 8 PM", "location", "4th Floor")
+            ),
+            "/concierge",
+            3000,
             List.of("room service", "spa bookings", "restaurant reservations", "tours"),
-            Map.of(
-                "pool", new Amenity("7 AM - 10 PM", "2nd Floor"),
-                "gym", new Amenity("24 hours", "3rd Floor"),
-                "spa", new Amenity("9 AM - 8 PM", "4th Floor")
-            )
+            null,
+            null
         );
         agent.run();
     }
@@ -121,16 +157,18 @@ public class Main {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents::Prefabs::ConciergeAgent;
+use strict;
+use warnings;
+use SignalWire::Prefabs::Concierge;
 
-my $agent = ConciergeAgent->new(
-    venue_name => "Grand Hotel",
-    services => ["room service", "spa bookings", "restaurant reservations", "tours"],
-    amenities => {
-        pool => { hours => "7 AM - 10 PM", location => "2nd Floor" },
-        gym  => { hours => "24 hours", location => "3rd Floor" },
-        spa  => { hours => "9 AM - 8 PM", location => "4th Floor" },
-    }
+my $agent = SignalWire::Prefabs::Concierge->new(
+    venue_name => 'Grand Hotel',
+    services   => ['room service', 'spa bookings', 'restaurant reservations', 'tours'],
+    amenities  => {
+        pool => { hours => '7 AM - 10 PM', location => '2nd Floor' },
+        gym  => { hours => '24 hours',     location => '3rd Floor' },
+        spa  => { hours => '9 AM - 8 PM',  location => '4th Floor' },
+    },
 );
 
 $agent->run;
@@ -209,10 +247,10 @@ amenities = {
 | TypeScript | `import { ConciergeAgent } from '@signalwire/sdk'` |
 {/*
 
-| Go | `"github.com/signalwire/signalwire-agents-go/pkg/prefabs"` |
-| Ruby | `require 'signalwire'` then `SignalWireAgents::Prefabs::ConciergeAgent` |
-| Java | `import com.signalwire.agents.prefabs.ConciergeAgent` |
-| Perl | `use SignalWire::Agents::Prefabs::ConciergeAgent` |
+| Go | `"github.com/signalwire/signalwire-go/v3/pkg/prefabs"` |
+| Ruby | `require 'signalwire/prefabs/concierge'` then `SignalWire::Prefabs::Concierge` |
+| Java | `import com.signalwire.sdk.prefabs.ConciergeAgent` |
+| Perl | `use SignalWire::Prefabs::Concierge` |
 | C++ | `#include <signalwire/prefabs/concierge_agent.hpp>` |
 | PHP | `use SignalWire\Prefabs\ConciergeAgent` |
 | C# | `using SignalWire.Prefabs;` |

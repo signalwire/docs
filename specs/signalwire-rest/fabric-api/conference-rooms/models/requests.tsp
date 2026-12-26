@@ -79,19 +79,10 @@ model ConferenceRoomCreateRequest {
 }
 
 model ConferenceRoomUpdateRequest {
-  @doc("The name of the Conference Room")
-  @example("coffee_cafe")
-  name?: string;
-
   @doc("Display name of the Conference Room")
   @example("Reception")
   @maxLength(200)
   display_name?: string;
-
-  @doc("The descrption of the Conference Room")
-  @example("This room is for coffee, no shop talk")
-  @maxLength(3000)
-  description?: string;
 
   @doc("The time users are allowed to start joining the conference. Joining before this time will result in failure to join the conference.")
   @example(UTC_TIME_EXAMPLE)
@@ -138,19 +129,7 @@ model ConferenceRoomUpdateRequest {
     ...TypeSpec.Record<unknown>;
   };
 
-  @doc("Syncs the participants audio and video.")
+  @doc("Syncs the participants audio and video. Omit to keep the current setting.")
   @example(true)
-  sync_audio_video: boolean;
-
-  @doc("Plays a tone when a participant joins or leaves the conference.")
-  @example(true)
-  tone_on_entry_and_exit?: boolean;
-
-  @doc("Turns the conference video off when the participant joins the room if `true`.")
-  @example(true)
-  room_join_video_off?: boolean;
-
-  @doc("Turns the participants video off when the participant joins the room if `true`.")
-  @example(true)
-  user_join_video_off?: boolean;
+  sync_audio_video?: boolean;
 }

@@ -1,6 +1,7 @@
 import "@typespec/json-schema";
 import "../../../Shared/Types/main.tsp";
 import "./ai_pronounce.tsp";
+import "./_shared/fillers.tsp";
 
 using TypeSpec.JsonSchema;
 
@@ -77,17 +78,13 @@ model LanguagesBase {
   @example("coda")
   `model`?: string;
 
-  // hidden 2026-10-05
-  // @doc("""
-  //   Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain
-  //   topics, can be set within the prompt of the AI.
-  //   IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) and [`MiniMax`](/docs/platform/voice/tts/minimax) TTS engines.
-  //   For a fixed (non-automatic) MiniMax emotion, use [`params.emotion`](/docs/swml/reference/calling/ai/languages#paramsemotion) instead.
-  //   """)
   @doc("""
-    Lets the AI vary its emotion as it speaks. A global emotion, or specific emotions for certain
-    topics, can be set within the prompt of the AI.
-    IMPORTANT: Only works with the [`Cartesia`](/docs/platform/voice/tts/cartesia) TTS engine.
+    Turns on [speech markup](/docs/swml/reference/calling/ai/params#paramsspeech_markup) for the
+    whole call, unless `params.speech_markup` is set, which takes precedence. Setting it on any one
+    entry turns markup on for every language. It sets no emotion itself: the model writes directions
+    and sounds that your prompt teaches it, and each voice performs, translates, or removes them.
+    Prefer `params.speech_markup`. Cartesia voices translate markup into emotions only when
+    `params.speech_markup` is `true`; with `auto_emotion` alone, they're sent the markup untranslated.
     """)
   @example(true)
   auto_emotion?: boolean = false;
@@ -177,7 +174,7 @@ model LanguageParams {
   //
   // @doc("""
   //   A fixed emotional tone for the generated speech.
-  //   To vary the emotion automatically during a conversation, use [`languages[].auto_emotion`](/docs/swml/reference/calling/ai/languages#languagesauto_emotion) instead.
+  //   With [`params.speech_markup`](/docs/swml/reference/calling/ai/params#paramsspeech_markup) on, the first direction in a reply overrides it.
   //   IMPORTANT: Only works with the MiniMax TTS engine.
   //   """)
   // @example("happy")
@@ -195,11 +192,14 @@ model Languages is LanguagesBase {
     An explicit `function_fillers` on the same entry takes precedence over it.
     """)
   @example(#["umm", "let me check"])
-  fillers?: string[];
+  fillers?: (string | FillerWaitScript)[];
 
-  @doc("An array of strings to be used as fillers in the conversation when calling a `swaig function`. This helps the AI break silence between responses. The filler is played asynchronously during the function call.")
+  @doc("""
+    An array of fillers to be used in the conversation when calling a `swaig function`. This helps the AI break silence between responses. The filler is played asynchronously during the function call.
+    An entry can be a phrase, or a wait script: a list of phrases spoken in order through a long-running function.
+    """)
   @example(#["great", "ok"])
-  function_fillers?: string[];
+  function_fillers?: (string | FillerWaitScript)[];
 
   @doc("""
     Phrases the agent says while the planning step enabled by `params.double_turns` is still running

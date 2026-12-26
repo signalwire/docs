@@ -445,26 +445,30 @@ package main
 
 import (
     "fmt"
-    "github.com/signalwire/signalwire-agents-go/pkg/agent"
-    "github.com/signalwire/signalwire-agents-go/pkg/swaig"
+
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    _ "github.com/signalwire/signalwire-go/v3/pkg/skills/all"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
 
 func main() {
     a := agent.NewAgentBase(agent.WithName("customer-service"))
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
-    a.SetParam("end_of_speech_timeout", 500)
+    a.SetParams(map[string]any{"end_of_speech_timeout": 500})
     a.PromptAddSection("Role", "You are a helpful agent.", nil)
-
     a.DefineTool(agent.ToolDefinition{
-        Name: "lookup_order", Description: "Look up an order by ID",
-        Parameters: map[string]any{"order_id": map[string]any{"type": "string", "description": "Order ID"}},
-        Handler: func(args map[string]any, raw map[string]any) *swaig.FunctionResult {
+        Name:        "lookup_order",
+        Description: "Look up an order by ID",
+        Parameters: map[string]any{
+            "order_id": map[string]any{"type": "string", "description": "Order ID"},
+        },
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
             orderID, _ := args["order_id"].(string)
             return swaig.NewFunctionResult(fmt.Sprintf("Order %s: Shipped, arrives tomorrow", orderID))
         },
     })
-
     a.AddSkill("datetime", nil)
+
     a.Run()
 }
 ```
@@ -473,16 +477,18 @@ func main() {
 ```ruby
 require 'signalwire'
 
-agent = SignalWireAgents::AgentBase.new(name: 'customer-service')
-agent.add_language(name: 'English', code: 'en-US', voice: 'rime.spore')
-agent.set_params(end_of_speech_timeout: 500)
+agent = SignalWire::AgentBase.new(name: 'customer-service')
+agent.add_language('English', 'en-US', 'rime.spore')
+agent.set_params('end_of_speech_timeout' => 500)
 agent.prompt_add_section('Role', 'You are a helpful agent.')
 
 agent.define_tool(
-  name: 'lookup_order', description: 'Look up an order by ID',
-  parameters: { 'order_id' => { 'type' => 'string', 'description' => 'Order ID' } }
-) do |args, _raw|
-  SignalWireAgents::Swaig::FunctionResult.new("Order #{args['order_id']}: Shipped, arrives tomorrow")
+  name:        'lookup_order',
+  description: 'Look up an order by ID',
+  parameters:  { 'order_id' => { 'type' => 'string', 'description' => 'Order ID' } }
+) do |args, _raw_data|
+  order_id = args['order_id']
+  SignalWire::Swaig::FunctionResult.new("Order #{order_id}: Shipped, arrives tomorrow")
 end
 
 agent.add_skill('datetime')
@@ -491,8 +497,8 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.agent.AgentBase;
-import com.signalwire.agents.swaig.FunctionResult;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
 import java.util.Map;
 
 public class CustomerServiceAgent {
@@ -503,12 +509,9 @@ public class CustomerServiceAgent {
         agent.promptAddSection("Role", "You are a helpful agent.");
 
         agent.defineTool("lookup_order", "Look up an order by ID",
-            Map.of("type", "object", "properties", Map.of(
-                "order_id", Map.of("type", "string", "description", "Order ID"))),
-            (a, raw) -> {
-                var result = new FunctionResult("Order " + a.get("order_id") + ": Shipped, arrives tomorrow");
-                return result;
-            });
+            Map.of("order_id", Map.of("type", "string", "description", "Order ID")),
+            (toolArgs, rawData) -> new FunctionResult(
+                "Order " + toolArgs.get("order_id") + ": Shipped, arrives tomorrow"));
 
         agent.addSkill("datetime", Map.of());
         agent.run();
@@ -518,27 +521,31 @@ public class CustomerServiceAgent {
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents::Agent::AgentBase;
-use SignalWire::Agents::SWAIG::FunctionResult;
+use strict;
+use warnings;
+use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
 
-my $agent = SignalWire::Agents::Agent::AgentBase->new(name => 'customer-service');
+my $agent = SignalWire::Agent::AgentBase->new(name => 'customer-service');
 $agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
 $agent->set_params({ end_of_speech_timeout => 500 });
 $agent->prompt_add_section('Role', 'You are a helpful agent.');
-
 $agent->define_tool(
-    name => 'lookup_order', description => 'Look up an order by ID',
-    parameters => { type => 'object', properties => {
-        order_id => { type => 'string', description => 'Order ID' },
-    }},
-    handler => sub {
-        my ($args, $raw) = @_;
-        return SignalWire::Agents::SWAIG::FunctionResult->new(
-            "Order $args->{order_id}: Shipped, arrives tomorrow");
+    name        => 'lookup_order',
+    description => 'Look up an order by ID',
+    parameters  => {
+        type       => 'object',
+        properties => { order_id => { type => 'string', description => 'Order ID' } },
+    },
+    handler     => sub {
+        my ($args, $raw_data) = @_;
+        my $order_id = $args->{order_id};
+        return SignalWire::SWAIG::FunctionResult->new(
+            "Order $order_id: Shipped, arrives tomorrow");
     },
 );
-
 $agent->add_skill('datetime');
+
 $agent->run;
 ```
 </Tab>

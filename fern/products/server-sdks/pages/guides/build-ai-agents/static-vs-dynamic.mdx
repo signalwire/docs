@@ -96,17 +96,37 @@ agent.run();
 <Tab title="Go">
 ```go
 package main
+
 import (
-    "github.com/signalwire/signalwire-agents-go/pkg/agent"
-    "github.com/signalwire/signalwire-agents-go/pkg/swaig"
+    "github.com/signalwire/signalwire-go/v3/pkg/agent"
+    "github.com/signalwire/signalwire-go/v3/pkg/swaig"
 )
+
+// Same behavior for all callers.
 func main() {
     a := agent.NewAgentBase(agent.WithName("static-support"))
+
     a.AddLanguage(map[string]any{"name": "English", "code": "en-US", "voice": "rime.spore"})
-    a.PromptAddSection("Role", "You are a customer service agent for Acme Corp. " + "Help callers with general inquiries about our products.")
-    a.PromptAddSection("Guidelines", "", []string{"Be helpful and professional", "Answer questions about products", "Transfer complex issues to support"})
-    a.DefineTool(agent.ToolDefinition{Name: "get_store_hours", Description: "Get store hours", Parameters: map[string]any{}, Handler: func(args map[string]any) (*swaig.FunctionResult, error) { return swaig.NewFunctionResult("We're open Monday through Friday, 9 AM to 5 PM."), nil }})
-    a.Run("0.0.0.0", 3000)
+
+    a.PromptAddSection("Role",
+        "You are a customer service agent for Acme Corp. "+
+            "Help callers with general inquiries about our products.", nil)
+
+    a.PromptAddSection("Guidelines", "", []string{
+        "Be helpful and professional",
+        "Answer questions about products",
+        "Transfer complex issues to support",
+    })
+
+    a.DefineTool(agent.ToolDefinition{
+        Name:        "get_store_hours",
+        Description: "Get store hours",
+        Handler: func(args map[string]any, rawData map[string]any) *swaig.FunctionResult {
+            return swaig.NewFunctionResult("We're open Monday through Friday, 9 AM to 5 PM.")
+        },
+    })
+
+    a.Run()
 }
 ```
 </Tab>
@@ -128,30 +148,70 @@ agent.run
 </Tab>
 <Tab title="Java">
 ```java
-import com.signalwire.agents.agent.AgentBase;
-import com.signalwire.agents.swaig.FunctionResult;
-import java.util.List; import java.util.Map;
+import com.signalwire.sdk.agent.AgentBase;
+import com.signalwire.sdk.swaig.FunctionResult;
+import java.util.List;
+import java.util.Map;
+
 public class StaticSupportAgent {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        // Same behavior for all callers
         AgentBase agent = AgentBase.builder().name("static-support").build();
         agent.addLanguage("English", "en-US", "rime.spore");
-        agent.promptAddSection("Role", "You are a customer service agent for Acme Corp. " + "Help callers with general inquiries about our products.");
-        agent.promptAddSection("Guidelines", null, List.of("Be helpful and professional", "Answer questions about products", "Transfer complex issues to support"));
-        agent.defineTool("get_store_hours", "Get store hours", Map.of(), (toolArgs) -> new FunctionResult("We're open Monday through Friday, 9 AM to 5 PM."));
-        agent.run("0.0.0.0", 3000);
+
+        agent.promptAddSection("Role",
+            "You are a customer service agent for Acme Corp. "
+            + "Help callers with general inquiries about our products.");
+
+        agent.promptAddSection("Guidelines", "", List.of(
+            "Be helpful and professional",
+            "Answer questions about products",
+            "Transfer complex issues to support"));
+
+        agent.defineTool("get_store_hours", "Get store hours", Map.of(),
+            (toolArgs, rawData) -> new FunctionResult(
+                "We're open Monday through Friday, 9 AM to 5 PM."));
+
+        agent.run();
     }
 }
 ```
 </Tab>
 <Tab title="Perl">
 ```perl
-use SignalWire::Agents::Agent::AgentBase; use SignalWire::Agents::Swaig::FunctionResult;
-my $agent = AgentBase->new(name => "static-support");
+use strict;
+use warnings;
+use SignalWire::Agent::AgentBase;
+use SignalWire::SWAIG::FunctionResult;
+
+# Same behavior for all callers
+my $agent = SignalWire::Agent::AgentBase->new(name => 'static-support');
+
 $agent->add_language(name => 'English', code => 'en-US', voice => 'rime.spore');
-$agent->prompt_add_section('Role', 'You are a customer service agent for Acme Corp. ' . 'Help callers with general inquiries about our products.');
-$agent->prompt_add_section('Guidelines', bullets => ['Be helpful and professional', 'Answer questions about products', 'Transfer complex issues to support']);
-$agent->define_tool(name => 'get_store_hours', description => 'Get store hours', parameters => {}, handler => sub { return FunctionResult->new("We're open Monday through Friday, 9 AM to 5 PM."); });
-$agent->run('0.0.0.0', 3000);
+
+$agent->prompt_add_section('Role',
+    'You are a customer service agent for Acme Corp. '
+    . 'Help callers with general inquiries about our products.');
+
+$agent->prompt_add_section('Guidelines', undef,
+    bullets => [
+        'Be helpful and professional',
+        'Answer questions about products',
+        'Transfer complex issues to support',
+    ]);
+
+$agent->define_tool(
+    name        => 'get_store_hours',
+    description => 'Get store hours',
+    parameters  => {},
+    handler     => sub {
+        my ($args, $raw_data) = @_;
+        return SignalWire::SWAIG::FunctionResult->new(
+            "We're open Monday through Friday, 9 AM to 5 PM.");
+    },
+);
+
+$agent->run;
 ```
 </Tab>
 <Tab title="C++">
@@ -206,10 +266,10 @@ Dynamic agents customize their behavior based on the incoming request using the 
 | TypeScript | `onSwmlRequest(requestData?, callbackPath?, request?)` |
 {/*
 
-| Go | `OnSwmlRequest(requestData map[string]any, callbackPath string) error` |
+| Go | `a.SetOnSwmlRequestHook(func(requestData map[string]any, callbackPath string, r *http.Request) map[string]any { ... })` |
 | Ruby | `def on_swml_request(request_data: nil, callback_path: nil, request: nil)` |
 | Java | `void onSwmlRequest(Map<String,Object> requestData, String callbackPath)` |
-| Perl | `sub on_swml_request { my ($self, %args) = @_; ... }` |
+| Perl | `sub on_swml_request { my ($self, $request_data, $callback_path, $request) = @_; ... }` |
 | C++ | `void on_swml_request(json request_data, std::string callback_path)` |
 | PHP | `$agent->setDynamicConfigCallback(function($query) { ... })` |
 | C# | `agent.SetDynamicConfigCallback((queryParams, bodyParams, headers, agent) => { ... })` |

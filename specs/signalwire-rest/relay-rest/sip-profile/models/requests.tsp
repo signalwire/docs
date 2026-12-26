@@ -4,7 +4,12 @@ using TypeSpec.Http;
 
 @doc("Request body for updating the SIP profile.")
 model UpdateSipProfileRequest {
-  @doc("String representing the domain_identifier portion of the profile. Must be unique across your project.")
+  @doc("""
+    The project-specific part of the profile's `domain`: 1 to 20 letters, digits, and single hyphens,
+    not at the start or end. It can't match the `domain_identifier` of another project in your Space.
+    An invalid value returns a `422`. Changing it changes `domain`; read the new value from the
+    response.
+    """)
   @example("example")
   domain_identifier?: string;
 
