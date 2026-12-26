@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-import {foldNullable} from './lib/descriptions.mjs';
+import {simplifyTypes} from './lib/descriptions.mjs';
 import {openapiPackages} from './lib/ir.mjs';
 import {resolveLayout, toSidebarItems} from './lib/layout.mjs';
 import {apiSpecs} from './lib/openapi-gen.mjs';
@@ -178,20 +178,27 @@ test('a target that is not in the specs stops the build', () => {
   assert.throws(() => lookUp('<Schema type="Nothing" />'), /Nothing.*not in the OpenAPI specs/);
 });
 
-test('`X | null` is drawn as a nullable X', () => {
+test('a type is drawn as what a value is, not as its name in the spec', () => {
   const nullable = (schema, own) => ({anyOf: [schema, {type: 'null'}], ...own});
+  const status = {type: 'string', enum: ['on', 'off'], description: 'The state.'};
   const properties = {
     id: nullable({type: 'string', format: 'uuid'}, {description: 'The parent.'}),
     status: nullable(ref('Status')),
     size: nullable({type: 'integer'}, {minimum: 1}),
     either: {anyOf: [text, {type: 'integer'}]},
+    now: ref('Status'),
+    next: {allOf: [ref('Status')], description: 'What comes next.', default: 'on'},
+    part: ref('Part'),
   };
-  const doc = {components: {schemas: {Widget: {properties}, Status: {type: 'string', enum: ['on', 'off'], description: 'The state.'}}}};
-  foldNullable(doc);
+  const doc = {components: {schemas: {Widget: {properties}, Status: status, Part: {type: 'object', properties: {id: text}}}}};
+  simplifyTypes(doc);
   assert.deepEqual(doc.components.schemas.Widget.properties, {
     id: {type: 'string', format: 'uuid', description: 'The parent.', nullable: true},
-    status: {type: 'string', enum: ['on', 'off'], description: 'The state.', nullable: true},
+    status: {...status, nullable: true},
     size: {type: 'integer', minimum: 1, nullable: true},
     either: {anyOf: [text, {type: 'integer'}]},
+    now: status,
+    next: {...status, description: 'What comes next.', default: 'on'},
+    part: ref('Part'),
   });
 });

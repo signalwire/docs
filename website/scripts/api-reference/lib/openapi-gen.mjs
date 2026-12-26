@@ -10,7 +10,7 @@
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
-import {foldNullable, shareTypeDescriptions} from './descriptions.mjs';
+import {shareTypeDescriptions, simplifyTypes} from './descriptions.mjs';
 import {fromSite, writeJson} from './util.mjs';
 
 const require = createRequire(import.meta.url);
@@ -79,7 +79,7 @@ export function apiSpecs({apiNode, spec, specFile, pages}) {
   shareTypeDescriptions(full);
   const files = {[`api-docs/specs/${apiName}.json`]: full};
   const drawn = structuredClone(full);
-  foldNullable(drawn);
+  simplifyTypes(drawn);
   for (const [folder, folderPages] of folders) files[`api-docs/${folder}.json`] = specFor(drawn, folderPages);
   return {docIds, files};
 }

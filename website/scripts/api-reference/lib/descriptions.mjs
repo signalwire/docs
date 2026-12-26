@@ -57,21 +57,39 @@ export function shareTypeDescriptions(spec) {
   });
 }
 
+const SCHEMAS = '#/components/schemas/';
+const COMPOSITE = ['properties', 'items', 'additionalProperties', 'oneOf', 'anyOf', 'allOf'];
+
 /**
- * Writes `anyOf: [X, {type: 'null'}]`, which is how TypeSpec writes `X | null`, as X with
- * `nullable: true`. The theme calls any `anyOf` an "object" and lists null as a variant, and draws
- * `nullable` as a label next to the type.
+ * Writes types the way the theme draws them best. To be used after shareTypeDescriptions().
+ *
+ * - `anyOf: [X, {type: 'null'}]`, TypeSpec's `X | null`, becomes X with `nullable: true`. The theme calls
+ *   any `anyOf` an "object" and lists null as a variant, and draws `nullable` as a label next to the type.
+ * - A reference to a plain value, such as an enum, becomes that value. The type of a referenced schema
+ *   without a title is drawn as its name in the spec, which says nothing to a reader.
  */
-export function foldNullable(spec) {
+export function simplifyTypes(spec) {
   const {schemas = {}} = spec.components ?? {};
+  const target = (node) => (typeof node?.$ref === 'string' && node.$ref.startsWith(SCHEMAS) ? schemas[node.$ref.slice(SCHEMAS.length)] : undefined);
+  const isPlain = (schema) => schema && !schema.$ref && !schema.title && !COMPOSITE.some((key) => key in schema);
+
   walk(spec, (node) => {
     if (!Array.isArray(node.anyOf) || node.anyOf.length !== 2) return;
     const [type, other] = node.anyOf[0].type === 'null' ? node.anyOf.toReversed() : node.anyOf;
     if (other.type !== 'null') return;
-    const named = type.$ref ? schemas[type.$ref.replace('#/components/schemas/', '')] : type;
     const {anyOf: _anyOf, ...own} = node;
+    const named = target(type) ?? type;
     const description = own.description ? withUnsaid(own.description, named.description) : named.description;
     delete node.anyOf;
     Object.assign(node, named, own, {nullable: true}, description && {description});
+  });
+  walk(spec, (node) => {
+    const [reference, ...others] = Array.isArray(node.allOf) ? node.allOf : [node];
+    const value = target(reference);
+    if (others.length || !isPlain(value)) return;
+    const own = {...reference, ...node};
+    Object.assign(node, value, own);
+    delete node.$ref;
+    delete node.allOf;
   });
 }

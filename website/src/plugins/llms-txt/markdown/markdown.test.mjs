@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {deflateSync} from 'node:zlib';
-import {foldNullable, shareTypeDescriptions} from '../../../../scripts/api-reference/lib/descriptions.mjs';
+import {shareTypeDescriptions, simplifyTypes} from '../../../../scripts/api-reference/lib/descriptions.mjs';
 
 // The exporter is TypeScript with extensionless imports. Docusaurus loads it through jiti too.
 const require = createRequire(import.meta.url);
@@ -192,7 +192,7 @@ async function writePages() {
   const {readOpenapiFiles, processOpenapiFiles} = require('docusaurus-plugin-openapi-docs/lib/openapi/openapi');
   const {loadMarkdownParser, runWithExternalization} = require('docusaurus-plugin-openapi-docs/lib/markdown/utils');
   shareTypeDescriptions(doc);
-  foldNullable(doc);
+  simplifyTypes(doc);
   const specFile = path.join(siteDir, 'spec.json');
   fs.writeFileSync(specFile, JSON.stringify(doc));
   const [items] = await processOpenapiFiles(await readOpenapiFiles(specFile), {}, {});
@@ -266,7 +266,7 @@ test('fields keep their type, flags, limits and description, at every level', as
 test('a response has its fields, allowed values and what the shared type says about them', async () => {
   const ok = section(await page('/apis/rest/widgets/update-widget'), '### 200');
   assert.match(ok, /^The widget was updated\.$/m);
-  assert.match(ok, /- `status` \(Status \(string\), required, possible values: `queued`, `shipped`\)\n {2}Where the widget is\.\n\n {2}A lost widget stays `queued`\./);
+  assert.match(ok, /- `status` \(string, required, possible values: `queued`, `shipped`\)\n {2}Where the widget is\.\n\n {2}A lost widget stays `queued`\./);
   assert.match(ok, /- `note` \(string, nullable, max length: 9\)\n {2}A note, if there is one\./);
   assert.match(ok, /`related\[\]` \(circular reference to Widget\)/);
 });

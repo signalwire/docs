@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import {load as parseYaml} from 'js-yaml';
-import {foldNullable} from '../../../../scripts/api-reference/lib/descriptions.mjs';
+import {simplifyTypes} from '../../../../scripts/api-reference/lib/descriptions.mjs';
 
 const require = createRequire(import.meta.url);
 const theme = path.join(path.dirname(require.resolve('docusaurus-theme-openapi-docs/package.json')), 'lib/theme');
@@ -37,7 +37,7 @@ const specs = Object.fromEntries(
   ]),
 );
 
-Object.values(specs).forEach(foldNullable); // As `yarn gen:api` does.
+Object.values(specs).forEach(simplifyTypes); // As `yarn gen:api` does.
 
 /** `$ref`s replaced as docusaurus-plugin-openapi-docs does: a schema inside itself becomes `circular(Name)`. */
 function dereference(node, spec, open = []) {

@@ -9,7 +9,7 @@ import type {LoadContext, Plugin} from '@docusaurus/types';
 // The plugin has no public export for this step, which it runs before it writes a page: the theme
 // draws schemas without `$ref`s.
 import {loadAndResolveSpec} from 'docusaurus-plugin-openapi-docs/lib/openapi/utils/loadAndResolveSpec';
-import {foldNullable} from '../../../scripts/api-reference/lib/descriptions.mjs';
+import {simplifyTypes} from '../../../scripts/api-reference/lib/descriptions.mjs';
 import {SpecIndex} from '../../lib/spec/specIndex';
 import {loadApis, specPaths} from '../../lib/spec/specs';
 import {specModules} from './data';
@@ -28,7 +28,7 @@ export default function specDataPlugin(_context: LoadContext, {dirs}: SpecDataOp
     async loadContent() {
       const apis = await Promise.all(
         loadApis().map(async ({name, doc}) => {
-          foldNullable(doc);
+          simplifyTypes(doc);
           return {name, doc: await loadAndResolveSpec(doc)};
         }),
       );
