@@ -71,8 +71,8 @@ model MessagingSwmlScript {
 
 @summary("SWML Script")
 @doc("""
-  A SWML Script — either a [Calling Script](#schema/CallingSwmlScript) for inbound or
-  outbound calls, or a [Messaging Script](#schema/MessagingSwmlScript) for inbound SMS or
+  A SWML Script — either a Calling Script for inbound or
+  outbound calls, or a Messaging Script for inbound SMS or
   MMS messages. The `script_type` field on each script (`"calling"` or `"messaging"`)
   identifies which kind it is.
   """)
