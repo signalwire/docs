@@ -8,6 +8,7 @@ using TypeSpec.JsonSchema;
 namespace SignalWireAPI.Message;
 
 @doc("A suggested reply. Tapping it sends a reply to your agent as an inbound message.")
+@summary("reply")
 model RcsReplyAction {
   type: "reply";
 
@@ -17,6 +18,7 @@ model RcsReplyAction {
 }
 
 @doc("Opens a URL on the recipient's device.")
+@summary("url")
 model RcsUrlAction {
   type: "url";
 
@@ -34,6 +36,7 @@ model RcsUrlAction {
 }
 
 @doc("Starts a phone call from the recipient's device.")
+@summary("call")
 model RcsCallAction {
   type: "call";
 
@@ -47,6 +50,7 @@ model RcsCallAction {
 }
 
 @doc("Shows a location on a map on the recipient's device.")
+@summary("location")
 model RcsLocationAction {
   type: "location";
 
@@ -72,6 +76,7 @@ model RcsLocationAction {
 }
 
 @doc("Adds an event to the recipient's calendar.")
+@summary("calendar")
 model RcsCalendarAction {
   type: "calendar";
 
@@ -101,6 +106,7 @@ model RcsCalendarAction {
 }
 
 @doc("Asks the recipient to share their location. The location the recipient shares isn't delivered to your application.")
+@summary("request_location")
 model RcsRequestLocationAction {
   type: "request_location";
 

@@ -1,0 +1,90 @@
+# Builds signalwire.com/docs once, checks that build, and packages it as the nginx image.
+#
+# Lives in website/deploy/github/ until cutover, then moves to .github/workflows/ and replaces
+# check.yml's fern steps, preview-docs.yml and publish-docs.yml. It doesn't push the image: add the
+# registry and tags with the deploy step.
+
+name: docs-site
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: docs-site-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: Build, check and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      DOCUSAURUS_TELEMETRY_DISABLED: '1'
+      IMAGE: signalwire-docs:${{ github.sha }}
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the sitemap's lastmod is the last commit of each page's source.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Install dependencies
+        working-directory: .
+        run: yarn install --frozen-lockfile
+
+      - name: Restore Docusaurus build caches
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            website/.docusaurus
+            website/node_modules/.cache
+          key: docusaurus-${{ runner.os }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
+          restore-keys: |
+            docusaurus-${{ runner.os }}-${{ hashFiles('yarn.lock') }}-
+
+      - name: Generate pages and redirect maps
+        run: |
+          yarn migrate:content
+          yarn gen:api
+          yarn gen:redirects
+
+      - name: Check that the committed redirect maps are current
+        run: git diff --exit-code provisioning/nginx
+
+      - name: Typecheck and unit tests
+        run: |
+          yarn typecheck
+          yarn test:unit
+
+      # Fails on an MDX error and on a broken link, anchor or image.
+      - name: Build
+        run: yarn build
+
+      - name: Check URLs, llms.txt, Markdown exports, sitemap and redirects
+        run: yarn verify
+
+      - name: Package the build
+        working-directory: .
+        run: docker build -f Dockerfile.docusaurus --build-context site=website/build -t "$IMAGE" .
+
+      - name: Test the image
+        run: |
+          docker run -d --name docs -p 8080:8080 "$IMAGE"
+          yarn test:nginx --url http://localhost:8080

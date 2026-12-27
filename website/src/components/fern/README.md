@@ -1,0 +1,226 @@
+# Fern MDX components
+
+Docusaurus versions of every component the Fern content uses, under the same names and props.
+They are registered globally in `src/theme/MDXComponents.tsx`, so MDX pages use them without
+imports.
+
+Each component renders Fern's own class names (`fern-*`), plus a CSS-module class that carries a
+small base style. The base styles in `styles.module.css` only lay things out and fall back to
+Infima variables, so the pages read well without the theme. **Style the `fern-*` classes and the
+`data-*` attributes, not the CSS-module classes**, whose names are hashed.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `index.ts` | `fernComponents` (the MDX map) |
+| `Accordion.tsx`, `Callout.tsx`, `Card.tsx`, `CodeBlocks.tsx`, `Frame.tsx`, `Icon.tsx`, `Misc.tsx`, `ParamField.tsx`, `Steps.tsx`, `Tabs.tsx` | The components |
+| `spec/` | The five spec components: `SpecSnippets.tsx`, which `index.tsx` loads on demand. The OpenAPI theme draws the fields |
+| `icons/` | `parse.ts` (Fern icon strings), `plugin.ts` (build-time SVG sprite of the Font Awesome icons in use), `lucide.tsx` (Fern's default callout and UI icons) |
+| `utils/` | `slug.ts` (github-slugger-compatible ids), `InlineMarkdown.tsx`, `MdxLink.tsx`, `useTabs.ts` (state, sync and ARIA props of a tab group), `useHashTarget.ts` (opens collapsed content a link points into), `useAnchor.ts` |
+| `../custom/` | Ported `fern/components`: VoiceWidget, Skeleton, SigmondWidget (`@/components/index`) |
+| `../../plugins/spec-data/`, `../../lib/spec/` | Writes a small JSON module for each endpoint, webhook and schema that the pages name; the lookups over the specs |
+
+## No build-time conversion
+
+There are no remark plugins: each Fern tag is a component of the same name that does its own
+work when it renders. Fences take Docusaurus meta (`title="…"`).
+
+- **Block components written inline.** MDX parses `<Note>text</Note>` on one line (or Cards with
+  no blank line between them) as inline content of a paragraph. The `p` override in
+  `src/theme/MDXComponents.tsx` renders such block children on their own, so no `<div>` lands
+  inside a `<p>`.
+- **Spec components** get their data from `src/plugins/spec-data`, which looks each target up in the
+  specs that `yarn gen:api` writes. A name that is not in the specs fails the build. The components
+  and their data load on demand; the server render waits for them, so the HTML holds every field.
+- **Code blocks.** `<CodeBlocks>` labels each tab with the `<CodeBlock>` title, else the fence's
+  `title="…"`, else its language, and hides the fence's own title bar. A standalone
+  `<CodeBlock title>` hands its title to the fence.
+- **`<ParamField toc>`** is accepted and ignored: Fern's "On this page" never lists fields.
+- **`<llms-only>` / `<llms-ignore>`** need no component: the llms-txt plugin applies them before
+  MDX runs, so the page never sees the tags.
+- **A new component needs a Markdown rule** in `src/lib/llms-txt/markdown/components.ts`, or the full
+  build stops at the first page that uses it.
+
+## Classes and attributes
+
+### Callouts: `Note`, `Info`, `Tip`, `Warning`, `Check`, `Error`, `Success`, `Callout`
+
+```
+div.fern-callout[data-intent=note|info|tip|warning|check|error|success|launch]
+  div.fern-callout-icon            Lucide default icon, or span.callout-icon > svg.fern-icon when `icon` is set
+  div.fern-callout-content
+    div.fern-callout-title         only when `title` is set
+    …body
+```
+
+Base styles color the callout from `--fern-callout-accent`, which is set per intent.
+
+### Cards: `Card`, `CardGroup`, `Cards`
+
+```
+div.fern-card-group[data-cols]     style="--fern-card-cols: N"
+  a.fern-card.interactive          a div.fern-card when there is no href
+    div.fern-card-icon-row         style="--card-icon-size: 32px" (iconSize × 4px)
+      span.card-icon > svg.fern-icon | img.fern-file-icon
+      div.fern-card-text
+        div.fern-card-title        inline Markdown (~~x~~ → <del>)
+        div.fern-card-body
+```
+
+A link inside a linked card renders as `span[role=link].fern-mdx-link`, since nested `<a>` is
+invalid. `horizontal` puts the icon beside the text.
+
+### Code: `CodeBlocks`, `CodeBlock`, fences
+
+```
+div.fern-code.fern-code-group
+  div.fern-code-header.fern-code-group-header
+    div.fern-x-overflow.fern-code-group-tabs[role=tablist]
+      button.fern-code-group-tab[data-state=active|inactive]
+        span.fern-code-label.fern-code-group-tab-label
+  div.fern-code-group-content[role=tabpanel]    inactive panels are `hidden`
+    div.fern-code-block[data-language][data-title]
+      div.theme-code-block …                    the theme CodeBlock
+```
+
+An untitled tab is labeled by language (`C#`, `XML`, `Python`). The selected language syncs
+across every group and `Tabs` on the site and persists (`useStorageSlot`, key
+`docusaurus.tab.language`).
+
+**Left to style:** the code-group restyling of `.theme-code-block` inside a group (one shared
+header). Also Fern's fence defaults: line numbers on, and a 20-line `maxLines` limit with
+scrolling. In Fern, `startLine={N}` is the line the block starts **scrolled to**, not a line
+number offset, and `{N}` highlights count from the top of the full code.
+
+### Tabs: `Tabs`, `Tab`
+
+```
+div.fern-tabs
+  div.fern-tabs-list[role=tablist]
+    button.fern-tab[data-state=active|inactive] > span.fern-tab-title
+  div.fern-tab-panel[role=tabpanel]   inactive panels are `hidden`
+    div.fern-tab-content
+```
+
+Tabs sync by `groupId` (`docusaurus.tab.<id>`), or by `language` when tabs set it. A URL hash that
+names something inside a tab, or the slug of its title, opens the tab.
+
+### Accordions: `Accordion`, `AccordionGroup`
+
+```
+div.fern-accordion-group
+  details.fern-accordion-item#<slug(title)>[data-state=open|closed]
+    summary.fern-accordion-trigger
+      svg.fern-accordion-trigger-arrow
+      h6.fern-accordion-trigger-title
+    div.fern-accordion-content
+```
+
+Opens when the URL hash names it or something inside it.
+
+### Steps: `Steps`, `Step`
+
+```
+div.fern-steps
+  div.fern-step#<id or slug(title)>
+    a.fern-anchor > span.fern-anchor-icon > span   the step number
+    h3.fern-step-title                              not a TOC entry, as on Fern
+    div.fern-step-content
+```
+
+### Frame
+
+```
+figure.fern-card.fern-frame
+  div.fern-frame-content
+  figcaption.fern-frame-caption        inline Markdown
+  dialog.fern-image-zoom[data-rmiz-modal-content]   click-to-zoom for images in the frame
+```
+
+`ogImage` is accepted and ignored.
+
+### Parameters: `ParamField`, `Indent`
+
+```
+div.fern-api-property.fern-param-field[data-fern-param-field]
+  div.fern-api-property-header
+    h6.fern-api-property-key#<slug(path)>
+    div.fern-api-property-meta
+      span.fern-api-property-type
+      span.fern-api-property-required        "Required"
+      span.fern-api-property-default         "Defaults to X" (omitted for an empty default)
+      span.fern-api-property-deprecated      "Deprecated"
+      span.fern-api-property-availability
+  div.fern-api-property-description
+div.fern-indent
+```
+
+Fields are not TOC entries, as on Fern.
+
+### Spec components
+
+```
+div.fern-endpoint-schema-snippet.sw-api-page         EndpointSchemaSnippet
+  section.sw-api-section#path|query|headers|request|response
+    h3.fern-endpoint-section-title                   "Path parameters", "Request", "Response"…
+    …the fields                                      ids like path.id, response.body.url
+
+div.fern-schema-snippet.sw-api-page#<Type.Name>      Schema
+  …the fields                                        ids like Calling.CallTransferRequest.id
+
+div.fern-endpoint-snippet.fern-endpoint-request-snippet | .fern-endpoint-response-snippet | .fern-webhook-payload-snippet
+  div.fern-endpoint-snippet-header
+    span.fern-endpoint-method[data-method=GET|POST|PUT|PATCH|DELETE]
+    span.fern-endpoint-url                           /api/…/:id
+    span.fern-endpoint-language                      "cURL"
+    a.fern-endpoint-reference-link                   API reference page
+    — or the label "Response" / "Payload"
+  div.fern-endpoint-snippet-body > theme CodeBlock
+```
+
+The fields are the OpenAPI theme's, as on the reference pages. `.sw-api-page` puts both under the
+same styles, in `src/theme/ApiItem/api-reference.css`.
+
+### Inline pieces
+
+| Element | Markup |
+|---|---|
+| `Icon` | `svg.fern-icon.fern-mdx-icon[data-icon=<style>-<name>] > use`. `size` is in 4px units, `color` sets `color` |
+| File icon | `img.fern-file-icon` |
+| `Tooltip` | `span.fern-tooltip > span.fern-tooltip-trigger + span[role=tooltip].fern-tooltip-content`, shown on hover and focus by the base CSS |
+| `Badge` | `span.fern-docs-badge[data-intent]` |
+| `Button` | `a.fern-button[data-intent]` (a `button` without `href`) `> span.fern-button-content > span.fern-button-text` |
+| Links | Markdown links render `a.fern-mdx-link` |
+
+## Icons for the theme
+
+Nav and product icons use the same sprite:
+
+```tsx
+import {FernIcon} from '@site/src/components/fern/Icon';
+
+<FernIcon icon="fa-regular fa-planet-ringed" size={4} />   // 16px
+```
+
+`signalwire-fern-icons` scans the pages, the sidebars and `config/nav.ts` for icon strings at build
+time and writes the icons in use to one hashed SVG file, which pages reference
+with `<use>`. The build warns about an icon that no Font Awesome Free pack has. Icons named only in
+code go in `extra` in `docusaurus.config.ts`.
+
+## CSS variables
+
+The base styles read these and fall back to Infima: `--border-default`, `--bg-surface-raised`,
+`--fg-muted`, `--grayscale-a11`, `--radius-lg`, `--radius-xl`. The component sets
+`--fern-card-cols`, `--card-icon-size`, and `--fern-callout-accent`.
+
+`src/components/custom/**` (copied from `fern/components`) uses Fern's and the brand's tokens
+directly, with no fallback. The theme must define: `--accent`, `--accent-a11`,
+`--accent-contrast`, `--grayscale-4`, `--grayscale-12`, `--grayscale-a3`, `--grayscale-a4`,
+`--grayscale-a11`, `--header-height`, `--typography-body-font-family`, `--bg-page`,
+`--bg-surface`, `--bg-surface-raised`, `--border-default`, `--card-shadow`,
+`--card-hover-shadow`, `--card-hover-border`, `--card-inset`, `--card-inset-hover`, `--code-bg`,
+`--error-text`, `--fg-default`, `--fg-muted`, `--fg-secondary`, `--fg-subtle`,
+`--interactive-link-default`, `--interactive-link-hover`, `--radius-xl`, `--status-success`,
+`--sw-fuchsia-rgb`, `--table-row-hover`. Content also uses
+`--status-success` and `--status-error` as `<Icon color>`.

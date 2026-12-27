@@ -23,7 +23,7 @@ model SubscriberTokenRequest {
 
   @doc("""
     Binds the token to a specific device or browser session, letting the
-    holder refresh it without going through your backend. The [Browser SDK](/docs/browser-sdk/v4)
+    holder refresh it without going through your backend. The [Browser SDK](/docs/browser-sdk/guides/overview)
     generates this value automatically when starting a session — forward it
     to your backend when requesting a token, so tie the token to that client.
 
