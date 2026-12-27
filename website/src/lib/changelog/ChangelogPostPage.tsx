@@ -35,7 +35,10 @@ function Entry({children}: {children: ReactNode}): ReactNode {
             </div>
           )}
         </aside>
-        <div className="sw-changelog-entry-content markdown">{children}</div>
+        {/* The RSS and Atom feeds take the entry's text from the element with this id. */}
+        <div id="__blog-post-container" className="sw-changelog-entry-content markdown">
+          {children}
+        </div>
       </article>
     </div>
   );
