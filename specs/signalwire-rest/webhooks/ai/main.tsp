@@ -95,7 +95,7 @@ op swaigSignatureRequest(
   
   [`amazon_bedrock`](/docs/swml/reference/calling/amazon-bedrock) agents send a different report.
   Write your handler against the
-  [Bedrock post-prompt callback](#tag/calls/webhook/bedrockPostPromptCallback) instead.
+  [Bedrock post-prompt callback](/docs/apis/rest/webhooks/bedrock-post-prompt-callback) instead.
   """)
 @webhook
 @operationId("ai_post_prompt_callback")
@@ -142,7 +142,7 @@ op aiDebugWebhook(@body payload: AiDebugWebhookPayload): WebhookAck;
   `content_type` is `text/json` rather than `text/swaig`, `argument` carries no `substituted` value,
   there is no `version`, `description`, or `argument_desc`, and the call's timing and caller fields
   are named differently. Write your handler against this payload, not the
-  [AI SWAIG tool webhook](#tag/calls/webhook/aiSwaigToolWebhook).
+  [AI SWAIG tool webhook](/docs/apis/rest/webhooks/ai-swaig-tool-webhook).
   """)
 @webhook
 @operationId("bedrock_swaig_tool_webhook")
@@ -163,7 +163,7 @@ op bedrockSwaigToolWebhook(
   always empty; `conversation_summary` is always present; and the `total_*` fields arrive without
   your having to enable accounting. `post_prompt_url` also takes no separate credentials here — put
   them in the URL as `username:password@url`. Write your handler against this payload, not the
-  [AI post-prompt callback](#tag/calls/webhook/aiPostPromptCallback).
+  [AI post-prompt callback](/docs/apis/rest/webhooks/ai-post-prompt-callback).
   """)
 @webhook
 @operationId("bedrock_post_prompt_callback")
