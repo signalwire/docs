@@ -80,14 +80,14 @@ export function endpointResponse(props: Props): {code: string; body: string} {
   return {code: response.code, body: json(value)};
 }
 
-/** The example of Fern's payload box: the required fields. Fern's own export left the component out. */
+/** Fern's payload box as Markdown, with the optional fields too, as on the page. */
 export function webhookPayload(props: Props): string {
   const target = splitApi(str(props.webhook), str(props.api));
   const found = snippetIndex().findWebhook(target.value, target.api);
   if (!found) throw new Error(`webhook "${target.value}" is not in the OpenAPI specs`);
   const media = jsonMedia(found.operation.requestBody?.content);
   if (!media) throw new Error(`webhook "${target.value}" has no JSON payload`);
-  const value = exampleValue(found.api, media.media, undefined, {requiredOnly: true, skip: 'writeOnly', documentedOnly: true}, missingExample(target.value!));
+  const value = exampleValue(found.api, media.media, undefined, {requiredOnly: false, skip: 'writeOnly', documentedOnly: true}, missingExample(target.value!));
   return blocks('**Payload**', json(value));
 }
 
