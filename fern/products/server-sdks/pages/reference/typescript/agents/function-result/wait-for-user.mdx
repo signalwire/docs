@@ -1,18 +1,24 @@
 ---
 title: "waitForUser"
 slug: reference/typescript/agents/function-result/wait-for-user
-description: Control how the agent pauses and waits for user input.
+description: Have the agent wait for the caller to speak before it takes its turn.
 max-toc-depth: 3
 ---
 
 [functionresult]: /docs/server-sdks/reference/typescript/agents/function-result
+[attention-timeout]: /docs/swml/reference/calling/ai/params#paramsattention_timeout
+[outbound-attention-timeout]: /docs/swml/reference/calling/ai/params#paramsoutbound_attention_timeout
 
-Control how the agent pauses and waits for the user to speak. The arguments
-are evaluated in priority order: `answer_first` takes precedence, then
-`timeout`, then `enabled`. If none are provided, waiting is enabled with no
-timeout.
+Have the agent wait for the caller to speak before it takes its turn. Set after the
+caller has spoken, the agent waits up to [`attention_timeout`][attention-timeout] and,
+when that runs out, takes its turn as it does after any silence. Set before the caller's
+first words, it waits up to [`outbound_attention_timeout`][outbound-attention-timeout]
+and the call ends when that runs out. Those AI params decide how long the agent waits.
 
-## **Parameters**
+The options are read in order: `answerFirst`, then `timeout`, then `enabled`. With
+none, the agent waits.
+
+## Parameters
 
 <ParamField path="opts" type="object" toc={true}>
   Optional configuration object.
@@ -20,48 +26,44 @@ timeout.
 
 <Indent>
 <ParamField path="opts.enabled" type="boolean" toc={true}>
-  Explicitly enable (`true`) or disable (`false`) waiting for user input.
+  `true` waits for the caller. `false` cancels a wait that an earlier result set.
 </ParamField>
 
 <ParamField path="opts.timeout" type="number" toc={true}>
-  Number of seconds to wait for the user to speak before the agent continues.
+  Deprecated, and not a number of seconds: a count of turns. Each caller turn lowers it
+  by one, as does a silence that runs out `attention_timeout`, and the agent waits only
+  while it is `1`. So `{ timeout: 30 }` doesn't wait now, but 29 turns later. `1` is the
+  same as `{ enabled: true }`, and `2` the same as `{ answerFirst: true }`. The value is
+  still sent as given.
 </ParamField>
 
 <ParamField path="opts.answerFirst" type="boolean" toc={true}>
-  When `true`, activates the special `"answer_first"` mode. This answers the
-  call and waits for the user to speak before the agent begins its greeting.
+  Start the wait after the caller's next turn instead: the agent doesn't answer that
+  turn, and waits for the caller to go on.
 </ParamField>
 </Indent>
 
-## **Returns**
+## Returns
 
-[`FunctionResult`][functionresult] -- `this`, for chaining.
+[`FunctionResult`][functionresult] — `this`, for chaining.
 
-## **Examples**
+## Examples
 
-### Enable waiting (no timeout)
+### Wait for the caller's answer
 
-```typescript {4}
+```typescript {5}
 import { FunctionResult } from '@signalwire/sdk';
 
-const result = new FunctionResult('Take your time.')
+const result = new FunctionResult()
+  .say("That's a large tea for pickup at five. Is that right?")
   .waitForUser();
 ```
 
-### Wait with timeout
+### Cancel a wait
 
 ```typescript {4}
 import { FunctionResult } from '@signalwire/sdk';
 
-const result = new FunctionResult('Please respond within 30 seconds.')
-  .waitForUser({ timeout: 30 });
-```
-
-### Disable waiting
-
-```typescript {4}
-import { FunctionResult } from '@signalwire/sdk';
-
-const result = new FunctionResult('Continuing without waiting.')
+const result = new FunctionResult('Carrying on.')
   .waitForUser({ enabled: false });
 ```
